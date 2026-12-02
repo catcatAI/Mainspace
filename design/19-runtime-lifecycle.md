@@ -191,7 +191,7 @@ request_machine_reboot(ctx)   -> 同上
 | demo | ✅ 可跑 | `ms-runtime demo` 透過 gate 做 fs round-trip |
 | contract wire | ✅ 已實作（軟體層） | Unix socket 幀格式，host/guest，端到端驗證 |
 | guest demo | ✅ 可跑 | `examples/guest_hello.py` 透過 wire 呼叫主空間 |
-| daemon / IPC | ✅ 已實作（軟體層） | `ms-runtime serve` 啟動 Supervisor + WireHost（Unix socket），外部 guest 可連線呼叫 gate；SIGINT/SIGTERM 優雅停止 |
+| daemon / IPC | ✅ 已實作（軟體層） | `ms-runtime serve` 啟動 Supervisor + WireHost（Unix socket），外部 guest 可連線呼叫 gate；SIGINT/SIGTERM 優雅停止；`WireHost.stop()` 一併關閉活動連線（stop 後不再讕默回應）；`WireGuest.reconnect()` 支援 host 重啟；`tests/wire/test_reconnect.py` |
 | CLI L5 run | ✅ 已實作 | `ms-runtime run --sandbox <dir> -- <cmd...>` 以 seccomp+ADDFD 監督真實 Linux 程式 |
 | L5 監督進程 | ✅ 已實作（fd 注入） | seccomp user-notif 攔截 open/openat/newfstatat/execve/execveat；SECCOMP_IOCTL_NOTIF_ADDFD 把 sandbox fd 注入 tracee，fstat/mmap/dup/fcntl 等由核心直接處理真實 fd |
 | exec 路徑控制 | ✅ 已實作（第一階段，保守） | execve/execveat 只放行系統前綴、相對路徑與已在 sandbox 內的路徑；需要改寫路徑者以 EACCES 拒絕（fail-closed）；`execveat` 帶 dirfd 以 `/proc/<pid>/fd` 解析，`AT_EMPTY_PATH`（以 fd 執行）同樣解析後套 exec 規則；`runtime/l5/policy.py` `classify_exec`、`tests/l5/test_exec_policy.py`、`tests/l5/test_dirfd_policy.py` |
@@ -200,7 +200,7 @@ request_machine_reboot(ctx)   -> 同上
 | 真實 Linux CLI（部分） | ⚠️ 部分通過 | `/bin/cat`、`/bin/ls`、`/bin/cp`、`/usr/bin/git init/add/commit`、網路 `git clone` 在 sandbox 內跑通；L3 完整轉譯（execve/更廣 syscall 面）未完成 |
 | L3 完整轉譯 / git | ⚠️ 部分通過 | git init/add/commit/clone 已跑通；**網路 git clone 已驗證**（`git clone --depth 1 https://github.com/psf/requests`，exit 0，7.9M）；syscall 面已擴充相對路徑 passthrough；完整 exec 轉譯（注入可執行 fd + 重寫 argv）仍為後續 |
 | exec 實跑驗證 | ✅ 已驗證 | `/bin/sh -c 'exec /data/evil_binary'` → `Permission denied`（EACCES）；`/bin/sh -c '/bin/true'` → exit 0；C 客體經 L5 寫 `/tmp/l5test.txt` 正確 |
-| 長跑 soak（1 小時） | ✅ 工具已實作，長跑未完成 | `ms-runtime soak --duration 3600`（wall clock，JSON lines 進度）；短跑驗證 3s：21000 open/close、21000 sticky 失效、live handle 0、objects 0；1 小時結果待回報 |
+| 長跑 soak（1 小時） | 🟡 工具已實作，長跑進行中 | `ms-runtime soak --duration 3600`（wall clock，JSON lines 進度）；短跑驗證 3s：21000 open/close、21000 sticky 失效、live handle 0、objects 0；後台長跑（PID 11699，日誌 `/tmp/ms_soak_bg.log`）60s 時 418000 次、無洩漏；**需用 BACKGROUND 啟動，SYNC 背景下會被工具清理**；1 小時結果待回報 |
 | gate 量測 / 壓測工具 | ✅ 已實作 | `ms-runtime bench`（`runtime/bench.py`）：STAT p50≈62.8µs、READ p50≈9.1µs（2000 samples，Python 軟體層）；5 萬次 open/close：handle live=0、objects_delta=0；sticky 5000 輪每輪依 generation 失效；`cycles_available: false`（誠實回報，不以 µs 反推） |
 | L5 路徑邊界策略 | ✅ 已整理（第一階段） | `runtime/l5/policy.py` 可測策略表；passthrough/deny/remap；`tests/l5/test_boundary_policy.py`（18 tests）；決策記錄 §13；L5 translator 相對路徑 passthrough（kernel cwd 解析） |
 | 機制自檢 seccomp | ✅ 已改善 | kernel config 檢查（CONFIG_SECCOMP + CONFIG_SECCOMP_FILTER）；本機 seccomp self=0 仍 DEGRADED（正確：runtime 自身未啟用 filter，但 kernel 支援） |
@@ -268,7 +268,7 @@ request_machine_reboot(ctx)   -> 同上
 2. ~~gate µs/cycles 實測未做~~ → `ms-runtime bench` 完成軟體層 µs 實測（Python 開銷，非 C/Rust 目標）；cycles 需硬體 counter，工具明確回報不可用（不以 µs 反推）。
 3. ~~handle 洩漏 / sticky 失效壓測~~ → 已做 5 萬次 open/close（無洩漏）與 5000 輪 sticky 失效（bounded）；**1 小時長跑仍未做**。
 4. ~~seccomp 探測語意與容量會計為 stub~~ → 已接線。
-5. daemon/IPC：lock 生效（兩次 start 拒絕）；WireGuest 新增 reconnect；跨程序重連壓測未做。
+5. ~~daemon/IPC 跨程序重連壓測未做~~ → 已驗證：in-process 20 次重連迴圈、host 重啟後 `reconnect()`；**真實背景下** 10 次同連線重連、kill host 後呼叫得 `BrokenPipeError`（不讕默）、重啟後 `reconnect()` 再呼叫 status=0。發現並修掉 `WireHost.stop()` 後殘留連線仍可回應一次的 race。
 6. ~~execveat 帶 dirfd 或 AT_EMPTY_PATH 不解析~~ → 已解析（真實 C 客體以 `execveat(AT_EMPTY_PATH)` 執行 `/proc/self/exe` 並寫檔成功）。仍餘：execve 以 CONTINUE 交回核心（TOCTOU），完整 exec 轉譯；Landlock/namespace 完整收斂為 Phase 4。
 
 ### 證據命令
@@ -283,4 +283,6 @@ PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest run --sandbox /tmp/l5sb -
 PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest run --sandbox /tmp/l5net -- /usr/bin/git clone --depth 1 https://github.com/psf/requests /tmp/l5net/requests
 PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest run --sandbox /tmp/l5sb2 -- /bin/sh -c 'exec /data/evil_binary'  # 預期 EACCES
 PYTHONPATH=. python3 -m runtime.cli --root /tmp/rtbench bench --iterations 2000 --stress-rounds 50000 --sticky-rounds 5000
+# 長跑需用 BACKGROUND（SYNC 內背景下會被工具清理）
+PYTHONPATH=. python3 -m runtime.cli --root /tmp/rtsoak soak --duration 3600 --report-interval 60
 ```

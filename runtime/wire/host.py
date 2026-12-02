@@ -18,6 +18,10 @@ class WireHost:
         self._sock = None
         self._thread = None
         self._stop = threading.Event()
+        # 活動連線：stop 時必須一併關閉，否則 stop 返回後仍可能回應一次
+        # （daemon 連線執行緒不在 stop 的等待範圍內）。
+        self._conns: set[socket.socket] = set()
+        self._conns_lock = threading.Lock()
 
     def start(self) -> None:
         try:
@@ -40,6 +44,19 @@ class WireHost:
                 pass
         if self._thread is not None:
             self._thread.join(timeout=2)
+        # 關閉仍開著的連線，讓 stop 之後的呼叫立即失敗（不譭默服務）
+        with self._conns_lock:
+            conns = list(self._conns)
+            self._conns.clear()
+        for conn in conns:
+            try:
+                conn.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            try:
+                conn.close()
+            except OSError:
+                pass
         try:
             os.unlink(self.socket_path)
         except FileNotFoundError:
@@ -56,14 +73,26 @@ class WireHost:
             threading.Thread(target=self._handle_conn, args=(conn,), daemon=True).start()
 
     def _handle_conn(self, conn) -> None:
+        with self._conns_lock:
+            self._conns.add(conn)
         try:
             while not self._stop.is_set():
                 try:
                     frame = recv_frame(conn)
                 except ConnectionError:
                     break
+                if self._stop.is_set():
+                    break
                 gc = unframe_gate_call(frame)
                 gr = self.mainspace.gate(gc, job_id=self.job_id)
-                send_frame(conn, frame_gate_result(gr))
+                try:
+                    send_frame(conn, frame_gate_result(gr))
+                except OSError:
+                    break
         finally:
-            conn.close()
+            with self._conns_lock:
+                self._conns.discard(conn)
+            try:
+                conn.close()
+            except OSError:
+                pass

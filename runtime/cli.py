@@ -170,6 +170,20 @@ def cmd_soak(args) -> int:
     return 0 if not summary.get("leaked") else 1
 
 
+def cmd_bindings(args) -> int:
+    """產生/檢查 Phase 5.6 Python 綁定模組（ms_bindings.py）。"""
+    from runtime.bindings import write_bindings, check_drift
+    import os
+    out_dir = getattr(args, "dir", None) or ".runtime-state/bindings"
+    if getattr(args, "check", False):
+        res = check_drift(out_dir)
+        _print(res)
+        return 0 if res.get("ok") else 1
+    res = write_bindings(out_dir)
+    _print(res)
+    return 0
+
+
 def cmd_catalog(args) -> int:
     """輸出 Phase 5.6 生成的 ms.catalog（JSON 或 Markdown）。"""
     from runtime.catalog import build_catalog, catalog_to_json, render_markdown
@@ -337,6 +351,11 @@ def main(argv=None) -> int:
     p.add_argument("--report-interval", type=float, default=30.0, help="seconds between progress lines")
     p.add_argument("--sandbox", default=None, help="sandbox dir (default <root>/soak)")
     p.set_defaults(func=cmd_soak)
+
+    p = sub.add_parser("bindings", help="generate/check ms_bindings.py (Phase 5.6)")
+    p.add_argument("--dir", default=None, help="output/check directory (default .runtime-state/bindings)")
+    p.add_argument("--check", action="store_true", help="check drift instead of generating")
+    p.set_defaults(func=cmd_bindings)
 
     p = sub.add_parser("catalog", help="print generated ms.catalog (Phase 5.6)")
     p.add_argument("--format", choices=["json", "md"], default="json")

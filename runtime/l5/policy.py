@@ -101,7 +101,8 @@ def classify_exec(path: str | None, sandbox_root: str | None = None) -> tuple[bo
     - DENY → 拒絕（逃逸 sandbox）。
     - REMAP 且 resolved == 請求路徑（已在 sandbox 內）→ 允許。
     - 其餘 REMAP（需要改寫 argv 路徑才能執行）→ 拒絕（fail-closed）。
-      本版不重寫 tracee 記憶體中的路徑字串，避免 TOCTOU 與部分寫入。
+      此函式用於 AT_EMPTY_PATH 情境（無路徑字串可改寫），故仍 fail-closed；
+      一般 execve 路徑改寫由 translator._exec_rewrite_path 處理。
     """
     if not path:
         return (True, "empty/invalid -> kernel decides")

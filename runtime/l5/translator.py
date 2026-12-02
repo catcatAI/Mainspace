@@ -188,6 +188,20 @@ class Translator:
             return -1
         return r
 
+    def _realpath_contained(self, remapped: str) -> bool:
+        """symlink 逃逸防護：解析 remapped 的 realpath，確認仍在 sandbox 內。
+
+        無 sandbox 時放行（supervisor 依賴 Landlock/系統邊界）。
+        """
+        if not self.sandbox_root:
+            return True
+        try:
+            root = os.path.realpath(self.sandbox_root)
+            real = os.path.realpath(remapped)
+        except OSError:
+            return False
+        return real == root or real.startswith(root + os.sep)
+
     def handle_open(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
         path_ptr = args[0]
         flags = args[1]
@@ -205,8 +219,10 @@ class Translator:
                 os.makedirs(parent, exist_ok=True)
             except OSError:
                 return (False, 0, 13, False)
+        if not self._realpath_contained(remapped):
+            return (False, 0, 13, False)
         try:
-            srcfd = os.open(remapped, flags)
+            srcfd = os.open(remapped, flags | os.O_NOFOLLOW)
         except FileNotFoundError:
             return (False, 0, 2, False)
         except PermissionError:
@@ -252,8 +268,10 @@ class Translator:
                 os.makedirs(parent, exist_ok=True)
             except OSError:
                 return (False, 0, 13, False)
+        if not self._realpath_contained(remapped):
+            return (False, 0, 13, False)
         try:
-            srcfd = os.open(remapped, flags)
+            srcfd = os.open(remapped, flags | os.O_NOFOLLOW)
         except FileNotFoundError:
             return (False, 0, 2, False)
         except PermissionError:
@@ -334,8 +352,10 @@ class Translator:
             return (False, 0, 13, False)
         if os.path.normpath(remapped) == os.path.normpath(path):
             return (True, 0, 0, False)
+        if not self._realpath_contained(remapped):
+            return (False, 0, 13, False)
         try:
-            srcfd = os.open(remapped, os.O_RDONLY | os.O_CLOEXEC)
+            srcfd = os.open(remapped, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
         except FileNotFoundError:
             return (False, 0, 2, False)
         except PermissionError:

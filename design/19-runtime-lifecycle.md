@@ -189,4 +189,6 @@ request_machine_reboot(ctx)   -> 同上
 | mem service (GATE_MEM) | ✅ 已實作（軟體層） | alloc/map/write/read/free，配額檢查，slot 代理 |
 | sticky binding | ✅ 已實作（最小） | 路由決策快取，hit/miss/evict 統計 |
 | demo | ✅ 可跑 | `ms-runtime demo` 透過 gate 做 fs round-trip |
-| 真實客體程式 / L3-L5 | ❌ 未實作 | 需契約 wire + 監督進程/翻譯層 |
+| contract wire | ✅ 已實作（軟體層） | Unix socket 幀格式，host/guest，端到端驗證 |
+| guest demo | ✅ 可跑 | `examples/guest_hello.py` 透過 wire 呼叫主空間 |
+| 真實客體程式 / L3-L5 | ❌ 未實作 | 需 seccomp/翻譯層/監督進程；目前 guest 是 Python shim |

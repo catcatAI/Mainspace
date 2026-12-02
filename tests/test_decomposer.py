@@ -136,3 +136,31 @@ def test_restore_roundtrip():
     restored = restore_traps(patched, slots)
     assert restored == data
     assert compute_digest(restored) == compute_digest(data)
+
+
+def test_decomposition_manager():
+    import os
+    os.environ.pop("PERSONA_DECOMPOSE", None)
+    from runtime.decomposer import DecompositionManager
+    mgr = DecompositionManager()
+    data = bytes([0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3])
+    r = mgr.decompose("img1", data, 0x1000)
+    assert r["trap_count"] >= 1
+    assert mgr.get_last("img1") is not None
+
+    # record misses
+    mgr.record_miss(image="img1", function="sub_1000", trap="gate_fs_open", now=1.0)
+    mgr.record_miss(image="img1", function="sub_1000", trap="gate_fs_open", now=2.0)
+    assert mgr.total_misses() == 2
+    assert mgr.miss_by_image() == {"img1": 2}
+    assert mgr.miss_by_trap() == {"gate_fs_open": 2}
+
+    # re-decompose
+    r2 = mgr.re_decompose("img1", data, 0x1000)
+    assert r2["trap_count"] >= 1
+    assert mgr.re_decompose_count() == 1
+
+    # top misses
+    top = mgr.top_misses(5)
+    assert len(top) == 1
+    assert top[0].count == 2

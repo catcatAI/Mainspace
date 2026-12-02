@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import os
 from dataclasses import dataclass, field
+from runtime.missheatmap import MissHeatmap
 from typing import Any
 
 try:
@@ -262,7 +263,62 @@ def decompose(name: str, data: bytes, base_address: int = 0) -> dict[str, Any]:
     }
 
 
+
+
+class DecompositionManager:
+    """Phase 5: wraps decomposer + miss heatmap + re-decompose capability.
+
+    - decompose(): initial decomposition with traps + IR.
+    - record_miss(): record a miss for background re-decomposition.
+    - re_decompose(): re-run decomposition (e.g. triggered by miss heatmap).
+    - heatmap: MissHeatmap instance for miss aggregation.
+    """
+
+    def __init__(self) -> None:
+        self.heatmap = MissHeatmap()
+        self._images: dict[str, dict[str, Any]] = {}  # name -> last decompose result
+        self._re_decompose_count: int = 0
+
+    def decompose(self, name: str, data: bytes, base_address: int = 0) -> dict[str, Any]:
+        result = decompose_with_traps(name, data, base_address)
+        self._images[name] = result
+        return result
+
+    def record_miss(self, *, image: str, function: str, trap: str,
+                    args_shape: str = "", now: float = 0.0,
+                    sticky_rate: float = 0.0) -> None:
+        self.heatmap.record(image=image, function=function, trap=trap,
+                            args_shape=args_shape, now=now,
+                            sticky_rate=sticky_rate)
+
+    def re_decompose(self, name: str, data: bytes, base_address: int = 0) -> dict[str, Any]:
+        """Re-run decomposition (background re-decompose triggered by misses)."""
+        self._re_decompose_count += 1
+        result = decompose_with_traps(name, data, base_address)
+        self._images[name] = result
+        return result
+
+    def top_misses(self, n: int = 10) -> list:
+        return self.heatmap.top(n)
+
+    def total_misses(self) -> int:
+        return self.heatmap.total_misses()
+
+    def miss_by_image(self) -> dict[str, int]:
+        return self.heatmap.by_image()
+
+    def miss_by_trap(self) -> dict[str, int]:
+        return self.heatmap.by_trap()
+
+    def re_decompose_count(self) -> int:
+        return self._re_decompose_count
+
+    def get_last(self, name: str):
+        return self._images.get(name)
+
+
 __all__ = ["capstone_available", "disassemble", "extract_functions", "compute_digest",
            "build_manifest", "verify_rollback", "decompose", "Instruction", "Function",
            "TRAP_INSTRUCTION", "insert_traps", "restore_traps", "generate_ir",
-           "FunctionIR", "decompose_with_traps", "decompose_enabled"]
+           "FunctionIR", "decompose_with_traps", "decompose_enabled",
+           "DecompositionManager"]

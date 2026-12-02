@@ -39,4 +39,4 @@ def test_machine_power_denied():
         sup = Supervisor(Path(d))
         r = sup.power.request_machine_shutdown({"reason": "test"})
         assert r["accepted"] is False
-        assert r["error"] == "MS_E_UNAVAILABLE"
+        assert r["error"] == "MS_E_NOTSUP"

@@ -28,7 +28,7 @@ class PowerAdapter:
     def request_machine_shutdown(self, ctx: dict) -> dict:
         return {
             "accepted": False,
-            "error": "MS_E_UNAVAILABLE",
+            "error": "MS_E_NOTSUP",
             "reason": "machine power adapter not enabled",
             "available": ["software shutdown", "restart runtime"],
             "suggestion": "use ms-runtime stop (software level) instead",
@@ -37,7 +37,7 @@ class PowerAdapter:
     def request_machine_reboot(self, ctx: dict) -> dict:
         return {
             "accepted": False,
-            "error": "MS_E_UNAVAILABLE",
+            "error": "MS_E_NOTSUP",
             "reason": "machine power adapter not enabled",
             "available": ["software restart", "restart runtime"],
             "suggestion": "use ms-runtime restart (software level) instead",

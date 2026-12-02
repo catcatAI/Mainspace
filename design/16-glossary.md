@@ -151,6 +151,7 @@
 | `MS_E_BUSY` | 物件被 pin／遷移中 | 是 |
 | `MS_E_NOTSUP` | 服務不支援此方法 | 否 |
 | `MS_E_IO` | 底層 IO 錯誤 | 視情況 |
+| `MS_E_DEVICE_UNAVAILABLE` | 請求的硬體裝置不可用（卷十九） | 否（回饋可用替代） |
 
 ---
 

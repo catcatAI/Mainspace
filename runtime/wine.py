@@ -325,15 +325,85 @@ class NtdllBridge:
         self._calls.clear()
 
 
+class WineGateBridge:
+    """Phase 3：ntdll → 主空間 gate 執行橋接。
+
+    把 NtdllBridge 的登錄表接上真實 mainspace gate 呼叫，讓 NT syscall
+    經由 gate 執行（不是 registry 假裝）。軟體層，可測。
+    """
+
+    GATE_IDS = {"fs": 1, "objects": 2, "mem": 3}
+    METHOD_CODES = {
+        ("fs", "OPEN"): 0, ("fs", "READ"): 1, ("fs", "WRITE"): 2,
+        ("fs", "STAT"): 3, ("fs", "CLOSE"): 4, ("fs", "SEEK"): 5,
+        ("fs", "FSTAT"): 6,
+        ("mem", "ALLOC"): 0, ("mem", "MAP"): 1, ("mem", "UNMAP"): 2,
+        ("mem", "FREE"): 3, ("mem", "WRITE"): 4, ("mem", "READ"): 5,
+    }
+
+    def __init__(self, bridge: "NtdllBridge | None" = None) -> None:
+        self.bridge = bridge or NtdllBridge()
+        self._dispatch_log: list[dict[str, Any]] = []
+
+    def has(self, nt_name: str) -> bool:
+        return self.bridge.has(nt_name)
+
+    def resolve(self, nt_name: str):
+        return self.bridge.resolve(nt_name)
+
+    def dispatch(self, nt_name: str, mainspace, job_id: str,
+                 *, args: list[int] | None = None, payload: bytes = b"") -> dict[str, Any]:
+        """透過 mainspace gate 執行一個 NT syscall。回傳結構化結果。"""
+        res = self.bridge.resolve(nt_name)
+        if res is None:
+            out = {"ok": False, "error": "unknown nt syscall", "nt": nt_name}
+            self._dispatch_log.append({"nt": nt_name, "ok": False})
+            return out
+        gate_name, method_name = res
+        gate_id = self.GATE_IDS.get(gate_name)
+        method_code = self.METHOD_CODES.get((gate_name, method_name))
+        if gate_id is None or method_code is None:
+            out = {"ok": False, "error": "unmapped gate/method", "nt": nt_name,
+                   "gate": gate_name, "method": method_name}
+            self._dispatch_log.append({"nt": nt_name, "ok": False})
+            return out
+        from runtime.contract.gate import GateCall
+        call = GateCall(gate_id=gate_id, method=method_code,
+                        args=list(args or [0, 0, 0, 0]), payload=payload)
+        try:
+            gr = mainspace.gate(call, job_id=job_id)
+        except Exception as e:  # noqa: BLE001
+            out = {"ok": False, "error": str(e), "nt": nt_name}
+            self._dispatch_log.append({"nt": nt_name, "ok": False})
+            return out
+        ok = getattr(gr, "error", None) is None or getattr(gr, "error", 0) == 0
+        # GateResult has .error (MsError or None) and .handle_out / .payload / .aux
+        err = getattr(gr, "error", None)
+        ok = err is None
+        out = {
+            "ok": ok,
+            "nt": nt_name,
+            "gate": gate_name,
+            "method": method_name,
+            "handle_out": getattr(gr, "handle_out", None),
+            "payload": getattr(gr, "payload", b""),
+            "aux": getattr(gr, "aux", 0),
+            "error": None if err is None else (err.value if hasattr(err, "value") else str(err)),
+        }
+        self._dispatch_log.append({"nt": nt_name, "ok": ok})
+        self.bridge.record_call(nt_name, tuple(args or []), out)
+        return out
+
+    def dispatch_log(self) -> list[dict[str, Any]]:
+        return list(self._dispatch_log)
+
+    def clear_dispatch_log(self) -> None:
+        self._dispatch_log.clear()
+
+
 def hle_available() -> bool:
     return True  # pure python registry always available
 
 
 __all__ = ["wine_available", "run_wine", "WineHLE", "hle_available",
-           "NtdllBridge"]
-
-def hle_available() -> bool:
-    return True  # pure python registry always available
-
-
-__all__ = ["wine_available", "run_wine", "WineHLE", "hle_available"]
+           "NtdllBridge", "WineGateBridge"]

@@ -191,4 +191,6 @@ request_machine_reboot(ctx)   -> 同上
 | demo | ✅ 可跑 | `ms-runtime demo` 透過 gate 做 fs round-trip |
 | contract wire | ✅ 已實作（軟體層） | Unix socket 幀格式，host/guest，端到端驗證 |
 | guest demo | ✅ 可跑 | `examples/guest_hello.py` 透過 wire 呼叫主空間 |
-| 真實客體程式 / L3-L5 | ❌ 未實作 | 需 seccomp/翻譯層/監督進程；目前 guest 是 Python shim |
+| L5 監督進程 | ✅ 最小實作 | seccomp user-notif 攔截 openat/read/write/close；syscall→GATE_FS 轉譯；synthetic fd 對映 |
+| 真實 C 客體 | ✅ 已驗證 | C 程式 open/write/read/close 經過 seccomp→translator→mainspace→sandbox |
+| 真實 Linux CLI / L3 | ⚠️ 未驗證 | 尚未跑通 git/cat 等；synthetic fd 對非攔截 syscall（fstat/mmap/dup）會失效 |

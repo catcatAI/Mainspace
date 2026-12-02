@@ -131,6 +131,44 @@ class Translator:
             return None if path.startswith("/") else None
         return v.resolved
 
+    def _resolve_dirfd(self, pid: int, dirfd: int) -> str | None:
+        """以 /proc/<pid>/fd 解析 dirfd 的真實路徑（同使用者可讀）。
+
+        無法解析（非路徑 fd、權限、race）時回 None，呼叫端交回核心。
+        """
+        try:
+            target = os.readlink(f"/proc/{pid}/fd/{dirfd}")
+        except OSError:
+            return None
+        if target.endswith(" (deleted)"):
+            target = target[: -len(" (deleted)")]
+        if not target.startswith("/"):
+            return None
+        return target
+
+    def _dirfd_allowed(self, base: str) -> bool:
+        """dirfd 指向的目錄是否在允許區域（sandbox 內或系統前綴）。
+
+        dirfd 在允許區域→核心以真實 dirfd 解析相對路徑，語意不變且不會逃逸；
+        否則拒絕（fail-closed），避免以 `openat(dirfd, "x")` 繞過路徑策略。
+        """
+        if not self.sandbox_root:
+            return True
+        root = os.path.normpath(self.sandbox_root)
+        b = os.path.normpath(base)
+        if b == root or b.startswith(root + os.sep):
+            return True
+        return classify_path(b, self.sandbox_root).decision == PathDecision.PASSTHROUGH
+
+    def _resolve_at(self, pid: int, dirfd: int, path: str) -> str | None:
+        """把 dirfd-相對路徑解析為絕對路徑；無法解析回 None。"""
+        if path.startswith("/") or dirfd in (-100, 4294967196):
+            return path
+        base = self._resolve_dirfd(pid, dirfd)
+        if base is None:
+            return None
+        return os.path.normpath(os.path.join(base, path))
+
     def _inject_fd(self, notif_id, srcfd) -> int:
         if self.listener_fd is None or self.listener_fd < 0 or notif_id is None:
             return -1
@@ -190,7 +228,16 @@ class Translator:
         path = read_tracee_str(pid, path_ptr)
         if path is None:
             return (True, 0, 0, False)
-        if dirfd not in (-100, 4294967196):
+        if dirfd not in (-100, 4294967196) and not path.startswith("/"):
+            # dirfd-相對：只能透過 /proc/<pid>/fd 得知基準目錄。
+            # 基準在允許區域 → 交回核心（真實 dirfd，不會逃逸）；
+            # 基準在外 → 拒絕，避免以 dirfd 繞過路徑策略；
+            # 無法解析 → 交回核心（已知寬鬆點）。
+            base = self._resolve_dirfd(pid, dirfd)
+            if base is None:
+                return (True, 0, 0, False)
+            if not self._dirfd_allowed(base):
+                return (False, 0, 13, False)
             return (True, 0, 0, False)
         if self._should_passthrough(path):
             return (True, 0, 0, False)
@@ -228,7 +275,12 @@ class Translator:
         path = read_tracee_str(pid, path_ptr)
         if path is None:
             return (True, 0, 0, False)
-        if dirfd not in (-100, 4294967196):
+        if dirfd not in (-100, 4294967196) and not path.startswith("/"):
+            base = self._resolve_dirfd(pid, dirfd)
+            if base is None:
+                return (True, 0, 0, False)
+            if not self._dirfd_allowed(base):
+                return (False, 0, 13, False)
             return (True, 0, 0, False)
         if self._should_passthrough(path):
             return (True, 0, 0, False)
@@ -290,10 +342,21 @@ class Translator:
         解析目標路徑，交回核心（已知寬鬆點，記錄於設計文件）。
         """
         dirfd = args[0]
-        if dirfd not in (-100, 4294967196):
-            return (True, 0, 0, False)
         path = read_tracee_str(pid, args[1])
-        if not path:  # AT_EMPTY_PATH 或以 fd 執行
+        if not path:
+            # AT_EMPTY_PATH 或以 fd 執行：用 /proc/<pid>/fd 取得 fd 的真實路徑。
+            fd_path = (self._resolve_dirfd(pid, dirfd)
+                       if dirfd not in (-100, 4294967196) else None)
+            if fd_path is None:
+                return (True, 0, 0, False)
+            allow, _reason = classify_exec(fd_path, self.sandbox_root)
+            return (True, 0, 0, False) if allow else (False, 0, 13, False)
+        if dirfd not in (-100, 4294967196) and not path.startswith("/"):
+            base = self._resolve_dirfd(pid, dirfd)
+            if base is None:
+                return (True, 0, 0, False)
+            if not self._dirfd_allowed(base):
+                return (False, 0, 13, False)
             return (True, 0, 0, False)
         allow, _reason = classify_exec(path, self.sandbox_root)
         if allow:

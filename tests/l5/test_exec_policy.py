@@ -79,9 +79,13 @@ def test_translator_execveat_allows_exec_by_fd(tmp_path):
     ms = Mainspace()
     trans = Translator(ms, job_id="exec", sandbox_root=str(tmp_path))
     buf, addr = _addr(b"/data/evil\x00")
-    # dirfd 非 AT_FDCWD：無法低成本解析，交回核心
-    allow_real, _, _, completed = trans.handle_execveat(os.getpid(), [3, addr, 0, 0, 0])
-    assert allow_real is True and completed is False
+    # 絕對路徑時 dirfd 不參與解析：sandbox 外的絕對路徑仍拒絕（fail-closed）
+    allow_real, _, err, completed = trans.handle_execveat(os.getpid(), [9999, addr, 0, 0, 0])
+    assert allow_real is False and err == 13 and completed is False
+    # 絕對路徑 + 系統前綴：交回核心
+    buf_ok, addr_ok = _addr(b"/bin/sh\x00")
+    allow_ok, _, _, _ = trans.handle_execveat(os.getpid(), [9999, addr_ok, 0, 0, 0])
+    assert allow_ok is True
     # AT_EMPTY_PATH（空路徑）：交回核心
     buf2, addr2 = _addr(b"\x00")
     allow_real2, _, _, _ = trans.handle_execveat(os.getpid(), [-100, addr2, 0, 0, 0x1000])

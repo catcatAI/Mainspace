@@ -133,6 +133,17 @@ def cmd_bench(args) -> int:
     return 0 if report.get("ok") else 1
 
 
+def cmd_soak(args) -> int:
+    """以 wall clock 跑 handle/sticky 長跑；JSON lines 進度 + 最終摘要。"""
+    from pathlib import Path as _Path
+    from runtime.bench import soak
+    sup = _sup(args.root)
+    sandbox = _Path(args.sandbox) if args.sandbox else sup.paths["root"] / "soak"
+    summary = soak(sandbox, args.duration, chunk_rounds=args.chunk_rounds,
+                    report_interval_s=args.report_interval)
+    return 0 if not summary.get("leaked") else 1
+
+
 def cmd_demo(args) -> int:
     """最小示範：透過主空間 gate 跑一次 fs open/write/read/close。"""
     sup = _sup(args.root)
@@ -214,6 +225,13 @@ def main(argv=None) -> int:
     p.add_argument("--sticky-rounds", type=int, default=2000, help="sticky/invalidate soak rounds")
     p.add_argument("--sandbox", default=None, help="sandbox dir (default <root>/bench)")
     p.set_defaults(func=cmd_bench)
+
+    p = sub.add_parser("soak", help="long handle/sticky soak (wall-clock duration)")
+    p.add_argument("--duration", type=float, default=3600.0, help="seconds (default 3600)")
+    p.add_argument("--chunk-rounds", type=int, default=2000, help="rounds per chunk")
+    p.add_argument("--report-interval", type=float, default=30.0, help="seconds between progress lines")
+    p.add_argument("--sandbox", default=None, help="sandbox dir (default <root>/soak)")
+    p.set_defaults(func=cmd_soak)
 
     p = sub.add_parser("serve", help="run runtime as a foreground daemon with wire host")
     p.add_argument("--socket", default=None, help="unix socket path for wire host")

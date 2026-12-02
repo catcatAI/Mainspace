@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from runtime.bench import (
-    run_report, measure_stat, measure_read, stress_handles, stress_sticky,
+    run_report, measure_stat, measure_read, stress_handles, stress_sticky, soak,
 )
 from runtime.mainspace import Mainspace
 from runtime.services.fs import FsService, GATE_FS
@@ -59,6 +59,18 @@ def test_stress_sticky_invalidates(tmp_path):
     assert r["sticky_size"] <= 1
     assert r["bounded"] is True
     assert r["leaked"] is False
+
+
+def test_soak_short_duration_is_bounded_and_clean(tmp_path):
+    import io
+    buf = io.StringIO()
+    summary = soak(tmp_path, 0.5, chunk_rounds=20, report_interval_s=0.1, out=buf)
+    assert summary["leaked"] is False
+    assert summary["opened"] == summary["closed"]
+    assert summary["live_handles"] == 0
+    assert summary["sticky_size"] == 0
+    assert summary["objects"] == 0
+    assert "soak_done" in buf.getvalue()
 
 
 def test_run_report_ok(tmp_path):

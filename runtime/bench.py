@@ -177,6 +177,72 @@ def stress_sticky(ms, job: str, rounds: int = 2000, cookie: int = 7) -> dict:
     }
 
 
+def soak(sandbox: Path, duration_s: float, chunk_rounds: int = 2000,
+         report_interval_s: float = 30.0, out=None) -> dict:
+    """長時間跑 handle/sticky（預設 1 小時），每 chunk 回報一次。
+
+    以 wall clock 為準（duration_s），不是固定輪數；任一 chunk 洩漏即中止。
+    out 可傳一個 file-like 物件（預設 stdout）以寫 JSON lines。
+    """
+    import json as _json
+    import sys as _sys
+    from runtime.mainspace import Mainspace
+    from runtime.services.fs import FsService
+
+    sink = out or _sys.stdout
+    sandbox.mkdir(parents=True, exist_ok=True)
+    ms = Mainspace()
+    ms.register_service(GATE_FS, FsService(sandbox).make_handler(ms))
+    job = ms.create_job("soak")
+    start = time.monotonic()
+    opened = closed = invalidated = 0
+    chunks = 0
+    leaked = False
+    next_report = start
+    while True:
+        now = time.monotonic()
+        if now - start >= duration_s:
+            break
+        h = stress_handles(ms, job, chunk_rounds)
+        s = stress_sticky(ms, job, chunk_rounds)
+        opened += h["opened"]
+        closed += h["closed"]
+        invalidated += s["invalidated"]
+        chunks += 1
+        if h["leaked"] or s["leaked"]:
+            leaked = True
+        if not leaked and time.monotonic() >= next_report:
+            sink.write(_json.dumps({
+                "elapsed_s": round(time.monotonic() - start, 1),
+                "chunks": chunks,
+                "opened": opened,
+                "closed": closed,
+                "invalidated": invalidated,
+                "live_handles": _live_entries(ms, job),
+                "sticky_size": ms.sticky.size(),
+                "objects": len(ms.objects),
+                "leaked": leaked,
+            }, ensure_ascii=False) + "\n")
+            sink.flush()
+            next_report = time.monotonic() + report_interval_s
+        if leaked:
+            break
+    summary = {
+        "duration_s": round(time.monotonic() - start, 1),
+        "chunks": chunks,
+        "opened": opened,
+        "closed": closed,
+        "invalidated": invalidated,
+        "live_handles": _live_entries(ms, job),
+        "sticky_size": ms.sticky.size(),
+        "objects": len(ms.objects),
+        "leaked": leaked,
+    }
+    sink.write(_json.dumps({"soak_done": summary}, ensure_ascii=False) + "\n")
+    sink.flush()
+    return summary
+
+
 def run_report(sandbox: Path, iterations: int = 1000, stress_rounds: int = 10000,
                sticky_rounds: int = 2000) -> dict:
     """建立獨立 Mainspace + FsService，跑完整量測/壓測報告。"""

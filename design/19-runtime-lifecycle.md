@@ -194,11 +194,13 @@ request_machine_reboot(ctx)   -> 同上
 | daemon / IPC | ✅ 已實作（軟體層） | `ms-runtime serve` 啟動 Supervisor + WireHost（Unix socket），外部 guest 可連線呼叫 gate；SIGINT/SIGTERM 優雅停止 |
 | CLI L5 run | ✅ 已實作 | `ms-runtime run --sandbox <dir> -- <cmd...>` 以 seccomp+ADDFD 監督真實 Linux 程式 |
 | L5 監督進程 | ✅ 已實作（fd 注入） | seccomp user-notif 攔截 open/openat/newfstatat/execve/execveat；SECCOMP_IOCTL_NOTIF_ADDFD 把 sandbox fd 注入 tracee，fstat/mmap/dup/fcntl 等由核心直接處理真實 fd |
-| exec 路徑控制 | ✅ 已實作（第一階段，保守） | execve/execveat 只放行系統前綴、相對路徑與已在 sandbox 內的路徑；需要改寫路徑者以 EACCES 拒絕（fail-closed）；`runtime/l5/policy.py` `classify_exec`、`tests/l5/test_exec_policy.py` |
+| exec 路徑控制 | ✅ 已實作（第一階段，保守） | execve/execveat 只放行系統前綴、相對路徑與已在 sandbox 內的路徑；需要改寫路徑者以 EACCES 拒絕（fail-closed）；`execveat` 帶 dirfd 以 `/proc/<pid>/fd` 解析，`AT_EMPTY_PATH`（以 fd 執行）同樣解析後套 exec 規則；`runtime/l5/policy.py` `classify_exec`、`tests/l5/test_exec_policy.py`、`tests/l5/test_dirfd_policy.py` |
+| dirfd 路徑控制 | ✅ 已實作（第一階段） | `openat`/`newfstatat` 帶 dirfd：以 `/proc/<pid>/fd` 解析基準目錄，允許區域（sandbox 內/系統前綴）交回核心，其餘 EACCES，無法解析則交回核心；真實驗證：Python `os.open(dir_fd=...)`/`os.stat(dir_fd=...)` 在 sandbox 內讀回 `dirfd-ok` |
 | 真實 C 客體 | ✅ 已驗證 | C 程式 open/write/read/close/fstat/lseek 經過 seccomp→fd 注入→sandbox 真實 fd |
 | 真實 Linux CLI（部分） | ⚠️ 部分通過 | `/bin/cat`、`/bin/ls`、`/bin/cp`、`/usr/bin/git init/add/commit`、網路 `git clone` 在 sandbox 內跑通；L3 完整轉譯（execve/更廣 syscall 面）未完成 |
 | L3 完整轉譯 / git | ⚠️ 部分通過 | git init/add/commit/clone 已跑通；**網路 git clone 已驗證**（`git clone --depth 1 https://github.com/psf/requests`，exit 0，7.9M）；syscall 面已擴充相對路徑 passthrough；完整 exec 轉譯（注入可執行 fd + 重寫 argv）仍為後續 |
 | exec 實跑驗證 | ✅ 已驗證 | `/bin/sh -c 'exec /data/evil_binary'` → `Permission denied`（EACCES）；`/bin/sh -c '/bin/true'` → exit 0；C 客體經 L5 寫 `/tmp/l5test.txt` 正確 |
+| 長跑 soak（1 小時） | ✅ 工具已實作，長跑未完成 | `ms-runtime soak --duration 3600`（wall clock，JSON lines 進度）；短跑驗證 3s：21000 open/close、21000 sticky 失效、live handle 0、objects 0；1 小時結果待回報 |
 | gate 量測 / 壓測工具 | ✅ 已實作 | `ms-runtime bench`（`runtime/bench.py`）：STAT p50≈62.8µs、READ p50≈9.1µs（2000 samples，Python 軟體層）；5 萬次 open/close：handle live=0、objects_delta=0；sticky 5000 輪每輪依 generation 失效；`cycles_available: false`（誠實回報，不以 µs 反推） |
 | L5 路徑邊界策略 | ✅ 已整理（第一階段） | `runtime/l5/policy.py` 可測策略表；passthrough/deny/remap；`tests/l5/test_boundary_policy.py`（18 tests）；決策記錄 §13；L5 translator 相對路徑 passthrough（kernel cwd 解析） |
 | 機制自檢 seccomp | ✅ 已改善 | kernel config 檢查（CONFIG_SECCOMP + CONFIG_SECCOMP_FILTER）；本機 seccomp self=0 仍 DEGRADED（正確：runtime 自身未啟用 filter，但 kernel 支援） |
@@ -222,6 +224,8 @@ request_machine_reboot(ctx)   -> 同上
 已知寬鬆點（第一階段接受，Phase 4 Landlock 強化）：
 - 系統前綴為粗粒度，前綴內的 `..` 由核心處理；完整穿越防護留給 Landlock/namespace。
 - `/tmp`、`/home`、`/etc` 全 passthrough，sandbox 隔離語意相對寬鬆，以利真實程式。
+- dirfd（`openat`/`newfstatat`/`execveat`）只能以 `/proc/<pid>/fd` 事後解析；非路徑 fd、權限不足或 race 時交回核心（已知寬鬆點）。
+- `execve` 允許時以 `CONTINUE` 交回核心（核心文件載明 TOCTOU 視窗）；完整 exec 轉譯（注入可執行 fd + 重寫 argv）為後續。
 
 ## 14. 第一階段封版檢查清單
 
@@ -265,7 +269,7 @@ request_machine_reboot(ctx)   -> 同上
 3. ~~handle 洩漏 / sticky 失效壓測~~ → 已做 5 萬次 open/close（無洩漏）與 5000 輪 sticky 失效（bounded）；**1 小時長跑仍未做**。
 4. ~~seccomp 探測語意與容量會計為 stub~~ → 已接線。
 5. daemon/IPC：lock 生效（兩次 start 拒絕）；WireGuest 新增 reconnect；跨程序重連壓測未做。
-6. 已知寬鬆點：execve 以 CONTINUE 交回核心（TOCTOU），execveat 帶 dirfd 或 AT_EMPTY_PATH 不解析；Landlock/namespace 完整收斂為 Phase 4。
+6. ~~execveat 帶 dirfd 或 AT_EMPTY_PATH 不解析~~ → 已解析（真實 C 客體以 `execveat(AT_EMPTY_PATH)` 執行 `/proc/self/exe` 並寫檔成功）。仍餘：execve 以 CONTINUE 交回核心（TOCTOU），完整 exec 轉譯；Landlock/namespace 完整收斂為 Phase 4。
 
 ### 證據命令
 

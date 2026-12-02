@@ -202,6 +202,156 @@ class Translator:
             return False
         return real == root or real.startswith(root + os.sep)
 
+    _WRITABLE_PREFIXES: tuple[str, ...] = ("/tmp", "/dev", "/home", "/root", "/var/tmp", "/run")
+
+    def _is_writable(self, path: str) -> bool:
+        """判斷 passthrough 路徑是否在可寫區域。"""
+        if self.sandbox_root and (path == self.sandbox_root or path.startswith(self.sandbox_root + "/")):
+            return True
+        for p in self._WRITABLE_PREFIXES:
+            if path == p or path.startswith(p + "/"):
+                return True
+        return False
+
+    def _resolve_path_for_op(self, path: str):
+        """回傳 (decision, real_path)；DENY → None。"""
+        if path == "" or not path.startswith("/"):
+            return ("passthrough", path)
+        v = classify_path(path, self.sandbox_root)
+        if v.decision == PathDecision.DENY:
+            return ("deny", None)
+        if v.decision == PathDecision.PASSTHROUGH:
+            return ("passthrough", path)
+        # REMAP
+        remapped = v.resolved
+        if remapped is None:
+            return ("deny", None)
+        if not self._realpath_contained(remapped):
+            return ("deny", None)
+        return ("remap", remapped)
+
+    def handle_unlink_family(self, pid, args, nr, notif_id=None):
+        # unlink(path) / unlinkat(dirfd, path, flags) / rmdir(path)
+        if nr == 263:  # unlinkat
+            dirfd = args[0]
+            path = read_tracee_str(pid, args[1])
+            if dirfd not in (-100, 4294967196) and path and not path.startswith("/"):
+                base = self._resolve_dirfd(pid, dirfd)
+                if base is None:
+                    return (True, 0, 0, False)
+                if not self._dirfd_allowed(base):
+                    return (False, 0, 13, False)
+                return (True, 0, 0, False)
+        else:
+            path = read_tracee_str(pid, args[0]) if args else None
+        if path is None:
+            return (True, 0, 0, False)
+        if path == "":
+            return (True, 0, 0, False)
+        if not path.startswith("/"):
+            return (True, 0, 0, False)
+        decision, real = self._resolve_path_for_op(path)
+        if decision == "deny":
+            return (False, 0, 13, False)
+        if decision == "passthrough":
+            if not self._is_writable(path):
+                return (False, 0, 13, False)
+            return (True, 0, 0, False)
+        # remap: supervisor performs
+        try:
+            if nr == 84:  # rmdir
+                os.rmdir(real)
+            else:
+                os.unlink(real)
+        except FileNotFoundError:
+            return (False, 0, 2, False)
+        except PermissionError:
+            return (False, 0, 13, False)
+        except IsADirectoryError:
+            return (False, 0, 21, False)
+        except NotADirectoryError:
+            return (False, 0, 20, False)
+        except OSError as e:
+            return (False, 0, getattr(e, "errno", None) or 5, False)
+        return (False, 0, 0, False)
+
+    def handle_rename_family(self, pid, args, nr, notif_id=None):
+        # rename(old,new) / renameat(olddirfd, oldpath, newdirfd, newpath) / renameat2
+        if nr == 82:  # rename
+            old_path = read_tracee_str(pid, args[0])
+            new_path = read_tracee_str(pid, args[1])
+        elif nr in (264, 316):  # renameat / renameat2
+            old_path = read_tracee_str(pid, args[1])
+            new_path = read_tracee_str(pid, args[3])
+            # dirfd handling: if relative, pass through to kernel
+            if args[0] not in (-100, 4294967196) and old_path and not old_path.startswith("/"):
+                return (True, 0, 0, False)
+            if args[2] not in (-100, 4294967196) and new_path and not new_path.startswith("/"):
+                return (True, 0, 0, False)
+        else:
+            return (True, 0, 0, False)
+        if old_path is None or new_path is None:
+            return (True, 0, 0, False)
+        if old_path == "" or new_path == "":
+            return (True, 0, 0, False)
+        if not old_path.startswith("/") or not new_path.startswith("/"):
+            return (True, 0, 0, False)
+        d1, real_old = self._resolve_path_for_op(old_path)
+        d2, real_new = self._resolve_path_for_op(new_path)
+        if d1 == "deny" or d2 == "deny":
+            return (False, 0, 13, False)
+        # passthrough: both must be writable, let kernel handle
+        if d1 == "passthrough" or d2 == "passthrough":
+            if not (self._is_writable(old_path) and self._is_writable(new_path)):
+                return (False, 0, 13, False)
+            return (True, 0, 0, False)
+        # remap: supervisor performs
+        try:
+            os.rename(real_old, real_new)
+        except FileNotFoundError:
+            return (False, 0, 2, False)
+        except PermissionError:
+            return (False, 0, 13, False)
+        except IsADirectoryError:
+            return (False, 0, 21, False)
+        except NotADirectoryError:
+            return (False, 0, 20, False)
+        except OSError as e:
+            return (False, 0, getattr(e, "errno", None) or 5, False)
+        return (False, 0, 0, False)
+
+    def handle_mkdir_family(self, pid, args, nr, notif_id=None):
+        if nr == 258:  # mkdirat
+            dirfd = args[0]
+            path = read_tracee_str(pid, args[1])
+            if dirfd not in (-100, 4294967196) and path and not path.startswith("/"):
+                return (True, 0, 0, False)
+        else:
+            path = read_tracee_str(pid, args[0]) if args else None
+        if path is None or path == "":
+            return (True, 0, 0, False)
+        if not path.startswith("/"):
+            return (True, 0, 0, False)
+        decision, real = self._resolve_path_for_op(path)
+        if decision == "deny":
+            return (False, 0, 13, False)
+        if decision == "passthrough":
+            if not self._is_writable(path):
+                return (False, 0, 13, False)
+            return (True, 0, 0, False)
+        try:
+            mode = args[1] if len(args) > 1 else 0o777
+            os.makedirs(real, exist_ok=False) if False else os.mkdir(real, mode & 0o777)
+        except FileExistsError:
+            return (False, 0, 17, False)
+        except FileNotFoundError:
+            return (False, 0, 2, False)
+        except PermissionError:
+            return (False, 0, 13, False)
+        except OSError as e:
+            return (False, 0, getattr(e, "errno", None) or 5, False)
+        return (False, 0, 0, False)
+
     def handle_open(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
         path_ptr = args[0]
         flags = args[1]

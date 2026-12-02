@@ -48,6 +48,14 @@ GETDENTS64_NR = 217
 NEWFSTATAT_NR = 262
 EXECVE_NR = 59
 EXECVEAT_NR = 322
+UNLINK_NR = 87
+UNLINKAT_NR = 263
+RENAME_NR = 82
+RENAMEAT_NR = 264
+RENAMEAT2_NR = 316
+MKDIR_NR = 83
+MKDIRAT_NR = 258
+RMDIR_NR = 84
 CONNECT_NR = 42
 IOCTL_NR = 16
 
@@ -100,7 +108,9 @@ class SeccompNotifAddfd(ctypes.Structure):
 
 
 def build_filter() -> SockFprog:
-    target_nrs = [OPEN_NR, OPENAT_NR, NEWFSTATAT_NR, EXECVE_NR, EXECVEAT_NR]
+    target_nrs = [OPEN_NR, OPENAT_NR, NEWFSTATAT_NR, EXECVE_NR, EXECVEAT_NR,
+                  UNLINK_NR, UNLINKAT_NR, RENAME_NR, RENAMEAT_NR, RENAMEAT2_NR,
+                  MKDIR_NR, MKDIRAT_NR, RMDIR_NR]
     filters = []
     filters.append((BPF_LD | BPF_W | BPF_ABS, 0, 0, 0))
     for nr in target_nrs:
@@ -281,6 +291,36 @@ class L5Supervisor:
                             resp.val = retval
                             resp.error = -err if err > 0 else err
                             resp.flags = 0
+                            handled = True
+                    elif nr in (UNLINK_NR, UNLINKAT_NR, RMDIR_NR):
+                        allow_real, retval, err, completed = self.translator.handle_unlink_family(pid, args, nr, notif.id)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = -err if err > 0 else err
+                            resp.flags = 0
+                            handled = True
+                        else:
+                            resp.flags = SECCOMP_USER_NOTIF_FLAG_CONTINUE
+                            handled = True
+                    elif nr in (RENAME_NR, RENAMEAT_NR, RENAMEAT2_NR):
+                        allow_real, retval, err, completed = self.translator.handle_rename_family(pid, args, nr, notif.id)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = -err if err > 0 else err
+                            resp.flags = 0
+                            handled = True
+                        else:
+                            resp.flags = SECCOMP_USER_NOTIF_FLAG_CONTINUE
+                            handled = True
+                    elif nr in (MKDIR_NR, MKDIRAT_NR):
+                        allow_real, retval, err, completed = self.translator.handle_mkdir_family(pid, args, nr, notif.id)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = -err if err > 0 else err
+                            resp.flags = 0
+                            handled = True
+                        else:
+                            resp.flags = SECCOMP_USER_NOTIF_FLAG_CONTINUE
                             handled = True
                 if not handled:
                     allow = self.handler(nr, pid, args)

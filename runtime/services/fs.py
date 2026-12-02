@@ -28,6 +28,9 @@ READ = 1
 WRITE = 2
 STAT = 3
 CLOSE = 4
+SEEK = 5
+FSTAT = 6
+LISTDIR = 7
 
 F_READ = 1
 F_WRITE = 2
@@ -70,7 +73,7 @@ class FsService:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 obj = ms.create_object(ObjectType.FILE, Namespace.PER_JOB, str(p),
                                        ObjectTraits(regenerable=False, intent=Intent.DURABLE),
-                                       data={"path": str(p), "flags": flags})
+                                       data={"path": str(p), "flags": flags, "pos": 0})
                 rights = 0
                 if flags & F_READ:
                     rights |= RIGHT_READ
@@ -95,7 +98,10 @@ class FsService:
                 if obj is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 p = Path(obj.data["path"])
-                data = p.read_bytes()[:max_len]
+                pos = obj.data.get("pos", 0)
+                raw = p.read_bytes()
+                data = raw[pos:pos + max_len]
+                obj.data["pos"] = pos + len(data)
                 return GateResult(status=0, out_len=len(data), payload=data)
 
             if call.method == WRITE:
@@ -112,11 +118,17 @@ class FsService:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 p = Path(obj.data["path"])
                 data = call.payload
+                pos = obj.data.get("pos", 0)
                 if call.args[1] == 1:  # append mode flag
                     with p.open("ab") as f:
                         f.write(data)
+                    obj.data["pos"] = p.stat().st_size
                 else:
-                    p.write_bytes(data)
+                    # write at current position
+                    raw = p.read_bytes() if p.exists() else b""
+                    new = raw[:pos] + data + raw[pos + len(data):]
+                    p.write_bytes(new)
+                    obj.data["pos"] = pos + len(data)
                 return GateResult(status=0, out_len=len(data), aux=len(data))
 
             if call.method == STAT:
@@ -130,6 +142,74 @@ class FsService:
                 info = {"path": str(p.relative_to(self.root)), "size": st.st_size,
                         "is_dir": p.is_dir(), "mtime": st.st_mtime}
                 payload = json.dumps(info).encode("utf-8")
+                return GateResult(status=0, out_len=len(payload), payload=payload)
+
+            if call.method == FSTAT:
+                handle = call.args[0]
+                if ht is None:
+                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
+                entry = ht.lookup(handle)
+                if entry is None or entry.state != HandleState.VALID:
+                    return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
+                obj = ms.get_object(entry.object_ref)
+                if obj is None:
+                    return GateResult(status=code_of(MsError.MS_E_IO))
+                p = Path(obj.data["path"])
+                if not p.exists():
+                    return GateResult(status=code_of(MsError.MS_E_IO))
+                st = p.stat()
+                info = {"size": st.st_size, "mode": st.st_mode,
+                        "is_dir": p.is_dir(), "pos": obj.data.get("pos", 0)}
+                payload = json.dumps(info).encode("utf-8")
+                return GateResult(status=0, out_len=len(payload), payload=payload)
+
+            if call.method == SEEK:
+                handle = call.args[0]
+                offset = call.args[1]
+                whence = call.args[2]
+                if ht is None:
+                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
+                entry = ht.lookup(handle)
+                if entry is None or entry.state != HandleState.VALID:
+                    return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
+                obj = ms.get_object(entry.object_ref)
+                if obj is None:
+                    return GateResult(status=code_of(MsError.MS_E_IO))
+                p = Path(obj.data["path"])
+                size = p.stat().st_size if p.exists() else 0
+                pos = obj.data.get("pos", 0)
+                if whence == 0:  # SEEK_SET
+                    newpos = offset
+                elif whence == 1:  # SEEK_CUR
+                    newpos = pos + offset
+                elif whence == 2:  # SEEK_END
+                    newpos = size + offset
+                else:
+                    return GateResult(status=code_of(MsError.MS_E_NOTSUP))
+                if newpos < 0:
+                    return GateResult(status=code_of(MsError.MS_E_NOTSUP))
+                obj.data["pos"] = newpos
+                return GateResult(status=0, aux=newpos)
+
+            if call.method == LISTDIR:
+                # args[0] = handle (directory)
+                handle = call.args[0]
+                if ht is None:
+                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
+                entry = ht.lookup(handle)
+                if entry is None or entry.state != HandleState.VALID:
+                    return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
+                obj = ms.get_object(entry.object_ref)
+                if obj is None:
+                    return GateResult(status=code_of(MsError.MS_E_IO))
+                p = Path(obj.data["path"])
+                if not p.exists() or not p.is_dir():
+                    return GateResult(status=code_of(MsError.MS_E_IO))
+                entries = []
+                for child in sorted(p.iterdir()):
+                    st = child.stat()
+                    entries.append({"name": child.name, "is_dir": child.is_dir(), "size": st.st_size})
+                payload = json.dumps(entries).encode()
                 return GateResult(status=0, out_len=len(payload), payload=payload)
 
             if call.method == CLOSE:

@@ -4,7 +4,7 @@ from pathlib import Path
 from runtime.contract.gate import GateCall
 from runtime.contract.errors import MsError, code_of
 from runtime.mainspace import Mainspace
-from runtime.services.fs import FsService, GATE_FS, OPEN, READ, WRITE, STAT, CLOSE, F_READ, F_WRITE, F_CREATE
+from runtime.services.fs import FsService, GATE_FS, OPEN, READ, WRITE, STAT, CLOSE, SEEK, F_READ, F_WRITE, F_CREATE
 
 
 def setup():
@@ -26,7 +26,8 @@ def test_open_write_read_close():
     # write
     w = ms.gate(GateCall(gate_id=GATE_FS, method=WRITE, args=[h, 0, 0, 0], payload=b"hello world"), job_id=job)
     assert w.ok and w.aux == 11
-    # read
+    # seek to start then read
+    ms.gate(GateCall(gate_id=GATE_FS, method=SEEK, args=[h, 0, 0, 0]), job_id=job)
     rd = ms.gate(GateCall(gate_id=GATE_FS, method=READ, args=[h, 100, 0, 0]), job_id=job)
     assert rd.ok
     assert rd.payload == b"hello world"

@@ -38,6 +38,10 @@ OPENAT_NR = 257
 READ_NR = 0
 WRITE_NR = 1
 CLOSE_NR = 3
+FSTAT_NR = 5
+LSEEK_NR = 8
+GETDENTS64_NR = 217
+NEWFSTATAT_NR = 262
 CONNECT_NR = 42
 IOCTL_NR = 16
 
@@ -80,7 +84,7 @@ class SeccompNotifResp(ctypes.Structure):
 
 
 def build_filter() -> SockFprog:
-    target_nrs = [OPENAT_NR, READ_NR, WRITE_NR, CLOSE_NR, CONNECT_NR, IOCTL_NR]
+    target_nrs = [OPENAT_NR, READ_NR, WRITE_NR, CLOSE_NR, FSTAT_NR, LSEEK_NR, GETDENTS64_NR, NEWFSTATAT_NR, CONNECT_NR, IOCTL_NR]
     filters = []
     filters.append((BPF_LD | BPF_W | BPF_ABS, 0, 0, 0))
     for nr in target_nrs:
@@ -200,6 +204,30 @@ class L5Supervisor:
                             resp.error = err
                             resp.flags = 0
                             handled = True
+                    elif nr == FSTAT_NR:
+                        allow_real, retval, err = self.translator.handle_fstat(pid, args)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = err
+                            resp.flags = 0
+                            handled = True
+                    elif nr == LSEEK_NR:
+                        allow_real, retval, err = self.translator.handle_lseek(pid, args)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = err
+                            resp.flags = 0
+                            handled = True
+                    elif nr == GETDENTS64_NR:
+                        allow_real, retval, err = self.translator.handle_getdents(pid, args)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = err
+                            resp.flags = 0
+                            handled = True
+                    elif nr == NEWFSTATAT_NR:
+                        # passthrough: let kernel handle path-based stat
+                        pass
                 if not handled:
                     allow = self.handler(nr, pid, args)
                     self.log.append({"nr": nr, "pid": pid, "allow": allow})

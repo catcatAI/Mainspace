@@ -48,3 +48,98 @@ def test_measured_only():
 def test_cpu_baseline():
     ms = run_cpu_baseline_inference()
     assert ms >= 0
+
+
+def test_resolve_torch_device_cpu():
+    from runtime.hwledger import resolve_torch_device
+    assert resolve_torch_device("cpu") == "cpu"
+    assert resolve_torch_device("") == "cpu"
+    assert resolve_torch_device(None) == "cpu"
+
+
+def test_resolve_torch_device_unknown():
+    from runtime.hwledger import resolve_torch_device
+    # torch not installed in this env -> always cpu
+    assert resolve_torch_device("cuda") == "cpu"
+    assert resolve_torch_device("mps") == "cpu"
+
+
+def test_compute_duty_bound():
+    from runtime.hwledger import compute_duty_bound
+    assert compute_duty_bound(50.0, 100.0) == 0.5
+    assert compute_duty_bound(0.0, 100.0) == 0.0
+    assert compute_duty_bound(100.0, 100.0) == 1.0
+    assert compute_duty_bound(200.0, 100.0) == 1.0  # clamped
+    assert compute_duty_bound(50.0, 0.0) == 0.0
+    assert compute_duty_bound(50.0, -1.0) == 0.0
+
+
+def test_predict_matmul_count():
+    from runtime.hwledger import predict_matmul_count
+    assert predict_matmul_count(0.5, 100) == 50
+    assert predict_matmul_count(1.0, 100) == 100
+    assert predict_matmul_count(0.0, 100) == 0
+    assert predict_matmul_count(0.5, -5) == 0
+
+
+def test_within_tolerance():
+    from runtime.hwledger import within_tolerance
+    assert within_tolerance(0.5, 0.505) is True
+    assert within_tolerance(0.5, 0.52) is False
+    assert within_tolerance(0.5, 0.495) is True
+
+
+def test_downgrade_unmeasured():
+    from runtime.hwledger import downgrade_unmeasured
+    entries = [
+        {"feature": "a", "state": "measured", "measured_at": 0},
+        {"feature": "b", "state": "measured", "measured_at": 100},
+        {"feature": "c", "state": "declared", "measured_at": 0},
+    ]
+    out = downgrade_unmeasured(entries)
+    assert out[0]["state"] == "declared"
+    assert out[1]["state"] == "measured"
+    assert out[2]["state"] == "declared"
+
+
+def test_build_hardware_axis():
+    from runtime.hwledger import HardwareLedger, build_hardware_axis
+    ledger = HardwareLedger()
+    ledger.declare("feat1", device="cpu", dtype="float32")
+    e = ledger.get("feat1")
+    # measured but no measured_at -> downgraded
+    e.state = "measured"
+    e.measured_at = 0
+    axis = build_hardware_axis(ledger)
+    assert len(axis) == 1
+    assert axis[0]["feature"] == "feat1"
+    assert axis[0]["state"] == "declared"  # downgraded
+
+
+def test_augment_catalog_with_hardware():
+    from runtime.catalog import build_catalog, augment_catalog_with_hardware
+    from runtime.hwledger import HardwareLedger
+    cat = build_catalog()
+    assert cat["hardware"] == []
+    ledger = HardwareLedger()
+    ledger.declare("feat2", device="cpu")
+    cat2 = augment_catalog_with_hardware(cat, ledger)
+    assert len(cat2["hardware"]) == 1
+    assert cat2["hardware"][0]["feature"] == "feat2"
+    # original unchanged
+    assert cat["hardware"] == []
+
+
+def test_catalog_hardware_render():
+    from runtime.catalog import build_catalog, render_markdown, augment_catalog_with_hardware
+    from runtime.hwledger import HardwareLedger
+    cat = build_catalog()
+    ledger = HardwareLedger()
+    ledger.declare("feat3", device="cpu")
+    e = ledger.get("feat3")
+    e.measured_at = 999.0
+    e.state = "measured"
+    cat = augment_catalog_with_hardware(cat, ledger)
+    md = render_markdown(cat)
+    assert "## Hardware" in md
+    assert "feat3" in md

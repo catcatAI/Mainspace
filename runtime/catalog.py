@@ -19,6 +19,8 @@ from runtime.contract import (
 )
 from runtime.contract.handle import RIGHT_EXEC, RIGHT_MAP, RIGHT_GRANT, RIGHT_SEND, RIGHT_WAIT, RIGHT_SIGNAL, RIGHT_ADMIN, RIGHT_PIN
 from runtime.contract.errors import _CODES
+from runtime.hwledger import (build_hardware_axis, augment_catalog_with_hardware,
+                              HardwareLedger, resolve_torch_device)
 
 # gate id -> (name, module path)
 _GATE_MODULES = {
@@ -107,6 +109,7 @@ def build_catalog() -> dict[str, Any]:
         "trap_classes": trap_classes,
         "gate_flags": gate_flags,
         "sticky": {"max_entries_default": 4096},
+        "hardware": [],
     }
 
 
@@ -136,6 +139,15 @@ def render_markdown(cat: dict[str, Any]) -> str:
     lines.append("")
     lines.append("## Trap classes")
     lines.append(", ".join(cat["trap_classes"]))
+    lines.append("")
+    lines.append("## Hardware (requires.hardware)")
+    hw = cat.get("hardware", [])
+    if not hw:
+        lines.append("(none measured)")
+    else:
+        for h in hw:
+            lines.append(f"- {h['feature']}: device={h['device']} dtype={h['dtype']} "
+                        f"state={h['state']} measured_at={h['measured_at']}")
     return "\n".join(lines) + "\n"
 
 
@@ -156,4 +168,6 @@ def write_catalog(directory: str) -> dict[str, str]:
     return {"json": json_path, "markdown": md_path}
 
 
-__all__ = ["build_catalog", "render_markdown", "catalog_to_json", "write_catalog"]
+__all__ = ["build_catalog", "render_markdown", "catalog_to_json", "write_catalog",
+           "augment_catalog_with_hardware", "build_hardware_axis", "HardwareLedger",
+           "resolve_torch_device"]

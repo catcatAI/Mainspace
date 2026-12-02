@@ -62,6 +62,73 @@ def resolve_device(preferred: str = "cpu") -> str:
     return "cpu"
 
 
+def resolve_torch_device(preferred: str = "cpu") -> str:
+    """單一裝置解析（resolve_torch_device）：字串等於張量 placement（I22）。
+
+    preferred 不可用時降回 cpu。torch 未安裝時一律回 cpu。
+    """
+    preferred = (preferred or "cpu").strip().lower()
+    if preferred in ("", "cpu"):
+        return "cpu"
+    try:
+        import torch  # noqa: PLC0415
+    except Exception:  # noqa: BLE001
+        return "cpu"
+    try:
+        if preferred in ("cuda", "gpu"):
+            if torch.cuda.is_available():
+                return "cuda"
+            return "cpu"
+        if preferred.startswith("cuda:"):
+            idx = preferred.split(":", 1)[1]
+            if torch.cuda.is_available() and int(idx) < torch.cuda.device_count():
+                return preferred
+            return "cpu"
+        if preferred in ("mps",):
+            if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
+                return "mps"
+            return "cpu"
+        # direct passthrough if torch recognises it
+        try:
+            torch.device(preferred)
+            return preferred
+        except Exception:  # noqa: BLE001
+            return "cpu"
+    except Exception:  # noqa: BLE001
+        return "cpu"
+
+
+def compute_duty_bound(drm_cycles: float, ccs_cycles: float) -> float:
+    """上限計算：drm-cycles / ccs-cycles 比值，暫停前算定。
+
+    回傳 duty 比值（0..1）。ccs_cycles <= 0 時回 0.0。
+    """
+    if ccs_cycles is None or ccs_cycles <= 0:
+        return 0.0
+    ratio = drm_cycles / ccs_cycles
+    if ratio < 0.0:
+        ratio = 0.0
+    if ratio > 1.0:
+        ratio = 1.0
+    return round(ratio, 6)
+
+
+def predict_matmul_count(duty: float, base_count: int) -> int:
+    """由 duty 比值預測 matmul 次數（base_count * duty）。"""
+    if base_count < 0:
+        base_count = 0
+    if duty < 0:
+        duty = 0.0
+    if duty > 1:
+        duty = 1.0
+    return int(round(base_count * duty))
+
+
+def within_tolerance(predicted: float, measured: float, tol: float = 0.01) -> bool:
+    """預測值與實測值是否在 tol（預設 1 個百分點）內。"""
+    return abs(predicted - measured) <= tol
+
+
 @dataclass
 class CapabilityEntry:
     feature: str
@@ -155,5 +222,46 @@ def run_cpu_baseline_inference() -> float:
     return (time.perf_counter() - start) * 1000.0 / 10.0
 
 
+def downgrade_unmeasured(entries: list) -> list:
+    """state=measured 但 measured_at==0 的條目降回 declared。"""
+    out = []
+    for e in entries:
+        d = dict(e) if isinstance(e, dict) else e.to_dict() if hasattr(e, "to_dict") else dict(e)
+        if d.get("state") == "measured" and not d.get("measured_at"):
+            d["state"] = "declared"
+        out.append(d)
+    return out
+
+
+def build_hardware_axis(ledger: "HardwareLedger") -> list[dict[str, Any]]:
+    """從 HardwareLedger 建立目錄第三軸 requires.hardware 列表。"""
+    out = []
+    for e in ledger.list_entries():
+        d = e.to_dict()
+        # normalise to requires.hardware schema
+        out.append({
+            "feature": d["feature"],
+            "device": d["device"],
+            "dtype": d["dtype"],
+            "max_host_rss_mib": d["max_host_rss_mib"],
+            "measured_at": d["measured_at"],
+            "state": d["state"],
+            "cost_ms": d["cost_ms"],
+        })
+    return downgrade_unmeasured(out)
+
+
+def augment_catalog_with_hardware(cat: dict[str, Any], ledger: "HardwareLedger") -> dict[str, Any]:
+    """將 HardwareLedger 的能力帳寫入 catalog['hardware']（第三軸）。"""
+    cat = dict(cat)
+    cat["hardware"] = build_hardware_axis(ledger)
+    return cat
+
+
+
+
 __all__ = ["ort_available", "available_providers", "has_provider", "resolve_device",
-           "CapabilityEntry", "HardwareLedger", "run_cpu_baseline_inference"]
+           "resolve_torch_device", "compute_duty_bound", "predict_matmul_count",
+           "within_tolerance", "downgrade_unmeasured", "build_hardware_axis",
+           "augment_catalog_with_hardware", "CapabilityEntry", "HardwareLedger",
+           "run_cpu_baseline_inference"]

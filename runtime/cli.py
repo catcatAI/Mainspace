@@ -180,6 +180,25 @@ def cmd_catalog(args) -> int:
     return 0
 
 
+def cmd_advisor(args) -> int:
+    """AI 顧問層狀態 + 資源預測（Phase 5.5）。"""
+    from runtime.aiadvisor import advisor_status
+    from runtime.resourcepred import linear_trend
+    import json as _json
+    st = advisor_status()
+    # optional trend from --samples file (json list of [t, v])
+    samples = None
+    if getattr(args, "samples", None):
+        with open(args.samples, encoding="utf-8") as f:
+            raw = _json.load(f)
+        samples = [(float(x[0]), float(x[1])) for x in raw]
+    out = {"advisor": st}
+    if samples:
+        out["trend"] = linear_trend(samples).to_dict()
+    _print(out)
+    return 0
+
+
 def cmd_trial(args) -> int:
     """ms-trial：執行一個 Python 檔並回報結構化錯誤。"""
     from runtime.trial import run_trial
@@ -319,6 +338,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("catalog", help="print generated ms.catalog (Phase 5.6)")
     p.add_argument("--format", choices=["json", "md"], default="json")
     p.set_defaults(func=cmd_catalog)
+
+    p = sub.add_parser("advisor", help="AI advisor status + resource prediction (Phase 5.5)")
+    p.add_argument("--samples", default=None, help="JSON file: list of [t, value] samples")
+    p.set_defaults(func=cmd_advisor)
 
     p = sub.add_parser("trial", help="ms-trial: run a Python file and report structured errors")
     p.add_argument("file", help="python file to run")

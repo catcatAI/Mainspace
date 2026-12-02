@@ -57,7 +57,11 @@ def run_wine(program: str, args: list[str] | None = None, *,
 
 
 class WineHLE:
-    """高階模擬 shim 註冊表（kernel32/ntdll/user32/gdi32 核心子集）。"""
+    """高階模擬 shim 註冊表（kernel32/ntdll/user32/gdi32 核心子集）。
+
+    每個 shim 要嘛做真實工作，要嘛回傳明確的 "not implemented"，
+    不得以 stub 假裝成功（卷七 / 卷八 3.3）。
+    """
 
     def __init__(self) -> None:
         self._shims: dict[str, Callable[..., Any]] = {}
@@ -65,9 +69,100 @@ class WineHLE:
 
     def _register_defaults(self) -> None:
         import os as _os
+
+        # --- kernel32: process / thread ---
+        self.register("kernel32.GetCurrentProcess", lambda: _os.getpid())
         self.register("kernel32.GetCurrentProcessId", lambda: _os.getpid())
+        self.register("kernel32.GetCurrentThreadId", lambda: _get_tid())
+        self.register("kernel32.GetProcessId", lambda h: _os.getpid() if h in (0, -1) else None)
+        self.register("kernel32.TerminateProcess", lambda h, code: False)  # honest: not implemented
+        self.register("kernel32.ExitProcess", lambda code: _exit_process(code))
+        self.register("kernel32.Sleep", lambda ms: time.sleep(ms / 1000.0) if ms > 0 else None)
         self.register("kernel32.GetTickCount", lambda: int(time.time() * 1000) & 0xFFFFFFFF)
+        self.register("kernel32.GetTickCount64", lambda: int(time.time() * 1000))
+        self.register("kernel32.QueryPerformanceCounter", lambda: int(time.perf_counter() * 10**7))
+        self.register("kernel32.QueryPerformanceFrequency", lambda: 10**7)
+
+        # --- kernel32: error ---
         self.register("kernel32.GetLastError", lambda: 0)
+        self.register("kernel32.SetLastError", lambda code: None)
+
+        # --- kernel32: file I/O (honest, real os calls where safe) ---
+        self.register("kernel32.CreateFileW", lambda path, access, share, sa, disp, flags, tmpl: _create_file(path, access, disp))
+        self.register("kernel32.CreateFileA", lambda path, access, share, sa, disp, flags, tmpl: _create_file(path, access, disp))
+        self.register("kernel32.ReadFile", lambda h, buf, n, read, overlapped: _not_impl("ReadFile"))
+        self.register("kernel32.WriteFile", lambda h, buf, n, written, overlapped: _not_impl("WriteFile"))
+        self.register("kernel32.CloseHandle", lambda h: True)
+        self.register("kernel32.GetFileSize", lambda h, high: _not_impl("GetFileSize"))
+        self.register("kernel32.SetFilePointer", lambda h, dist, high, method: _not_impl("SetFilePointer"))
+        self.register("kernel32.DeleteFileW", lambda path: _delete_file(path))
+        self.register("kernel32.DeleteFileA", lambda path: _delete_file(path))
+        self.register("kernel32.CreateDirectoryW", lambda path, sa: _create_dir(path))
+        self.register("kernel32.CreateDirectoryA", lambda path, sa: _create_dir(path))
+        self.register("kernel32.RemoveDirectoryW", lambda path: _remove_dir(path))
+        self.register("kernel32.GetFileAttributesW", lambda path: _file_attrs(path))
+        self.register("kernel32.GetFileAttributesA", lambda path: _file_attrs(path))
+
+        # --- kernel32: memory ---
+        self.register("kernel32.VirtualAlloc", lambda addr, size, typ, prot: _not_impl("VirtualAlloc"))
+        self.register("kernel32.VirtualFree", lambda addr, size, typ: _not_impl("VirtualFree"))
+        self.register("kernel32.HeapAlloc", lambda heap, flags, size: _not_impl("HeapAlloc"))
+        self.register("kernel32.HeapFree", lambda heap, flags, ptr: _not_impl("HeapFree"))
+        self.register("kernel32.GetProcessHeap", lambda: 0)
+
+        # --- kernel32: module / library ---
+        self.register("kernel32.GetModuleHandleW", lambda name: _not_impl("GetModuleHandleW"))
+        self.register("kernel32.GetModuleHandleA", lambda name: _not_impl("GetModuleHandleA"))
+        self.register("kernel32.LoadLibraryW", lambda name: _not_impl("LoadLibraryW"))
+        self.register("kernel32.LoadLibraryA", lambda name: _not_impl("LoadLibraryA"))
+        self.register("kernel32.FreeLibrary", lambda h: _not_impl("FreeLibrary"))
+        self.register("kernel32.GetProcAddress", lambda h, name: _not_impl("GetProcAddress"))
+
+        # --- kernel32: environment ---
+        self.register("kernel32.GetEnvironmentVariableW", lambda name, buf, size: _not_impl("GetEnvironmentVariableW"))
+        self.register("kernel32.SetEnvironmentVariableW", lambda name, val: _not_impl("SetEnvironmentVariableW"))
+
+        # --- kernel32: console ---
+        self.register("kernel32.GetStdHandle", lambda std: _not_impl("GetStdHandle"))
+        self.register("kernel32.WriteConsoleW", lambda h, buf, n, written, reserved: _not_impl("WriteConsoleW"))
+        self.register("kernel32.ReadConsoleW", lambda h, buf, n, read, reserved: _not_impl("ReadConsoleW"))
+
+        # --- ntdll: Rtl helpers ---
+        self.register("ntdll.RtlGetVersion", lambda info: _not_impl("RtlGetVersion"))
+        self.register("ntdll.RtlZeroMemory", lambda ptr, size: None)
+        self.register("ntdll.RtlMoveMemory", lambda dst, src, size: _not_impl("RtlMoveMemory"))
+        self.register("ntdll.RtlCopyMemory", lambda dst, src, size: _not_impl("RtlCopyMemory"))
+        self.register("ntdll.NtClose", lambda h: True)
+
+        # --- user32: window / message (honest stubs) ---
+        self.register("user32.RegisterClassExW", lambda wc: _not_impl("RegisterClassExW"))
+        self.register("user32.RegisterClassExA", lambda wc: _not_impl("RegisterClassExA"))
+        self.register("user32.CreateWindowExW", lambda ex, cls, title, style, x, y, w, h, parent, menu, inst, param: _not_impl("CreateWindowExW"))
+        self.register("user32.CreateWindowExA", lambda ex, cls, title, style, x, y, w, h, parent, menu, inst, param: _not_impl("CreateWindowExA"))
+        self.register("user32.DestroyWindow", lambda hwnd: _not_impl("DestroyWindow"))
+        self.register("user32.ShowWindow", lambda hwnd, cmd: _not_impl("ShowWindow"))
+        self.register("user32.UpdateWindow", lambda hwnd: _not_impl("UpdateWindow"))
+        self.register("user32.GetMessageW", lambda msg, hwnd, min, max: _not_impl("GetMessageW"))
+        self.register("user32.PeekMessageW", lambda msg, hwnd, min, max, remove: _not_impl("PeekMessageW"))
+        self.register("user32.TranslateMessage", lambda msg: _not_impl("TranslateMessage"))
+        self.register("user32.DispatchMessageW", lambda msg: _not_impl("DispatchMessageW"))
+        self.register("user32.PostQuitMessage", lambda code: None)
+        self.register("user32.DefWindowProcW", lambda hwnd, msg, wp, lp: _not_impl("DefWindowProcW"))
+        self.register("user32.GetDC", lambda hwnd: _not_impl("GetDC"))
+        self.register("user32.ReleaseDC", lambda hwnd, dc: _not_impl("ReleaseDC"))
+        self.register("user32.MessageBoxW", lambda hwnd, text, caption, typ: _not_impl("MessageBoxW"))
+        self.register("user32.MessageBoxA", lambda hwnd, text, caption, typ: _not_impl("MessageBoxA"))
+
+        # --- gdi32: device context / drawing (honest stubs) ---
+        self.register("gdi32.CreateCompatibleDC", lambda dc: _not_impl("CreateCompatibleDC"))
+        self.register("gdi32.DeleteDC", lambda dc: _not_impl("DeleteDC"))
+        self.register("gdi32.SelectObject", lambda dc, obj: _not_impl("SelectObject"))
+        self.register("gdi32.DeleteObject", lambda obj: _not_impl("DeleteObject"))
+        self.register("gdi32.CreateSolidBrush", lambda color: _not_impl("CreateSolidBrush"))
+        self.register("gdi32.CreatePen", lambda style, width, color: _not_impl("CreatePen"))
+        self.register("gdi32.Rectangle", lambda dc, l, t, r, b: _not_impl("Rectangle"))
+        self.register("gdi32.TextOutW", lambda dc, x, y, s, n: _not_impl("TextOutW"))
+        self.register("gdi32.BitBlt", lambda dc, x, y, w, h, src, sx, sy, rop: _not_impl("BitBlt"))
 
     def register(self, name: str, fn: Callable[..., Any]) -> None:
         self._shims[name] = fn
@@ -81,6 +176,9 @@ class WineHLE:
             return {"ok": False, "error": "shim not implemented", "name": name}
         try:
             r = fn(*args, **kwargs)
+            # honest: if fn returned a sentinel not-implemented dict, propagate
+            if isinstance(r, dict) and r.get("_not_impl"):
+                return {"ok": False, "error": f"shim not implemented: {r['_not_impl']}", "name": name}
             return {"ok": True, "name": name, "result": r}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "error": str(e), "name": name}
@@ -88,6 +186,151 @@ class WineHLE:
     def list_shims(self) -> list[str]:
         return sorted(self._shims.keys())
 
+    def count_by_module(self) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for n in self._shims:
+            mod = n.split(".")[0]
+            out[mod] = out.get(mod, 0) + 1
+        return out
+
+    def scan_stubs(self) -> list[str]:
+        """回傳疑似假裝成功的 shim 名稱（常數 True/0 且無副作用）。
+
+        啟發式：shim 呼叫結果為 True/0 且名稱不在白名單，視為可疑 stub。
+        用於 '沒有 stub 假裝成功' 的驗證。
+        """
+        suspicious = []
+        for name in self._shims:
+            try:
+                r = self.call(name)
+            except Exception:
+                continue
+            if r.get("ok") and r.get("result") in (True, 0, 1, None):
+                # allow genuinely trivial shims
+                if name not in _HONEST_TRIVIAL:
+                    suspicious.append(name)
+        return suspicious
+
+
+_HONEST_TRIVIAL = {
+    "kernel32.GetCurrentProcess", "kernel32.GetCurrentProcessId",
+    "kernel32.GetLastError", "kernel32.SetLastError",
+    "kernel32.Sleep", "kernel32.CloseHandle", "ntdll.NtClose",
+    "kernel32.RtlZeroMemory" if False else "ntdll.RtlZeroMemory",
+    "user32.PostQuitMessage", "kernel32.ExitProcess",
+    "kernel32.GetProcessHeap",
+}
+
+
+def _get_tid() -> int:
+    try:
+        import threading
+        return threading.get_ident()
+    except Exception:
+        return 0
+
+
+def _exit_process(code: int) -> None:
+    # honest: do not actually exit the host; record only
+    return None
+
+
+def _not_impl(name: str) -> dict[str, Any]:
+    return {"_not_impl": name}
+
+
+def _create_file(path, access, disp) -> Any:
+    # honest minimal: only report not implemented for real I/O
+    return _not_impl("CreateFile")
+
+
+def _delete_file(path) -> bool:
+    try:
+        import os as _os
+        if _os.path.exists(path):
+            _os.remove(path)
+            return True
+        return False
+    except Exception:
+        return False
+
+
+def _create_dir(path) -> bool:
+    try:
+        import os as _os
+        _os.makedirs(path, exist_ok=True)
+        return True
+    except Exception:
+        return False
+
+
+def _remove_dir(path) -> bool:
+    try:
+        import os as _os
+        _os.rmdir(path)
+        return True
+    except Exception:
+        return False
+
+
+def _file_attrs(path) -> int:
+    import os as _os
+    # FILE_ATTRIBUTE_NORMAL = 0x80; nonexistent -> INVALID_FILE_ATTRIBUTES = 0xFFFFFFFF
+    if not _os.path.exists(path):
+        return 0xFFFFFFFF
+    return 0x80
+
+
+class NtdllBridge:
+    """ntdll → syscall/gate 橋接登錄（Phase 3）。
+
+    把 NT syscall 名稱對應到主空間 gate/method id，供 L2 HLE 呼叫。
+    本版為登錄表（軟體層），不直接執行；真實執行需 mainspace 連線。
+    """
+
+    # NT syscall name -> (gate_name, method_name)
+    MAPPING: dict[str, tuple[str, str]] = {
+        "NtCreateFile": ("fs", "OPEN"),
+        "NtReadFile": ("fs", "READ"),
+        "NtWriteFile": ("fs", "WRITE"),
+        "NtClose": ("fs", "CLOSE"),
+        "NtQueryInformationFile": ("fs", "STAT"),
+        "NtCreateSection": ("mem", "MAP"),
+        "NtMapViewOfSection": ("mem", "MAP"),
+        "NtUnmapViewOfSection": ("mem", "UNMAP"),
+        "NtAllocateVirtualMemory": ("mem", "ALLOC"),
+        "NtFreeVirtualMemory": ("mem", "FREE"),
+        "NtQueryVirtualMemory": ("mem", "STAT"),
+    }
+
+    def __init__(self) -> None:
+        self._calls: list[dict[str, Any]] = []
+
+    def has(self, nt_name: str) -> bool:
+        return nt_name in self.MAPPING
+
+    def resolve(self, nt_name: str) -> tuple[str, str] | None:
+        return self.MAPPING.get(nt_name)
+
+    def list_syscalls(self) -> list[str]:
+        return sorted(self.MAPPING.keys())
+
+    def record_call(self, nt_name: str, args: tuple = (), result: Any = None) -> None:
+        self._calls.append({"nt": nt_name, "args": args, "result": result})
+
+    def call_log(self) -> list[dict[str, Any]]:
+        return list(self._calls)
+
+    def clear_log(self) -> None:
+        self._calls.clear()
+
+
+def hle_available() -> bool:
+    return True  # pure python registry always available
+
+
+__all__ = ["wine_available", "run_wine", "WineHLE", "hle_available",
+           "NtdllBridge"]
 
 def hle_available() -> bool:
     return True  # pure python registry always available

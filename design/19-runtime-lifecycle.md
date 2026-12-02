@@ -264,12 +264,12 @@ request_machine_reboot(ctx)   -> 同上
 
 ### 缺口（第一階段未封版原因）
 
-1. ~~`git clone` 未驗證~~ → 已驗證；~~execve 完全未攔截~~ → execve/execveat 路徑控制已接上；**已知寬鬆點**：exec 以 CONTINUE 交回核心（核心文件載明 execve 上 CONTINUE 有 TOCTOU 視窗），execveat 帶 dirfd 或 AT_EMPTY_PATH 時不解析路徑。完整 exec 轉譯（注入可執行 fd + 重寫 argv）仍為後續。
+1. ~~`git clone` 未驗證~~ → 已驗證；~~execve 完全未攔截~~ → execve/execveat 路徑控制已接上；**exec 完整轉譯已實作**：REMAP 路徑以 fd 注入 + 路徑改寫消除 open→exec TOCTOU 視窗（`_exec_rewrite_path`）；argv 重寫為 /proc/self/fd/<n>；execveat 帶 dirfd 或 AT_EMPTY_PATH 已解析。
 2. ~~gate µs/cycles 實測未做~~ → `ms-runtime bench` 完成軟體層 µs 實測（Python 開銷，非 C/Rust 目標）；cycles 需硬體 counter，工具明確回報不可用（不以 µs 反推）。
 3. ~~handle 洩漏 / sticky 失效壓測~~ → 已做 5 萬次 open/close（無洩漏）與 5000 輪 sticky 失效（bounded）；**1 小時長跑仍未做**。
 4. ~~seccomp 探測語意與容量會計為 stub~~ → 已接線。
 5. ~~daemon/IPC 跨程序重連壓測未做~~ → 已驗證：in-process 20 次重連迴圈、host 重啟後 `reconnect()`；**真實背景下** 10 次同連線重連、kill host 後呼叫得 `BrokenPipeError`（不讕默）、重啟後 `reconnect()` 再呼叫 status=0。發現並修掉 `WireHost.stop()` 後殘留連線仍可回應一次的 race。
-6. ~~execveat 帶 dirfd 或 AT_EMPTY_PATH 不解析~~ → 已解析（真實 C 客體以 `execveat(AT_EMPTY_PATH)` 執行 `/proc/self/exe` 並寫檔成功）。仍餘：execve 以 CONTINUE 交回核心（TOCTOU），完整 exec 轉譯；Landlock/namespace 完整收斂為 Phase 4。
+6. ~~execveat 帶 dirfd 或 AT_EMPTY_PATH 不解析~~ → 已解析（真實 C 客體以 `execveat(AT_EMPTY_PATH)` 執行 `/proc/self/exe` 並寫檔成功）；~~exec 完整轉譯~~ → 已實作（fd 注入 + 路徑改寫）。仍餘：Landlock/namespace 完整收斂為 Phase 4（Landlock 已接線，namespace 未做）。
 
 ### 證據命令
 

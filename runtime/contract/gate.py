@@ -83,10 +83,8 @@ class GateResult:
     def error(self) -> MsError | None:
         if self.status == 0:
             return None
-        try:
-            return MsError(self.status) if isinstance(self.status, str) else None
-        except ValueError:
-            return None
+        from runtime.contract.errors import from_code
+        return from_code(self.status)
 
 
 # ---- 序列化 ----

@@ -1,0 +1,110 @@
+"""主空間物件管理器（最小版）。
+
+回答卷四的三個問題：
+1. 這個東西是什麼？（物件、型別、命名空間）
+2. 誰可以對它做什麼？（能力、rights、策略）
+3. 它什麼時候消失？（job、生命週期、回收）
+
+本版是最小可跑版本：物件表 + per-job handle table + gate 分發 + 策略 stub。
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any, Callable
+
+from runtime.contract.handle import HandleTable
+from runtime.contract.gate import GateCall, GateResult
+from runtime.contract.errors import MsError, code_of
+from runtime.mainspace.objects import MsObject, ObjectType, Namespace, ObjectTraits
+
+
+class Mainspace:
+    def __init__(self) -> None:
+        # 物件表：obj_id -> MsObject
+        self.objects: dict[str, MsObject] = {}
+        # handle tables：job_id -> HandleTable
+        self.handle_tables: dict[str, HandleTable] = {}
+        # 服務註冊：gate_id -> handler(call, ctx) -> GateResult
+        self.services: dict[int, Callable[[GateCall, dict[str, Any]], GateResult]] = {}
+        # 物件名稱索引：(namespace, name) -> obj_id（最小版，per-job 也用全域索引简化）
+        self.name_index: dict[tuple[str, str], str] = {}
+        # job 存在集合
+        self.jobs: set[str] = set()
+        # 策略 stub（可替換）
+        self.policy: Any = None
+
+    # ---- job ----
+    def create_job(self, job_id: str | None = None) -> str:
+        jid = job_id or str(uuid.uuid4())
+        self.jobs.add(jid)
+        self.handle_tables.setdefault(jid, HandleTable())
+        return jid
+
+    def destroy_job(self, job_id: str) -> None:
+        # revoke all handles in that job's table
+        ht = self.handle_tables.get(job_id)
+        if ht is not None:
+            for entry in list(ht.all_entries()):
+                ht.revoke(entry.encode())
+        self.handle_tables.pop(job_id, None)
+        self.jobs.discard(job_id)
+
+    def _table_for(self, job_id: str) -> HandleTable:
+        if job_id not in self.handle_tables:
+            self.handle_tables[job_id] = HandleTable()
+            self.jobs.add(job_id)
+        return self.handle_tables[job_id]
+
+    # ---- objects ----
+    def create_object(self, obj_type: ObjectType, namespace: Namespace, name: str,
+                      traits: ObjectTraits | None = None, data: dict | None = None,
+                      job_id: str = "") -> MsObject:
+        obj = MsObject.create(obj_type, namespace, name, traits, data)
+        self.objects[obj.obj_id] = obj
+        self.name_index[(namespace.value, name)] = obj.obj_id
+        return obj
+
+    def get_object(self, obj_id: str) -> MsObject | None:
+        return self.objects.get(obj_id)
+
+    def find_object(self, namespace: Namespace, name: str) -> MsObject | None:
+        oid = self.name_index.get((namespace.value, name))
+        return self.objects.get(oid) if oid else None
+
+    # ---- handle grant ----
+    def grant_handle(self, obj_id: str, job_id: str, rights: int) -> int:
+        obj = self.objects.get(obj_id)
+        if obj is None:
+            return 0
+        ht = self._table_for(job_id)
+        return ht.grant(obj_id, rights)
+
+    # ---- services ----
+    def register_service(self, gate_id: int, handler) -> None:
+        self.services[gate_id] = handler
+
+    # ---- gate dispatch ----
+    def gate(self, call: GateCall, job_id: str = "", persona: str = "") -> GateResult:
+        # PO_OPEN 等策略點在此最小版先放行
+        handler = self.services.get(call.gate_id)
+        if handler is None:
+            return GateResult(status=_err(MsError.MS_E_NOTSUP))
+        ctx = {"job_id": job_id, "persona": persona, "mainspace": self}
+        try:
+            return handler(call, ctx)
+        except Exception as e:  # noqa: BLE001
+            return GateResult(status=_err(MsError.MS_E_IO), aux=0)
+
+    def close_handle(self, handle: int, job_id: str) -> GateResult:
+        ht = self.handle_tables.get(job_id)
+        if ht is None:
+            return GateResult(status=_err(MsError.MS_E_JOB_GONE))
+        ok, err = ht.close(handle)
+        if not ok and err is not None:
+            return GateResult(status=_err(err))
+        return GateResult(status=0)
+
+
+def _err(e: MsError) -> int:
+    return code_of(e)

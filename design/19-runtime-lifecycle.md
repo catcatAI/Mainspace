@@ -192,5 +192,6 @@ request_machine_reboot(ctx)   -> 同上
 | contract wire | ✅ 已實作（軟體層） | Unix socket 幀格式，host/guest，端到端驗證 |
 | guest demo | ✅ 可跑 | `examples/guest_hello.py` 透過 wire 呼叫主空間 |
 | L5 監督進程 | ✅ 最小實作 | seccomp user-notif 攔截 openat/read/write/close；syscall→GATE_FS 轉譯；synthetic fd 對映 |
-| 真實 C 客體 | ✅ 已驗證 | C 程式 open/write/read/close 經過 seccomp→translator→mainspace→sandbox |
-| 真實 Linux CLI / L3 | ⚠️ 未驗證 | 尚未跑通 git/cat 等；synthetic fd 對非攔截 syscall（fstat/mmap/dup）會失效 |
+| 真實 C 客體 | ✅ 已驗證 | C 程式 open/write/read/close/fstat/lseek 經過 seccomp→translator→mainspace→sandbox |
+| 真實 Linux CLI（部分） | ⚠️ 部分通過 | `/bin/cat`、`/bin/ls` 在 sandbox 內跑通；`cp`/`git` 仍有路徑解析與非攔截 syscall 問題 |
+| L3 完整轉譯 / git | ❌ 未完成 | 需處理 fstatat/newfstatat 路徑語意、dup/fcntl、mmap、相對路徑、更多 syscall |

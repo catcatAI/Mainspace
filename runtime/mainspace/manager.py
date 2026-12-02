@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from typing import Any, Callable
 
@@ -21,7 +22,8 @@ from runtime.mainspace.objects import MsObject, ObjectType, Namespace, ObjectTra
 
 
 class Mainspace:
-    def __init__(self) -> None:
+    def __init__(self, policy: Any = None, metrics: Any = None) -> None:
+        from runtime.policy import PolicyModule
         # 物件表：obj_id -> MsObject
         self.objects: dict[str, MsObject] = {}
         # handle tables：job_id -> HandleTable
@@ -32,10 +34,14 @@ class Mainspace:
         self.name_index: dict[tuple[str, str], str] = {}
         # job 存在集合
         self.jobs: set[str] = set()
-        # 策略 stub（可替換）
-        self.policy: Any = None
+        # 策略模組（可替換）；未提供時建立無決策記錄的預設實例
+        self.policy: Any = policy if policy is not None else PolicyModule()
         # sticky v1：路由決策快取（不快取資料結果）
         self.sticky = StickyCache()
+        # L3 metrics（可選）
+        self.metrics = metrics
+        if self.metrics is not None and hasattr(self.metrics, "sticky_cache"):
+            self.metrics.sticky_cache = self.sticky
 
     # ---- job ----
     def create_job(self, job_id: str | None = None) -> str:
@@ -116,10 +122,30 @@ class Mainspace:
         # 受 max_entries 上限與 evict 約束。
         self.sticky.lookup(call.cookie, hg)
         ctx = {"job_id": job_id, "persona": persona, "mainspace": self}
+        t0 = time.perf_counter_ns() if self.metrics is not None else 0
         try:
             result = handler(call, ctx)
         except Exception as e:  # noqa: BLE001
+            if self.metrics is not None:
+                self.metrics.record_gate_call(call.gate_id, call.method,
+                                            _err(MsError.MS_E_IO),
+                                            time.perf_counter_ns() - t0,
+                                            "MS_E_IO")
             return GateResult(status=_err(MsError.MS_E_IO), aux=0)
+        if self.metrics is not None:
+            err_name = None
+            if result.status != 0:
+                try:
+                    err_name = MsError(result.status).name if False else None
+                except Exception:  # noqa: BLE001
+                    err_name = None
+            # resolve error name from code
+            if result.status != 0:
+                from runtime.contract.errors import from_code
+                e = from_code(result.status)
+                err_name = e.value if e is not None else None
+            self.metrics.record_gate_call(call.gate_id, call.method, result.status,
+                                        time.perf_counter_ns() - t0, err_name)
         # bind 路由決策。
         # 若呼叫本身已回收該 handle（如 CLOSE），handler 執行後 generation 已死：
         # 此時再綁定會新增一筆永遠不會再被失效的項目（每輪 close 洩漏一筆）。

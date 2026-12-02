@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>主空間作業系統 — UI</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #0f172a; color: #e2e8f0; }
+  h1 { margin: 0 0 8px; }
+  .sub { color: #94a3b8; margin-bottom: 24px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  button { padding: 10px 16px; border: 0; border-radius: 8px; cursor: pointer;
+           background: #334155; color: #e2e8f0; font-size: 14px; }
+  button.primary { background: #2563eb; }
+  button.danger { background: #dc2626; }
+  button:hover { filter: brightness(1.15); }
+  #out { background: #020617; border: 1px solid #1e293b; border-radius: 8px;
+         padding: 16px; white-space: pre-wrap; font-family: ui-monospace, monospace;
+         font-size: 13px; min-height: 120px; max-height: 60vh; overflow: auto; }
+  .status { display: flex; gap: 16px; margin-bottom: 16px; }
+  .pill { padding: 6px 12px; border-radius: 999px; background: #1e293b; font-size: 13px; }
+  .pill.ok { background: #166534; }
+  .pill.warn { background: #854d0e; }
+</style>
+</head>
+<body>
+  <h1>主空間作業系統</h1>
+  <div class="sub">軟體層 runtime 操作介面（不碰機器電源）</div>
+
+  <div class="status">
+    <div class="pill" id="state">state: —</div>
+    <div class="pill" id="health">health: —</div>
+    <div class="pill" id="cons">conservation: —</div>
+  </div>
+
+  <div class="row">
+    <button class="primary" onclick="call('/api/start','POST',{})">啟動 (start)</button>
+    <button onclick="call('/api/status','GET')">狀態 (status)</button>
+    <button onclick="call('/api/doctor','GET')">自檢 (doctor)</button>
+    <button onclick="call('/api/metrics','GET')">指標 (metrics)</button>
+    <button onclick="call('/api/events','GET')">事件 (events)</button>
+    <button onclick="call('/api/why','GET')">診斷 (why)</button>
+    <button onclick="call('/api/demo','POST',{})">Demo</button>
+    <button onclick="call('/api/restart','POST',{})">重啟 (restart)</button>
+    <button class="danger" onclick="call('/api/stop','POST',{mode:'drain'})">停止 (stop)</button>
+  </div>
+
+  <div id="out">準備就緒。按「狀態」查看目前 runtime。</div>
+
+<script>
+async function call(path, method, body) {
+  const out = document.getElementById('out');
+  out.textContent = '呼叫中… ' + method + ' ' + path;
+  try {
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body) opts.body = JSON.stringify(body);
+    const r = await fetch(path, opts);
+    const data = await r.json();
+    out.textContent = JSON.stringify(data, null, 2);
+    updateStatus(data);
+  } catch (e) {
+    out.textContent = '錯誤: ' + e;
+  }
+}
+function updateStatus(d) {
+  if (!d) return;
+  const st = document.getElementById('state');
+  const hl = document.getElementById('health');
+  const cs = document.getElementById('cons');
+  if (d.state) { st.textContent = 'state: ' + d.state; st.className = 'pill ' + (d.state==='READY'?'ok':'warn'); }
+  if (d.health && d.health.level) { hl.textContent = 'health: ' + d.health.level; hl.className = 'pill ' + (d.health.level==='green'?'ok':'warn'); }
+  if (d.capacity && typeof d.capacity.conservation_ok !== 'undefined') {
+    cs.textContent = 'conservation: ' + d.capacity.conservation_ok;
+    cs.className = 'pill ' + (d.capacity.conservation_ok?'ok':'warn');
+  }
+  // demo 回傳也帶 state
+  if (d.read_back) { /* no-op */ }
+}
+// 初始載入狀態
+call('/api/status','GET');
+</script>
+</body>
+</html>
+PY

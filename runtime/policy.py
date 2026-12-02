@@ -1,8 +1,20 @@
-"""Policy module stub: query interface only; decisions are explainable."""
+"""Policy module: in-process, explainable policy decisions (I6, I12).
+
+Each rejection is attributable to a stable policy_id. Every query leaves a
+decision record (when a decisions path is provided). Real policy may run
+out-of-process; this in-process implementation keeps the interface shape and
+provides deterministic defaults so callers do not depend on internals.
+"""
 
 from __future__ import annotations
 
+import time
+import uuid
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from runtime.diag import decision_record
 
 
 @dataclass
@@ -10,20 +22,88 @@ class PolicyReply:
     decision: str  # ALLOW / DENY / ALLOW_ONCE / DEFER
     policy_id: str
     ttl_ms: int
+    reason: str = ""
 
 
 class PolicyModule:
-    """Minimal in-process policy stub.
+    def __init__(self, decisions_path: Path | None = None) -> None:
+        self.decisions_path = decisions_path
+        self._trusted_exec: set[str] = set()
+        self._denied_exec: set[str] = set()
 
-    Real policy runs out-of-process (see design/03-mainspace.md 3.1).
-    This stub keeps the interface shape so callers do not depend on internals.
-    """
+    # ---- trust management ----
+    def trust(self, subject: str) -> None:
+        self._denied_exec.discard(subject)
+        self._trusted_exec.add(subject)
 
-    def query(self, point: str, obj_type: str = "", rights: int = 0,
-              persona: str = "", job_profile: str = "") -> PolicyReply:
-        # Conservative default: allow lifecycle/doctor, defer unknown privileged ops.
-        if point in {"PO_OPEN", "PO_EXEC"}:
-            return PolicyReply("ALLOW", f"policy.{point}.default", 5000)
-        if point.startswith("PO_"):
-            return PolicyReply("DEFER", f"policy.{point}.stub", 0)
-        return PolicyReply("ALLOW", "policy.default.allow", 5000)
+    def revoke_trust(self, subject: str) -> None:
+        self._trusted_exec.discard(subject)
+
+    def deny(self, subject: str) -> None:
+        self._trusted_exec.discard(subject)
+        self._denied_exec.add(subject)
+
+    def is_trusted(self, subject: str) -> bool:
+        return subject in self._trusted_exec
+
+    # ---- query ----
+    def query(self, point: str, *, obj_type: str = "", rights: int = 0,
+              persona: str = "", job_profile: str = "", subject: str = "",
+              inputs: dict[str, Any] | None = None) -> PolicyReply:
+        inps = dict(inputs or {})
+        inps.setdefault("point", point)
+        inps.setdefault("obj_type", obj_type)
+        inps.setdefault("rights", rights)
+        inps.setdefault("persona", persona)
+        inps.setdefault("job_profile", job_profile)
+        inps.setdefault("subject", subject)
+
+        if point == "PO_OPEN":
+            if rights == 0 and not obj_type:
+                reply = PolicyReply("DEFER", "policy.PO_OPEN.missing_rights", 0,
+                                    "no rights/obj_type declared")
+            else:
+                reply = PolicyReply("ALLOW", "policy.PO_OPEN.default", 5000,
+                                    "open permitted by default")
+        elif point == "PO_EXEC":
+            if subject and subject in self._denied_exec:
+                reply = PolicyReply("DENY", "policy.PO_EXEC.denied", 0,
+                                    "subject explicitly denied")
+            elif (subject and subject in self._trusted_exec) or persona == "trusted" \
+                    or job_profile == "trusted":
+                reply = PolicyReply("ALLOW", "policy.PO_EXEC.trusted", 5000,
+                                    "trusted subject/persona")
+            else:
+                reply = PolicyReply("DEFER", "policy.PO_EXEC.unverified", 0,
+                                    "subject not verified; defer to caller")
+        elif point == "PO_RESERVE":
+            reply = PolicyReply("ALLOW", "policy.PO_RESERVE.default", 5000,
+                                "reserve permitted; resmgr enforces capacity")
+        elif point.startswith("PO_"):
+            reply = PolicyReply("DEFER", f"policy.{point}.unimplemented", 0,
+                                "policy point not yet implemented")
+        else:
+            reply = PolicyReply("ALLOW", "policy.default.allow", 5000,
+                                "unknown point defaults to allow")
+
+        self._record(point, reply, inps)
+        return reply
+
+    def _record(self, point: str, reply: PolicyReply, inputs: dict[str, Any]) -> None:
+        if self.decisions_path is None:
+            return
+        try:
+            decision_record(
+                self.decisions_path,
+                actor="policy.module",
+                rule=reply.policy_id,
+                trigger=point,
+                from_state="query",
+                to_state=reply.decision,
+                inputs=inputs,
+                result=reply.decision,
+                reversible=(reply.decision != "DENY"),
+                policy_id=reply.policy_id,
+            )
+        except Exception:  # noqa: BLE001
+            pass

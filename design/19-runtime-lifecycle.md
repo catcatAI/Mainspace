@@ -183,7 +183,7 @@ request_machine_reboot(ctx)   -> 同上
 | --- | --- | --- |
 | runtime 生命週期 | ✅ 已實作 | start/stop/status/doctor/restart，27 tests |
 | contract primitives | ✅ 已實作 | GateCall/GateResult、MsError 穩定碼、Trap/Flags、HandleTable |
-| mainspace 最小核心 | ✅ 已實作 | 物件表、per-job HandleTable、gate dispatch、服務註冊 |
+| mainspace 最小核心 | ✅ 已實作 | 物件表、per-job HandleTable、gate dispatch、服務註冊、PolicyModule 已接線（explainable 決策 + 決策記錄） |
 | object service (GATE_OBJECT) | ✅ 已實作 | open/close/lookup |
 | fs service (GATE_FS) | ✅ 已實作（軟體層） | open/read/write/stat/close，sandbox root，路徑越界拒絕，rights 檢查 |
 | mem service (GATE_MEM) | ✅ 已實作（軟體層） | alloc/map/write/read/free，配額檢查，slot 代理 |
@@ -200,11 +200,11 @@ request_machine_reboot(ctx)   -> 同上
 | 真實 Linux CLI（部分） | ⚠️ 部分通過 | `/bin/cat`、`/bin/ls`、`/bin/cp`、`/usr/bin/git init/add/commit`、網路 `git clone` 在 sandbox 內跑通；L3 完整轉譯（execve/更廣 syscall 面）未完成 |
 | L3 完整轉譯 / git | ⚠️ 部分通過 | git init/add/commit/clone 已跑通；**網路 git clone 已驗證**（`git clone --depth 1 https://github.com/psf/requests`，exit 0，7.9M）；syscall 面已擴充相對路徑 passthrough；完整 exec 轉譯（注入可執行 fd + 重寫 argv）仍為後續 |
 | exec 實跑驗證 | ✅ 已驗證 | `/bin/sh -c 'exec /data/evil_binary'` → `Permission denied`（EACCES）；`/bin/sh -c '/bin/true'` → exit 0；C 客體經 L5 寫 `/tmp/l5test.txt` 正確 |
-| 長跑 soak（1 小時） | 🟡 工具已實作，長跑進行中 | `ms-runtime soak --duration 3600`（wall clock，JSON lines 進度）；短跑驗證 3s：21000 open/close、21000 sticky 失效、live handle 0、objects 0；後台長跑（PID 11699，日誌 `/tmp/ms_soak_bg.log`）60s 時 418000 次、無洩漏；**需用 BACKGROUND 啟動，SYNC 背景下會被工具清理**；1 小時結果待回報 |
+| 長跑 soak（1 小時） | 🟡 工具已實作，長跑進行中 | `ms-runtime soak --duration 3600`（wall clock，JSON lines 進度）；短跑驗證 3s：21000 open/close、21000 sticky 失效、live handle 0、objects 0；後台長跑（PID 119954，日誌 `/tmp/rtsoak2.log`，`--duration 3600 --report-interval 60`）執行中（~1 小時），首 chunk 無洩漏；**需用 nohup/BKG 啟動，SYNC 背景下會被工具清理**；1 小時結果待回報 |
 | gate 量測 / 壓測工具 | ✅ 已實作 | `ms-runtime bench`（`runtime/bench.py`）：STAT p50≈62.8µs、READ p50≈9.1µs（2000 samples，Python 軟體層）；5 萬次 open/close：handle live=0、objects_delta=0；sticky 5000 輪每輪依 generation 失效；`cycles_available: false`（誠實回報，不以 µs 反推） |
 | L5 路徑邊界策略 | ✅ 已整理（第一階段） | `runtime/l5/policy.py` 可測策略表；passthrough/deny/remap；`tests/l5/test_boundary_policy.py`（18 tests）；決策記錄 §13；L5 translator 相對路徑 passthrough（kernel cwd 解析） |
 | 機制自檢 seccomp | ✅ 已改善 | kernel config 檢查（CONFIG_SECCOMP + CONFIG_SECCOMP_FILTER）；本機 seccomp self=0 仍 DEGRADED（正確：runtime 自身未啟用 filter，但 kernel 支援） |
-| 容量/健康會計 | ✅ 已接線（軟體層） | `runtime/resmgr.py` 透過 psutil 回報記憶體/磁碟/健康等級 |
+| 容量/健康會計 + 放置規則 + 遷移排程 + 隔離區 + 原子更新 + 快照引用 + 背景 scrub + GC mark-sweep + 金鑰輪替 + 事件面 | ✅ 已實作（軟體層，Phase 2/3/5 骨架） | `runtime/resmgr.py` + `runtime/placement.py` + `runtime/migration.py` + `runtime/quarantine.py` + `runtime/update.py` + `runtime/snapshot.py` + `runtime/scrub.py` + `runtime/gc.py` + `runtime/keyrotation.py` + `runtime/events.py`：容量面會計恆等式、R 策略、place/migrate/reclaim/reserve/freeze/override、放置規則 R1–R7、遷移排程、隔離區、原子更新三段式、快照引用、背景 scrub、GC mark-sweep、金鑰輪替、事件面（needs_decision/auto_handled/needs_action/system_limited、穩定 ID、24h dedup、acknowledge、list 過濾、events.jsonl 持久化、決策記錄）；tests: resmgr 16、placement 14、migration 23、quarantine 24、update 26、snapshot 21、scrub 19、gc 26、keyrotation 21、events 20 |
 
 ---
 

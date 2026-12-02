@@ -138,13 +138,33 @@ def _recv_fd(sock):
 
 
 class L5Supervisor:
-    def __init__(self, handler=None, translator=None) -> None:
+    def __init__(self, handler=None, translator=None, landlock=None) -> None:
         self.handler = handler or (lambda nr, pid, args: True)
         self.translator = translator
+        self.landlock = landlock  # None/False disabled; True default policy; dict with allowed_read/allowed_write
+        # fallback to translator's landlock if supervisor-level not set
+        if self.landlock is None and self.translator is not None:
+            self.landlock = getattr(self.translator, "landlock", None)
         self.child_pid = -1
         self.listener_fd = -1
         self.log: list[dict] = []
         self._stop = False
+
+    def _landlock_policy(self):
+        """Resolve landlock allowed paths. Returns (read_list, write_list) or None if disabled."""
+        if not self.landlock:
+            return None
+        if isinstance(self.landlock, dict):
+            return (list(self.landlock.get("allowed_read", [])),
+                    list(self.landlock.get("allowed_write", [])))
+        # default policy
+        reads = ["/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/proc",
+                 "/dev", "/tmp", "/home", "/root", "/opt", "/var", "/run", "/sys"]
+        writes = ["/tmp", "/dev"]
+        if self.translator is not None and getattr(self.translator, "sandbox_root", None):
+            reads.append(self.translator.sandbox_root)
+            writes.append(self.translator.sandbox_root)
+        return (reads, writes)
 
     def run(self, argv: list[str]) -> int:
         sockpair = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -166,6 +186,15 @@ class L5Supervisor:
                         os.chdir(self.translator.sandbox_root)
                     except OSError:
                         pass
+                # Landlock sandbox (graceful degradation)
+                try:
+                    from runtime.l5.landlock import apply_sandbox as _apply_ll
+                    pol = self._landlock_policy()
+                    if pol is not None:
+                        r, w = pol
+                        _apply_ll(allowed_read=r, allowed_write=w)
+                except Exception:
+                    pass
                 prog = build_filter()
                 fd = libc.syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER,
                                   SECCOMP_FILTER_FLAG_NEW_LISTENER, ctypes.byref(prog))

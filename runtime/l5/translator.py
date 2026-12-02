@@ -85,10 +85,12 @@ SECCOMP_IOCTL_NOTIF_ADDFD = (1 << 30) | (24 << 16) | (ord("!") << 8) | 3
 
 
 class Translator:
-    def __init__(self, mainspace: Mainspace, job_id: str = "guest", sandbox_root: str | None = None) -> None:
+    def __init__(self, mainspace: Mainspace, job_id: str = "guest", sandbox_root: str | None = None,
+                 landlock=None) -> None:
         self.ms = mainspace
         self.job_id = job_id
         self.sandbox_root = sandbox_root
+        self.landlock = landlock  # None/False disabled; True default; dict custom
         self.listener_fd = -1
         self.fd_map: dict[int, dict[int, int]] = {}
         self.next_fd: dict[int, int] = {}

@@ -39,6 +39,37 @@ def decision_record(path: Path, *, actor: str, rule: str, trigger: str,
     return _append(path, obj)
 
 
+def read_decisions(path: Path, *, since: float | None = None,
+                    until: float | None = None, actor: str | None = None,
+                    rule: str | None = None) -> list[dict[str, Any]]:
+    """Read decision records from append-only log, optionally filtered."""
+    if not path.exists():
+        return []
+    out: list[dict[str, Any]] = []
+    with path.open("r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if obj.get("kind") != "decision":
+                continue
+            ts = obj.get("ts", 0)
+            if since is not None and ts < since:
+                continue
+            if until is not None and ts > until:
+                continue
+            if actor is not None and obj.get("actor") != actor:
+                continue
+            if rule is not None and obj.get("rule") != rule:
+                continue
+            out.append(obj)
+    return out
+
+
 def event(path: Path, *, event_id: str, summary: str, severity: str = "info",
           details: dict[str, Any] | None = None) -> str:
     obj = {

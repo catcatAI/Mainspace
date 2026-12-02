@@ -49,6 +49,31 @@ def cmd_doctor(args) -> int:
     return 0
 
 
+def cmd_metrics(args) -> int:
+    sup = _sup(args.root)
+    _restore_state(sup)
+    m = getattr(sup.mainspace, "metrics", None)
+    snap = m.snapshot() if m is not None else {}
+    _print(snap)
+    return 0
+
+
+def cmd_events(args) -> int:
+    sup = _sup(args.root)
+    _restore_state(sup)
+    evs = sup.resmgr.list_events()
+    _print({"events": evs, "active_count": sup.resmgr.active_event_count()})
+    return 0
+
+
+def cmd_why(args) -> int:
+    sup = _sup(args.root)
+    _restore_state(sup)
+    res = sup.resmgr.why(range_seconds=float(getattr(args, "range", 86400.0)))
+    _print(res)
+    return 0
+
+
 def cmd_restart(args) -> int:
     sup = _sup(args.root)
     _restore_state(sup)
@@ -106,7 +131,7 @@ def cmd_run(args) -> int:
     job = "run"
     ms.create_job(job)
     trans = Translator(ms, job_id=job, sandbox_root=str(sandbox))
-    sup = L5Supervisor(translator=trans)
+    sup = L5Supervisor(translator=trans, landlock=getattr(args, "landlock", False))
     argv = list(args.program)
     if argv and argv[0] == "--":
         argv = argv[1:]
@@ -144,14 +169,37 @@ def cmd_soak(args) -> int:
     return 0 if not summary.get("leaked") else 1
 
 
+def cmd_catalog(args) -> int:
+    """輸出 Phase 5.6 生成的 ms.catalog（JSON 或 Markdown）。"""
+    from runtime.catalog import build_catalog, catalog_to_json, render_markdown
+    cat = build_catalog()
+    if getattr(args, "format", "json") == "md":
+        print(render_markdown(cat))
+    else:
+        print(catalog_to_json(cat))
+    return 0
+
+
+def cmd_trial(args) -> int:
+    """ms-trial：執行一個 Python 檔並回報結構化錯誤。"""
+    from runtime.trial import run_trial
+    import json as _json
+    path = args.file
+    with open(path, encoding="utf-8") as f:
+        code = f.read()
+    res = run_trial(code, timeout=args.timeout)
+    print(_json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res["ok"] else 1
+
+
 def cmd_demo(args) -> int:
     """最小示範：透過主空間 gate 跑一次 fs open/write/read/close。"""
     sup = _sup(args.root)
     _restore_state(sup)
-    if sup.state not in ("READY", "DEGRADED"):
+    if sup.state not in ("READY", "DEGRADED") or not sup.mainspace.services:
         sup.start()
     from runtime.contract.gate import GateCall
-    from runtime.services.fs import GATE_FS, OPEN, READ, WRITE, CLOSE, F_READ, F_WRITE, F_CREATE
+    from runtime.services.fs import GATE_FS, OPEN, READ, WRITE, CLOSE, SEEK, F_READ, F_WRITE, F_CREATE
     job = "boot" if "boot" in sup.mainspace.jobs else sup.mainspace.create_job("demo")
     r1 = sup.mainspace.gate(GateCall(gate_id=GATE_FS, method=OPEN,
                                      args=[F_READ | F_WRITE | F_CREATE, 0, 0, 0],
@@ -159,6 +207,7 @@ def cmd_demo(args) -> int:
     h = r1.handle_out
     sup.mainspace.gate(GateCall(gate_id=GATE_FS, method=WRITE, args=[h, 0, 0, 0],
                                payload=b"mainspace runs"), job_id=job)
+    sup.mainspace.gate(GateCall(gate_id=GATE_FS, method=SEEK, args=[h, 0, 0, 0]), job_id=job)
     rd = sup.mainspace.gate(GateCall(gate_id=GATE_FS, method=READ, args=[h, 100, 0, 0]), job_id=job)
     sup.mainspace.gate(GateCall(gate_id=GATE_FS, method=CLOSE, args=[h, 0, 0, 0]), job_id=job)
     _print({"ok": True, "demo": "fs round-trip via mainspace gate",
@@ -177,7 +226,26 @@ def _restore_state(sup: Supervisor) -> None:
             sup.state = RuntimeState(data.get("state", "OFFLINE"))
             # sessions
             for sid in data.get("sessions", []):
-                sup.session_mgr.open(sid)
+                try:
+                    sup.session_mgr.open(sid)
+                except Exception:  # noqa: BLE001
+                    pass
+            # re-bootstrap mainspace services when restored to a live state,
+            # so gate dispatch works in a fresh process (services are in-memory).
+            if sup.state in (RuntimeState.READY, RuntimeState.DEGRADED):
+                from runtime.services.objects import GATE_OBJECT, make_handler as make_obj_handler
+                from runtime.services.fs import GATE_FS, FsService
+                from runtime.services.mem import GATE_MEM, MemService
+                if GATE_OBJECT not in sup.mainspace.services:
+                    sup.mainspace.register_service(GATE_OBJECT, make_obj_handler(sup.mainspace))
+                if GATE_FS not in sup.mainspace.services:
+                    fs = FsService(sup.paths["root"] / "fs-sandbox")
+                    sup.mainspace.register_service(GATE_FS, fs.make_handler(sup.mainspace))
+                if GATE_MEM not in sup.mainspace.services:
+                    mem = MemService()
+                    sup.mainspace.register_service(GATE_MEM, mem.make_handler(sup.mainspace))
+                if "boot" not in sup.mainspace.jobs:
+                    sup.mainspace.create_job("boot")
     except Exception:
         pass
 
@@ -206,6 +274,19 @@ def main(argv=None) -> int:
     p.add_argument("--json", action="store_true", help="output JSON (default; accepted for compatibility)")
     p.set_defaults(func=cmd_doctor)
 
+    p = sub.add_parser("metrics", help="show L3 metrics snapshot")
+    p.add_argument("--root", default=".runtime-state")
+    p.set_defaults(func=cmd_metrics)
+
+    p = sub.add_parser("events", help="list runtime events")
+    p.add_argument("--root", default=".runtime-state")
+    p.set_defaults(func=cmd_events)
+
+    p = sub.add_parser("why", help="diagnostic query of decisions")
+    p.add_argument("--root", default=".runtime-state")
+    p.add_argument("--range", type=float, default=86400.0)
+    p.set_defaults(func=cmd_why)
+
     p = sub.add_parser("restart", help="restart runtime (software level)")
     p.add_argument("--mode", default="soft", choices=["soft", "drain", "force"])
     p.set_defaults(func=cmd_restart)
@@ -216,6 +297,8 @@ def main(argv=None) -> int:
     p = sub.add_parser("run", help="supervise a real Linux program under L5 seccomp")
     p.add_argument("--sandbox", default=".runtime-state/l5-sandbox",
                    help="sandbox root directory")
+    p.add_argument("--landlock", action="store_true",
+                   help="enable Landlock sandbox (graceful degradation if unavailable)")
     p.add_argument("program", nargs=argparse.REMAINDER, help="program and args")
     p.set_defaults(func=cmd_run)
 
@@ -232,6 +315,15 @@ def main(argv=None) -> int:
     p.add_argument("--report-interval", type=float, default=30.0, help="seconds between progress lines")
     p.add_argument("--sandbox", default=None, help="sandbox dir (default <root>/soak)")
     p.set_defaults(func=cmd_soak)
+
+    p = sub.add_parser("catalog", help="print generated ms.catalog (Phase 5.6)")
+    p.add_argument("--format", choices=["json", "md"], default="json")
+    p.set_defaults(func=cmd_catalog)
+
+    p = sub.add_parser("trial", help="ms-trial: run a Python file and report structured errors")
+    p.add_argument("file", help="python file to run")
+    p.add_argument("--timeout", type=float, default=10.0)
+    p.set_defaults(func=cmd_trial)
 
     p = sub.add_parser("serve", help="run runtime as a foreground daemon with wire host")
     p.add_argument("--socket", default=None, help="unix socket path for wire host")

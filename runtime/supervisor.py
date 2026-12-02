@@ -15,6 +15,7 @@ from runtime.diag import decision_record, event
 from runtime.selfcheck import run_all
 from runtime.session import SessionManager
 from runtime.policy import PolicyModule
+from runtime.metrics import MetricsCollector
 from runtime.resmgr import ResMgr
 from runtime.broker.power import PowerAdapter
 from runtime.mainspace import Mainspace
@@ -29,10 +30,13 @@ class Supervisor:
         self.paths = paths(root)
         self.state = RuntimeState.OFFLINE
         self.session_mgr = SessionManager()
-        self.policy = PolicyModule()
-        self.resmgr = ResMgr()
+        self.policy = PolicyModule(self.paths["decisions"])
+        self.resmgr = ResMgr(self.paths["root"])
         self.power = PowerAdapter()
-        self.mainspace = Mainspace()
+        self.mainspace = Mainspace(policy=self.policy)
+        # wire metrics collector (vol 14 §1.1)
+        self.metrics = MetricsCollector(sticky_cache=self.mainspace.sticky)
+        self.mainspace.metrics = self.metrics
         self.socket_path = socket_path or str(self.paths["root"] / "ms.sock")
         self.wire_host = None
         self._lock_fd: int | None = None

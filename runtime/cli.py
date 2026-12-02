@@ -221,6 +221,18 @@ def cmd_catalog(args) -> int:
     return 0
 
 
+def cmd_identify(args) -> int:
+    """應用識別（Phase 5.5）：拖拽進來的應用之依賴推斷。"""
+    from runtime.appident import identify_app
+    path = getattr(args, "path", None)
+    if not path:
+        _print({"error": "path required"})
+        return 1
+    res = identify_app(path)
+    _print(res)
+    return 0
+
+
 def cmd_advisor(args) -> int:
     """AI 顧問層狀態 + 資源預測（Phase 5.5）。"""
     from runtime.aiadvisor import advisor_status
@@ -396,6 +408,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("catalog", help="print generated ms.catalog (Phase 5.6)")
     p.add_argument("--format", choices=["json", "md"], default="json")
     p.set_defaults(func=cmd_catalog)
+
+    p = sub.add_parser("identify", help="identify a dragged-in app + infer deps (Phase 5.5)")
+    p.add_argument("path", help="path to app binary/manifest")
+    p.set_defaults(func=cmd_identify)
 
     p = sub.add_parser("advisor", help="AI advisor status + resource prediction (Phase 5.5)")
     p.add_argument("--samples", default=None, help="JSON file: list of [t, value] samples")

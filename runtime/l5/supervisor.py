@@ -158,10 +158,12 @@ def _recv_fd(sock):
 
 
 class L5Supervisor:
-    def __init__(self, handler=None, translator=None, landlock=None) -> None:
+    def __init__(self, handler=None, translator=None, landlock=None,
+                 namespace=None) -> None:
         self.handler = handler or (lambda nr, pid, args: True)
         self.translator = translator
         self.landlock = landlock  # None/False disabled; True default policy; dict with allowed_read/allowed_write
+        self.namespace = namespace  # None/False disabled; True minimal namespace
         # fallback to translator's landlock if supervisor-level not set
         if self.landlock is None and self.translator is not None:
             self.landlock = getattr(self.translator, "landlock", None)
@@ -206,6 +208,13 @@ class L5Supervisor:
                         os.chdir(self.translator.sandbox_root)
                     except OSError:
                         pass
+                # Minimal namespace (graceful degradation) — before Landlock
+                try:
+                    if self.namespace:
+                        from runtime.l5.namespace import apply_minimal_namespace as _apply_ns
+                        _apply_ns(sandbox_root=getattr(self.translator, "sandbox_root", None))
+                except Exception:
+                    pass
                 # Landlock sandbox (graceful degradation)
                 try:
                     from runtime.l5.landlock import apply_sandbox as _apply_ll

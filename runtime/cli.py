@@ -131,7 +131,8 @@ def cmd_run(args) -> int:
     job = "run"
     ms.create_job(job)
     trans = Translator(ms, job_id=job, sandbox_root=str(sandbox))
-    sup = L5Supervisor(translator=trans, landlock=getattr(args, "landlock", False))
+    sup = L5Supervisor(translator=trans, landlock=getattr(args, "landlock", False),
+                       namespace=getattr(args, "namespace", False))
     argv = list(args.program)
     if argv and argv[0] == "--":
         argv = argv[1:]
@@ -318,6 +319,8 @@ def main(argv=None) -> int:
                    help="sandbox root directory")
     p.add_argument("--landlock", action="store_true",
                    help="enable Landlock sandbox (graceful degradation if unavailable)")
+    p.add_argument("--namespace", action="store_true",
+                   help="enable minimal mount/user namespace (graceful degradation if unavailable)")
     p.add_argument("program", nargs=argparse.REMAINDER, help="program and args")
     p.set_defaults(func=cmd_run)
 

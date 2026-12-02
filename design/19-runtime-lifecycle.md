@@ -269,7 +269,7 @@ request_machine_reboot(ctx)   -> 同上
 3. ~~handle 洩漏 / sticky 失效壓測~~ → 已做 5 萬次 open/close（無洩漏）與 5000 輪 sticky 失效（bounded）；**1 小時長跑仍未做**。
 4. ~~seccomp 探測語意與容量會計為 stub~~ → 已接線。
 5. ~~daemon/IPC 跨程序重連壓測未做~~ → 已驗證：in-process 20 次重連迴圈、host 重啟後 `reconnect()`；**真實背景下** 10 次同連線重連、kill host 後呼叫得 `BrokenPipeError`（不讕默）、重啟後 `reconnect()` 再呼叫 status=0。發現並修掉 `WireHost.stop()` 後殘留連線仍可回應一次的 race。
-6. ~~execveat 帶 dirfd 或 AT_EMPTY_PATH 不解析~~ → 已解析（真實 C 客體以 `execveat(AT_EMPTY_PATH)` 執行 `/proc/self/exe` 並寫檔成功）；~~exec 完整轉譯~~ → 已實作（fd 注入 + 路徑改寫）。仍餘：Landlock/namespace 完整收斂為 Phase 4（Landlock 已接線，namespace 未做）。
+6. ~~execveat 帶 dirfd 或 AT_EMPTY_PATH 不解析~~ → 已解析（真實 C 客體以 `execveat(AT_EMPTY_PATH)` 執行 `/proc/self/exe` 並寫檔成功）；~~exec 完整轉譯~~ → 已實作（fd 注入 + 路徑改寫）。仍餘：Landlock/namespace 完整收斂為 Phase 4（Landlock 已接線，namespace 已實作 `runtime/l5/namespace.py`，opt-in `--namespace`；maps/proc mount 在受限容器環境 graceful degradation）。
 
 ### 證據命令
 

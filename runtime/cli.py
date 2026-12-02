@@ -197,6 +197,19 @@ def cmd_contract_tests(args) -> int:
     return 0
 
 
+def cmd_examples(args) -> int:
+    """產生並執行 Phase 5.6 範例 CI。"""
+    from runtime.examples import write_examples, run_examples
+    out_dir = getattr(args, "dir", None) or ".runtime-state/examples"
+    res = write_examples(out_dir)
+    _print({"written": res["count"], "directory": res["directory"]})
+    if getattr(args, "run", False):
+        rr = run_examples(out_dir)
+        _print(rr)
+        return 0 if rr.get("ok") else 1
+    return 0
+
+
 def cmd_catalog(args) -> int:
     """輸出 Phase 5.6 生成的 ms.catalog（JSON 或 Markdown）。"""
     from runtime.catalog import build_catalog, catalog_to_json, render_markdown
@@ -374,6 +387,11 @@ def main(argv=None) -> int:
     p.add_argument("--dir", default=None, help="output/check directory")
     p.add_argument("--check", action="store_true", help="check instead of generating")
     p.set_defaults(func=cmd_contract_tests)
+
+    p = sub.add_parser("examples", help="generate/run example CI (Phase 5.6)")
+    p.add_argument("--dir", default=None, help="output directory")
+    p.add_argument("--run", action="store_true", help="run the generated examples")
+    p.set_defaults(func=cmd_examples)
 
     p = sub.add_parser("catalog", help="print generated ms.catalog (Phase 5.6)")
     p.add_argument("--format", choices=["json", "md"], default="json")

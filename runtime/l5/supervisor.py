@@ -56,6 +56,14 @@ RENAMEAT2_NR = 316
 MKDIR_NR = 83
 MKDIRAT_NR = 258
 RMDIR_NR = 84
+CHMOD_NR = 90
+FCHMOD_NR = 91
+CHOWN_NR = 92
+FCHOWN_NR = 93
+LCHOWN_NR = 94
+FCHOWNAT_NR = 260
+FCHMODAT_NR = 268
+FCHMODAT2_NR = 452
 CONNECT_NR = 42
 IOCTL_NR = 16
 
@@ -110,7 +118,9 @@ class SeccompNotifAddfd(ctypes.Structure):
 def build_filter() -> SockFprog:
     target_nrs = [OPEN_NR, OPENAT_NR, NEWFSTATAT_NR, EXECVE_NR, EXECVEAT_NR,
                   UNLINK_NR, UNLINKAT_NR, RENAME_NR, RENAMEAT_NR, RENAMEAT2_NR,
-                  MKDIR_NR, MKDIRAT_NR, RMDIR_NR]
+                  MKDIR_NR, MKDIRAT_NR, RMDIR_NR,
+                  CHMOD_NR, FCHMOD_NR, CHOWN_NR, FCHOWN_NR, LCHOWN_NR,
+                  FCHOWNAT_NR, FCHMODAT_NR, FCHMODAT2_NR]
     filters = []
     filters.append((BPF_LD | BPF_W | BPF_ABS, 0, 0, 0))
     for nr in target_nrs:
@@ -314,6 +324,17 @@ class L5Supervisor:
                             handled = True
                     elif nr in (MKDIR_NR, MKDIRAT_NR):
                         allow_real, retval, err, completed = self.translator.handle_mkdir_family(pid, args, nr, notif.id)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = -err if err > 0 else err
+                            resp.flags = 0
+                            handled = True
+                        else:
+                            resp.flags = SECCOMP_USER_NOTIF_FLAG_CONTINUE
+                            handled = True
+                    elif nr in (CHMOD_NR, FCHMOD_NR, CHOWN_NR, FCHOWN_NR, LCHOWN_NR,
+                                FCHOWNAT_NR, FCHMODAT_NR, FCHMODAT2_NR):
+                        allow_real, retval, err, completed = self.translator.handle_chmod_chown_family(pid, args, nr, notif.id)
                         if not allow_real:
                             resp.val = retval
                             resp.error = -err if err > 0 else err

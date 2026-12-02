@@ -352,6 +352,59 @@ class Translator:
             return (False, 0, getattr(e, "errno", None) or 5, False)
         return (False, 0, 0, False)
 
+    def handle_chmod_chown_family(self, pid, args, nr, notif_id=None):
+        # fd-based variants: kernel handles real fd
+        if nr in (91, 93):  # fchmod, fchown
+            return (True, 0, 0, False)
+        # path-based
+        if nr == 90:  # chmod(path, mode)
+            path = read_tracee_str(pid, args[0])
+            path_arg_idx = 0
+        elif nr == 94:  # lchown(path, uid, gid)
+            path = read_tracee_str(pid, args[0])
+            path_arg_idx = 0
+        elif nr == 92:  # chown(path, uid, gid)
+            path = read_tracee_str(pid, args[0])
+            path_arg_idx = 0
+        elif nr in (260, 268, 452):  # fchownat/fchmodat/fchmodat2(dirfd, path, ...)
+            dirfd = args[0]
+            path = read_tracee_str(pid, args[1])
+            if dirfd not in (-100, 4294967196) and path and not path.startswith("/"):
+                return (True, 0, 0, False)
+            path_arg_idx = 1
+        else:
+            return (True, 0, 0, False)
+        if path is None or path == "":
+            return (True, 0, 0, False)
+        if not path.startswith("/"):
+            return (True, 0, 0, False)
+        decision, real = self._resolve_path_for_op(path)
+        if decision == "deny":
+            return (False, 0, 13, False)
+        if decision == "passthrough":
+            if not self._is_writable(path):
+                return (False, 0, 13, False)
+            return (True, 0, 0, False)
+        # remap: supervisor performs
+        try:
+            if nr in (90, 268, 452):  # chmod variants
+                mode = args[1] if nr == 90 else args[2]
+                os.chmod(real, mode & 0o7777)
+            else:  # chown variants
+                if nr == 94:  # lchown
+                    os.lchown(real, args[1], args[2])
+                elif nr in (260,):
+                    os.chown(real, args[2], args[3])
+                else:
+                    os.chown(real, args[1], args[2])
+        except FileNotFoundError:
+            return (False, 0, 2, False)
+        except PermissionError:
+            return (False, 0, 13, False)
+        except OSError as e:
+            return (False, 0, getattr(e, "errno", None) or 5, False)
+        return (False, 0, 0, False)
+
     def handle_open(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
         path_ptr = args[0]
         flags = args[1]

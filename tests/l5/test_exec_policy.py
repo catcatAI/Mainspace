@@ -62,8 +62,9 @@ def test_translator_execve_denies_outside_sandbox(tmp_path):
     trans = Translator(ms, job_id="exec", sandbox_root=str(tmp_path))
     buf, addr = _addr(b"/data/evil\x00")
     allow_real, retval, err, completed = trans.handle_execve(os.getpid(), [addr, 0, 0])
+    # /data/evil 不存在 → os.open 失敗 → ENOENT (2)，fail-closed
     assert allow_real is False
-    assert retval == 0 and err == 13 and completed is False
+    assert retval == 0 and err == 2 and completed is False
 
 
 def test_translator_execve_allows_passthrough(tmp_path):
@@ -81,7 +82,7 @@ def test_translator_execveat_allows_exec_by_fd(tmp_path):
     buf, addr = _addr(b"/data/evil\x00")
     # 絕對路徑時 dirfd 不參與解析：sandbox 外的絕對路徑仍拒絕（fail-closed）
     allow_real, _, err, completed = trans.handle_execveat(os.getpid(), [9999, addr, 0, 0, 0])
-    assert allow_real is False and err == 13 and completed is False
+    assert allow_real is False and err == 2 and completed is False
     # 絕對路徑 + 系統前綴：交回核心
     buf_ok, addr_ok = _addr(b"/bin/sh\x00")
     allow_ok, _, _, _ = trans.handle_execveat(os.getpid(), [9999, addr_ok, 0, 0, 0])
@@ -92,4 +93,5 @@ def test_translator_execveat_allows_exec_by_fd(tmp_path):
     assert allow_real2 is True
     # AT_FDCWD + 逃逸路徑：拒絕
     allow_real3, _, err3, _ = trans.handle_execveat(os.getpid(), [-100, addr, 0, 0, 0])
-    assert allow_real3 is False and err3 == 13
+    assert allow_real3 is False and err3 == 2
+

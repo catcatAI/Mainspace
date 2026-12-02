@@ -171,12 +171,12 @@ class Translator:
             return None
         return os.path.normpath(os.path.join(base, path))
 
-    def _inject_fd(self, notif_id, srcfd) -> int:
+    def _inject_fd(self, notif_id, srcfd, send: bool = True) -> int:
         if self.listener_fd is None or self.listener_fd < 0 or notif_id is None:
             return -1
         addfd = SeccompNotifAddfd()
         addfd.id = notif_id
-        addfd.flags = SECCOMP_ADDFD_FLAG_SEND
+        addfd.flags = SECCOMP_ADDFD_FLAG_SEND if send else 0
         addfd.srcfd = srcfd
         addfd.newfd = 0
         addfd.newfd_flags = 0
@@ -321,21 +321,74 @@ class Translator:
         _struct.pack_into("q", buf, 112, getattr(st, "st_ctime_ns", 0) % (10 ** 9))
         write_tracee_bytes(pid, buf_ptr, bytes(buf))
 
-    def handle_execve(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
-        """execve 路徑控制：不讓 exec 繞過 open 的 sandbox 邊界。
+    def _exec_rewrite_path(self, pid: int, path_ptr: int, path: str, notif_id) -> tuple[bool, int, int, bool]:
+        """REMAP 路徑的 fd 注入 + 路徑改寫（共用 helper）。
+    
+        在監督者內開啟 remapped 檔案，以 ADDFD（不 SEND）注入 tracee，
+        把 tracee 路徑字串改寫為 /proc/self/fd/<n>，回傳 CONTINUE。
+        失敗時 fail-closed。
+        """
+        v = classify_path(path, self.sandbox_root)
+        remapped = v.resolved
+        if remapped is None:
+            return (False, 0, 13, False)
+        if os.path.normpath(remapped) == os.path.normpath(path):
+            return (True, 0, 0, False)
+        try:
+            srcfd = os.open(remapped, os.O_RDONLY | os.O_CLOEXEC)
+        except FileNotFoundError:
+            return (False, 0, 2, False)
+        except PermissionError:
+            return (False, 0, 13, False)
+        except IsADirectoryError:
+            return (False, 0, 21, False)
+        except OSError as e:
+            return (False, 0, getattr(e, "errno", None) or 5, False)
+        if notif_id is None:
+            os.close(srcfd)
+            # 無 seccomp notif id：無法注入 fd，退回保守策略（fail-closed）。
+            return (False, 0, 13, False)
+        newfd = self._inject_fd(notif_id, srcfd, send=False)
+        os.close(srcfd)
+        if newfd < 0:
+            return (False, 0, 5, False)
+        new_path = "/proc/self/fd/{}".format(newfd)
+        orig_buf = len(path.encode("utf-8")) + 1
+        payload = (new_path.encode("utf-8") + b"\x00")
+        if len(payload) > orig_buf:
+            return (False, 0, 13, False)
+        payload = payload + b"\x00" * (orig_buf - len(payload))
+        written = write_tracee_bytes(pid, path_ptr, payload)
+        if written < len(new_path.encode("utf-8")) + 1:
+            return (False, 0, 5, False)
+        return (True, 0, 0, False)
+    
 
-        允許時以 CONTINUE 交回核心執行（不注入可執行 fd）。
-        注意：核心文件指出 execve 上的 CONTINUE 存在 TOCTOU 視窗；
-        sandbox 內路徑仍可能被換成別的路徑。此為第一階段已知寬鬆點，
-        改以「exec 只放行 passthrough 或已在 sandbox 內的路徑」縮小面。
+    def handle_execve(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
+        """execve 路徑控制 + fd 注入轉譯（消除 TOCTOU）。
+
+        - 空/相對/系統前綴 → CONTINUE（核心真實解析）。
+        - DENY → EACCES。
+        - REMAP 且 resolved == path（已在 sandbox 內）→ CONTINUE。
+        - REMAP 需改寫：在監督者內 os.open(resolved)，以 ADDFD（不 SEND）把
+          可執行 fd 注入 tracee，再把 tracee 記憶體中的路徑字串改寫為
+          /proc/self/fd/<n>，最後 CONTINUE。核心以已開啟的 fd 執行，
+          消除 open→exec 之間的 TOCTOU 視窗。
+        注入失敗一律 fail-closed → EACCES/EIO。
         """
         path = read_tracee_str(pid, args[0])
         if path is None:
             return (True, 0, 0, False)
-        allow, _reason = classify_exec(path, self.sandbox_root)
-        if allow:
+        if path == "" or not path.startswith("/"):
             return (True, 0, 0, False)
-        return (False, 0, 13, False)
+        v = classify_path(path, self.sandbox_root)
+        if v.decision == PathDecision.DENY:
+            return (False, 0, 13, False)
+        if v.decision == PathDecision.PASSTHROUGH:
+            return (True, 0, 0, False)
+        # REMAP：委派 helper 做 fd 注入 + 路徑改寫
+        return self._exec_rewrite_path(pid, args[0], path, notif_id)
+
 
     def handle_execveat(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
         """execveat：僅在 AT_FDCWD 且非 AT_EMPTY_PATH 時做路徑控制。
@@ -360,10 +413,15 @@ class Translator:
             if not self._dirfd_allowed(base):
                 return (False, 0, 13, False)
             return (True, 0, 0, False)
-        allow, _reason = classify_exec(path, self.sandbox_root)
-        if allow:
+        v = classify_path(path, self.sandbox_root)
+        if v.decision == PathDecision.DENY:
+            return (False, 0, 13, False)
+        if v.decision == PathDecision.PASSTHROUGH:
             return (True, 0, 0, False)
-        return (False, 0, 13, False)
+        if v.resolved is not None and os.path.normpath(v.resolved) == os.path.normpath(path):
+            return (True, 0, 0, False)
+        # REMAP 需改寫
+        return self._exec_rewrite_path(pid, args[1], path, notif_id)
 
     def is_synthetic(self, pid: int, fd: int) -> bool:
         return pid in self.fd_map and fd in self.fd_map[pid]

@@ -24,6 +24,21 @@ class WireGuest:
             finally:
                 self.sock = None
 
+    def reconnect(self, *, retries: int = 10, delay: float = 0.1) -> None:
+        """重新連線到 socket，支援 host 重啟後的重連。"""
+        self.close()
+        import time
+        last_err: Exception | None = None
+        for _ in range(retries):
+            try:
+                self.connect()
+                return
+            except (ConnectionRefusedError, FileNotFoundError, OSError) as e:
+                last_err = e
+                time.sleep(delay)
+        if last_err is not None:
+            raise last_err
+
     def call(self, gc: GateCall) -> GateResult:
         if self.sock is None:
             raise RuntimeError("not connected")

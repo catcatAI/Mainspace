@@ -1,7 +1,10 @@
-"""L5 監督進程（真實 seccomp user notification）。
+"""L5 監督進程（真實 seccomp user notification + fd 注入）。
 
 模式：parent fork child；child 設定 seccomp filter（listener fd 透過 socketpair 傳回 parent）；
-parent 接收 notification 並決定 allow/deny。fail-closed：parent 死亡 → listener 關閉 → child syscall 得 ENOSYS。
+parent 接收 notification 並決定 allow/deny/注入 fd。fail-closed：parent 死亡 → listener 關閉 → child syscall 得 ENOSYS。
+
+攔截集合：open(2)、openat(257)、newfstatat(262)（路徑控制）。
+其餘 syscall 交由核心處理（真實 fd）。
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ BPF_JEQ = 0x15
 BPF_RET = 0x06
 BPF_K = 0x00
 
+OPEN_NR = 2
 OPENAT_NR = 257
 READ_NR = 0
 WRITE_NR = 1
@@ -42,11 +46,16 @@ FSTAT_NR = 5
 LSEEK_NR = 8
 GETDENTS64_NR = 217
 NEWFSTATAT_NR = 262
+EXECVE_NR = 59
+EXECVEAT_NR = 322
 CONNECT_NR = 42
 IOCTL_NR = 16
 
 SECCOMP_NOTIF_SIZE = 80
 SECCOMP_NOTIF_RESP_SIZE = 24
+SECCOMP_NOTIF_ADDFD_SIZE = 24
+
+SECCOMP_ADDFD_FLAG_SEND = 1 << 1
 
 def _IOC(d, t, nr, size):
     return (d << 30) | (size << 16) | (t << 8) | nr
@@ -56,6 +65,7 @@ _IOC_READ = 2
 SECCOMP_IOCTL_NOTIF_RECV = _IOC(_IOC_WRITE | _IOC_READ, ord("!"), 0, SECCOMP_NOTIF_SIZE)
 SECCOMP_IOCTL_NOTIF_SEND = _IOC(_IOC_WRITE | _IOC_READ, ord("!"), 1, SECCOMP_NOTIF_RESP_SIZE)
 SECCOMP_IOCTL_NOTIF_ID_VALID = _IOC(_IOC_READ, ord("!"), 2, 8)
+SECCOMP_IOCTL_NOTIF_ADDFD = _IOC(_IOC_WRITE, ord("!"), 3, SECCOMP_NOTIF_ADDFD_SIZE)
 
 
 class SockFilter(ctypes.Structure):
@@ -83,8 +93,14 @@ class SeccompNotifResp(ctypes.Structure):
                 ("error", ctypes.c_int32), ("flags", ctypes.c_uint)]
 
 
+class SeccompNotifAddfd(ctypes.Structure):
+    _fields_ = [("id", ctypes.c_ulonglong), ("flags", ctypes.c_uint),
+                ("srcfd", ctypes.c_uint), ("newfd", ctypes.c_uint),
+                ("newfd_flags", ctypes.c_uint)]
+
+
 def build_filter() -> SockFprog:
-    target_nrs = [OPENAT_NR, READ_NR, WRITE_NR, CLOSE_NR, FSTAT_NR, LSEEK_NR, GETDENTS64_NR, NEWFSTATAT_NR, CONNECT_NR, IOCTL_NR]
+    target_nrs = [OPEN_NR, OPENAT_NR, NEWFSTATAT_NR, EXECVE_NR, EXECVEAT_NR]
     filters = []
     filters.append((BPF_LD | BPF_W | BPF_ABS, 0, 0, 0))
     for nr in target_nrs:
@@ -107,7 +123,6 @@ def build_filter() -> SockFprog:
 
 
 def _send_fd(sock, fd):
-    # send fd via SCM_RIGHTS
     msg = b"\x00"
     fds = struct.pack("i", fd)
     sock.sendmsg([msg], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, fds)])
@@ -142,6 +157,15 @@ class L5Supervisor:
             try:
                 libc.prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
                 libc.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)
+                # pop LD_LIBRARY_PATH to avoid Freebuff mount libs
+                os.environ.pop("LD_LIBRARY_PATH", None)
+                # chdir to sandbox root if translator provides it
+                if self.translator is not None and getattr(self.translator, "sandbox_root", None):
+                    try:
+                        os.makedirs(self.translator.sandbox_root, exist_ok=True)
+                        os.chdir(self.translator.sandbox_root)
+                    except OSError:
+                        pass
                 prog = build_filter()
                 fd = libc.syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER,
                                   SECCOMP_FILTER_FLAG_NEW_LISTENER, ctypes.byref(prog))
@@ -159,6 +183,8 @@ class L5Supervisor:
         self.child_pid = pid
         self.listener_fd = _recv_fd(parent_sock)
         parent_sock.close()
+        if self.translator is not None:
+            self.translator.listener_fd = self.listener_fd
 
         try:
             while not self._stop:
@@ -175,59 +201,58 @@ class L5Supervisor:
                 resp = SeccompNotifResp()
                 resp.id = notif.id
                 handled = False
+                completed = False
                 if self.translator is not None:
-                    if nr == OPENAT_NR:
-                        allow_real, retval, err = self.translator.handle_openat(pid, args)
+                    if nr == OPEN_NR:
+                        allow_real, retval, err, completed = self.translator.handle_open(pid, args, notif.id)
+                        if completed:
+                            self.log.append({"nr": nr, "pid": pid, "injected": True, "fd": retval})
+                            continue
                         if not allow_real:
                             resp.val = retval
-                            resp.error = err
+                            resp.error = -err if err > 0 else err
                             resp.flags = 0
                             handled = True
-                    elif nr == READ_NR:
-                        allow_real, retval, err = self.translator.handle_read(pid, args)
+                    elif nr == OPENAT_NR:
+                        allow_real, retval, err, completed = self.translator.handle_openat(pid, args, notif.id)
+                        if completed:
+                            self.log.append({"nr": nr, "pid": pid, "injected": True, "fd": retval})
+                            continue
                         if not allow_real:
                             resp.val = retval
-                            resp.error = err
-                            resp.flags = 0
-                            handled = True
-                    elif nr == WRITE_NR:
-                        allow_real, retval, err = self.translator.handle_write(pid, args)
-                        if not allow_real:
-                            resp.val = retval
-                            resp.error = err
-                            resp.flags = 0
-                            handled = True
-                    elif nr == CLOSE_NR:
-                        allow_real, retval, err = self.translator.handle_close(pid, args)
-                        if not allow_real:
-                            resp.val = retval
-                            resp.error = err
-                            resp.flags = 0
-                            handled = True
-                    elif nr == FSTAT_NR:
-                        allow_real, retval, err = self.translator.handle_fstat(pid, args)
-                        if not allow_real:
-                            resp.val = retval
-                            resp.error = err
-                            resp.flags = 0
-                            handled = True
-                    elif nr == LSEEK_NR:
-                        allow_real, retval, err = self.translator.handle_lseek(pid, args)
-                        if not allow_real:
-                            resp.val = retval
-                            resp.error = err
-                            resp.flags = 0
-                            handled = True
-                    elif nr == GETDENTS64_NR:
-                        allow_real, retval, err = self.translator.handle_getdents(pid, args)
-                        if not allow_real:
-                            resp.val = retval
-                            resp.error = err
+                            resp.error = -err if err > 0 else err
                             resp.flags = 0
                             handled = True
                     elif nr == NEWFSTATAT_NR:
-                        # passthrough: let kernel handle path-based stat
-                        pass
+                        allow_real, retval, err, completed = self.translator.handle_newfstatat(pid, args)
+                        if completed:
+                            self.log.append({"nr": nr, "pid": pid, "injected": True})
+                            continue
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = -err if err > 0 else err
+                            resp.flags = 0
+                            handled = True
+                    elif nr == EXECVE_NR:
+                        allow_real, retval, err, completed = self.translator.handle_execve(pid, args, notif.id)
+                        if completed:
+                            self.log.append({"nr": nr, "pid": pid, "injected": True})
+                            continue
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = -err if err > 0 else err
+                            resp.flags = 0
+                            handled = True
+                    elif nr == EXECVEAT_NR:
+                        allow_real, retval, err, completed = self.translator.handle_execveat(pid, args, notif.id)
+                        if completed:
+                            self.log.append({"nr": nr, "pid": pid, "injected": True})
+                            continue
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = -err if err > 0 else err
+                            resp.flags = 0
+                            handled = True
                 if not handled:
                     allow = self.handler(nr, pid, args)
                     self.log.append({"nr": nr, "pid": pid, "allow": allow})
@@ -235,7 +260,7 @@ class L5Supervisor:
                         resp.flags = SECCOMP_USER_NOTIF_FLAG_CONTINUE
                     else:
                         resp.val = 0
-                        resp.error = 1
+                        resp.error = -1
                         resp.flags = 0
                 else:
                     self.log.append({"nr": nr, "pid": pid, "synthetic": True, "retval": resp.val})

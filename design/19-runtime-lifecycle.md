@@ -187,11 +187,96 @@ request_machine_reboot(ctx)   -> 同上
 | object service (GATE_OBJECT) | ✅ 已實作 | open/close/lookup |
 | fs service (GATE_FS) | ✅ 已實作（軟體層） | open/read/write/stat/close，sandbox root，路徑越界拒絕，rights 檢查 |
 | mem service (GATE_MEM) | ✅ 已實作（軟體層） | alloc/map/write/read/free，配額檢查，slot 代理 |
-| sticky binding | ✅ 已實作（最小） | 路由決策快取，hit/miss/evict 統計 |
+| sticky binding | ✅ 已實作（v1 最小） | 路由決策快取；`Mainspace.gate` lookup/bind；`close_handle` 依 handle generation 失效；hit/miss/evict 統計；`tests/mainspace/test_sticky_integration.py` |
 | demo | ✅ 可跑 | `ms-runtime demo` 透過 gate 做 fs round-trip |
 | contract wire | ✅ 已實作（軟體層） | Unix socket 幀格式，host/guest，端到端驗證 |
 | guest demo | ✅ 可跑 | `examples/guest_hello.py` 透過 wire 呼叫主空間 |
-| L5 監督進程 | ✅ 最小實作 | seccomp user-notif 攔截 openat/read/write/close；syscall→GATE_FS 轉譯；synthetic fd 對映 |
-| 真實 C 客體 | ✅ 已驗證 | C 程式 open/write/read/close/fstat/lseek 經過 seccomp→translator→mainspace→sandbox |
-| 真實 Linux CLI（部分） | ⚠️ 部分通過 | `/bin/cat`、`/bin/ls` 在 sandbox 內跑通；`cp`/`git` 仍有路徑解析與非攔截 syscall 問題 |
-| L3 完整轉譯 / git | ❌ 未完成 | 需處理 fstatat/newfstatat 路徑語意、dup/fcntl、mmap、相對路徑、更多 syscall |
+| daemon / IPC | ✅ 已實作（軟體層） | `ms-runtime serve` 啟動 Supervisor + WireHost（Unix socket），外部 guest 可連線呼叫 gate；SIGINT/SIGTERM 優雅停止 |
+| CLI L5 run | ✅ 已實作 | `ms-runtime run --sandbox <dir> -- <cmd...>` 以 seccomp+ADDFD 監督真實 Linux 程式 |
+| L5 監督進程 | ✅ 已實作（fd 注入） | seccomp user-notif 攔截 open/openat/newfstatat/execve/execveat；SECCOMP_IOCTL_NOTIF_ADDFD 把 sandbox fd 注入 tracee，fstat/mmap/dup/fcntl 等由核心直接處理真實 fd |
+| exec 路徑控制 | ✅ 已實作（第一階段，保守） | execve/execveat 只放行系統前綴、相對路徑與已在 sandbox 內的路徑；需要改寫路徑者以 EACCES 拒絕（fail-closed）；`runtime/l5/policy.py` `classify_exec`、`tests/l5/test_exec_policy.py` |
+| 真實 C 客體 | ✅ 已驗證 | C 程式 open/write/read/close/fstat/lseek 經過 seccomp→fd 注入→sandbox 真實 fd |
+| 真實 Linux CLI（部分） | ⚠️ 部分通過 | `/bin/cat`、`/bin/ls`、`/bin/cp`、`/usr/bin/git init/add/commit`、網路 `git clone` 在 sandbox 內跑通；L3 完整轉譯（execve/更廣 syscall 面）未完成 |
+| L3 完整轉譯 / git | ⚠️ 部分通過 | git init/add/commit/clone 已跑通；**網路 git clone 已驗證**（`git clone --depth 1 https://github.com/psf/requests`，exit 0，7.9M）；syscall 面已擴充相對路徑 passthrough；完整 exec 轉譯（注入可執行 fd + 重寫 argv）仍為後續 |
+| exec 實跑驗證 | ✅ 已驗證 | `/bin/sh -c 'exec /data/evil_binary'` → `Permission denied`（EACCES）；`/bin/sh -c '/bin/true'` → exit 0；C 客體經 L5 寫 `/tmp/l5test.txt` 正確 |
+| gate 量測 / 壓測工具 | ✅ 已實作 | `ms-runtime bench`（`runtime/bench.py`）：STAT p50≈62.8µs、READ p50≈9.1µs（2000 samples，Python 軟體層）；5 萬次 open/close：handle live=0、objects_delta=0；sticky 5000 輪每輪依 generation 失效；`cycles_available: false`（誠實回報，不以 µs 反推） |
+| L5 路徑邊界策略 | ✅ 已整理（第一階段） | `runtime/l5/policy.py` 可測策略表；passthrough/deny/remap；`tests/l5/test_boundary_policy.py`（18 tests）；決策記錄 §13；L5 translator 相對路徑 passthrough（kernel cwd 解析） |
+| 機制自檢 seccomp | ✅ 已改善 | kernel config 檢查（CONFIG_SECCOMP + CONFIG_SECCOMP_FILTER）；本機 seccomp self=0 仍 DEGRADED（正確：runtime 自身未啟用 filter，但 kernel 支援） |
+| 容量/健康會計 | ✅ 已接線（軟體層） | `runtime/resmgr.py` 透過 psutil 回報記憶體/磁碟/健康等級 |
+
+---
+
+## 13. L5 路徑邊界策略（第一階段，決策記錄 I12）
+
+策略表（完整可測，見 `runtime/l5/policy.py` 與 `tests/l5/test_boundary_policy.py`）：
+
+| 類別 | 決策 | 說明 |
+| --- | --- | --- |
+| 系統前綴（`/lib`、`/usr/bin`、`/etc`、`/tmp`、`/home`、`/proc`、`/dev` 等） | PASSTHROUGH | 直接放行，核心處理真實 fd；含 dot 後綴（`/etc/ld.so.cache`） |
+| 相對路徑 + 有 sandbox | REMAP（在 sandbox 內）/ DENY（逃逸） | confinement 檢查，`os.path.normpath` 後必須在 sandbox_root 內 |
+| 相對路徑 + 無 sandbox | PASSTHROUGH | 交由核心 |
+| 非系統絕對路徑 + 有 sandbox | REMAP 進 sandbox | `path.lstrip("/")` 接到 sandbox_root |
+| 非系統絕對路徑 + 無 sandbox | REMAP 到原路徑 | 保持既有寬鬆行為 |
+| 路徑穿越導致逃逸 sandbox | DENY（EACCES） | 不得靜默放行 |
+
+已知寬鬆點（第一階段接受，Phase 4 Landlock 強化）：
+- 系統前綴為粗粒度，前綴內的 `..` 由核心處理；完整穿越防護留給 Landlock/namespace。
+- `/tmp`、`/home`、`/etc` 全 passthrough，sandbox 隔離語意相對寬鬆，以利真實程式。
+
+## 14. 第一階段封版檢查清單
+
+對照路線圖 Phase 0 / Phase 1 驗收項（`design/13-roadmap.md` §1–§2）：
+
+### Phase 0：打樁
+
+| 驗收項 | 狀態 | 證據 |
+| --- | --- | --- |
+| 開機到桌面 < 15s | N/A（軟體層，無桌面） | — |
+| 機制自檢全綠 | ⚠️ 部分 | `ms-runtime doctor`（唯讀）；seccomp 在本機為 0 → DEGRADED；見 `tests/test_state.py` |
+| 契約一致性測試第 1、2、7 組 | ✅ | `tests/contract/*`（34→56 tests 全綠） |
+| 主空間骨架（物件表、handle、journal、PO_OPEN/PO_EXEC） | ✅ | `runtime/mainspace/manager.py`、`tests/mainspace/*` |
+
+### Phase 1：契約 + 兩個服務
+
+| 驗收項 | 狀態 | 證據 |
+| --- | --- | --- |
+| `fs` 服務 open/read/write/stat/close 走 gate + 描述子 | ✅ | `tests/mainspace/test_fs.py` |
+| `mem` 服務 配置/映射/共享記憶體 | ✅ | `tests/mainspace/test_mem.py` |
+| sticky v1（BOUND_FAST/BOUND_GUARDED/失效事件） | ✅ 最小 | `runtime/contract/sticky.py`；整合 `Mainspace.gate` + close 失效；`tests/mainspace/test_sticky_integration.py`；hit/miss/evict 統計；壓測發現並修掉「CLOSE 後仍綁定已死 generation」的每輪洩漏 |
+| L3 最小路徑：syscall 轉譯表 + shim，跑真實 Linux CLI | ⚠️ 部分 | `ms-runtime run --sandbox <dir> -- /bin/cat|ls|cp|git` 跑通；`tests/l5/test_l5.py`、`tests/l5/test_translator.py` |
+| `git clone` 中型 repo 成功 | ✅ 已驗 | 本地 repo clone exit 0；**網路 clone 已驗**：`psf/requests` depth 1 exit 0、7.9M；`/tmp/l5sb/cloned/a.txt` 內容正確 |
+| 一般 gate < 5µs、快路徑 10–30 cycles | ⚠️ 部分 | `ms-runtime bench --iterations 2000`：STAT p50=62.8µs/p99=88.8µs、READ p50=9.1µs/p99=13.9µs（Python 解釋器開銷，非 C/Rust 目標）；`cycles` 無法量測（需硬體 counter），工具明確回報 `cycles_available: false` |
+| sticky 失效測試第 2 組通過 | ✅ 已壓測 | `tests/contract/test_sticky.py` + integration；bench sticky 5000 輪：每輪 close 依 generation 失效、`sticky_size=0`、`bounded=true` |
+| 無 handle 洩漏（壓測） | ⚠️ 部分（5 萬次已過） | `ms-runtime bench --stress-rounds 50000`：open=close=50000、live handle=0、`objects_delta=0`；1 小時長跑未做 |
+
+### 共同門檻
+
+| 門檻 | 狀態 |
+| --- | --- |
+| 契約不變（只加欄位） | ✅ 既有欄位未改語意 |
+| 可回退（功能可關） | ✅ `PERSONA_DECOMPOSE` 等旗標；L5 run 可不使用 |
+| 可解釋（決策記錄） | ✅ I12 decision records；L5 policy 決策可測 |
+| 不碰硬體 | ✅ 無新暫存器寫入 |
+
+### 缺口（第一階段未封版原因）
+
+1. ~~`git clone` 未驗證~~ → 已驗證；~~execve 完全未攔截~~ → execve/execveat 路徑控制已接上；**已知寬鬆點**：exec 以 CONTINUE 交回核心（核心文件載明 execve 上 CONTINUE 有 TOCTOU 視窗），execveat 帶 dirfd 或 AT_EMPTY_PATH 時不解析路徑。完整 exec 轉譯（注入可執行 fd + 重寫 argv）仍為後續。
+2. ~~gate µs/cycles 實測未做~~ → `ms-runtime bench` 完成軟體層 µs 實測（Python 開銷，非 C/Rust 目標）；cycles 需硬體 counter，工具明確回報不可用（不以 µs 反推）。
+3. ~~handle 洩漏 / sticky 失效壓測~~ → 已做 5 萬次 open/close（無洩漏）與 5000 輪 sticky 失效（bounded）；**1 小時長跑仍未做**。
+4. ~~seccomp 探測語意與容量會計為 stub~~ → 已接線。
+5. daemon/IPC：lock 生效（兩次 start 拒絕）；WireGuest 新增 reconnect；跨程序重連壓測未做。
+6. 已知寬鬆點：execve 以 CONTINUE 交回核心（TOCTOU），execveat 帶 dirfd 或 AT_EMPTY_PATH 不解析；Landlock/namespace 完整收斂為 Phase 4。
+
+### 證據命令
+
+```bash
+PYTHONPATH=. python3 -m pytest -q
+PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest doctor --json
+PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest start
+PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest status --json
+PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest demo
+PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest run --sandbox /tmp/l5sb -- /usr/bin/git --version
+PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest run --sandbox /tmp/l5net -- /usr/bin/git clone --depth 1 https://github.com/psf/requests /tmp/l5net/requests
+PYTHONPATH=. python3 -m runtime.cli --root /tmp/rttest run --sandbox /tmp/l5sb2 -- /bin/sh -c 'exec /data/evil_binary'  # 預期 EACCES
+PYTHONPATH=. python3 -m runtime.cli --root /tmp/rtbench bench --iterations 2000 --stress-rounds 50000 --sticky-rounds 5000
+```

@@ -1,6 +1,9 @@
 """L5 syscall→gate 轉譯器（軟體層）。
 
-把 tracee 的 openat/read/write/close 轉成 mainspace GateCall，並維護 fd↔handle 對映。
+把 tracee 的 open/openat 轉成路徑控制 + fd 注入（SECCOMP_ADDFD）；
+其餘 syscall（read/write/close/fstat/lseek/getdents/mmap 等）交由核心處理真實 fd。
+
+維護 sandbox_root 內的路徑收斂（passthrough 系統路徑直接放行）。
 """
 
 from __future__ import annotations
@@ -8,6 +11,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.util
 import os
+from pathlib import Path
 from typing import Any
 
 from runtime.contract.gate import GateCall
@@ -17,6 +21,7 @@ from runtime.services.fs import (
     F_READ, F_WRITE, F_CREATE, F_TRUNC,
 )
 from runtime.contract.errors import MsError, code_of
+from runtime.l5.policy import classify_path, classify_exec, PathDecision
 
 libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
 
@@ -66,8 +71,17 @@ def write_tracee_bytes(pid: int, addr: int, data: bytes) -> int:
     return r
 
 
-# Synthetic fd base (avoid clashing with real fds 0/1/2 and low numbers)
 FD_BASE = 10000
+
+
+class SeccompNotifAddfd(ctypes.Structure):
+    _fields_ = [("id", ctypes.c_uint64), ("flags", ctypes.c_uint32),
+                ("srcfd", ctypes.c_uint32), ("newfd", ctypes.c_uint32),
+                ("newfd_flags", ctypes.c_uint32)]
+
+
+SECCOMP_ADDFD_FLAG_SEND = 1 << 1
+SECCOMP_IOCTL_NOTIF_ADDFD = (1 << 30) | (24 << 16) | (ord("!") << 8) | 3
 
 
 class Translator:
@@ -75,7 +89,8 @@ class Translator:
         self.ms = mainspace
         self.job_id = job_id
         self.sandbox_root = sandbox_root
-        self.fd_map: dict[int, dict[int, int]] = {}  # pid -> {synthetic_fd: handle}
+        self.listener_fd = -1
+        self.fd_map: dict[int, dict[int, int]] = {}
         self.next_fd: dict[int, int] = {}
         self.mainspace_job_created = False
         if job_id not in self.ms.handle_tables:
@@ -94,205 +109,214 @@ class Translator:
     PASSTHROUGH_PREFIXES = (
         "/lib", "/lib64", "/usr/lib", "/usr/bin", "/bin", "/sbin", "/usr/sbin",
         "/etc/ld.so", "/proc", "/dev", "/sys", "/usr/share", "/etc/alternatives",
+        "/tmp", "/home", "/root", "/opt", "/var", "/run", "/etc",
     )
 
     def _should_passthrough(self, path: str) -> bool:
+        # 相對路徑：L5 不知 tracee 的 cwd，交由核心以真實 cwd 解析（passthrough）。
+        # confinement 依賴 child 初始 chdir(sandbox_root)；chdir 逃逸不在此版處理。
         if not path.startswith("/"):
-            return True  # relative paths: let real syscall handle (simplified)
-        return any(path == p or path.startswith(p + "/") for p in self.PASSTHROUGH_PREFIXES)
+            return True
+        return classify_path(path, self.sandbox_root).decision == PathDecision.PASSTHROUGH
 
-    def handle_openat(self, pid: int, args: list[int]) -> tuple[bool, int, int]:
-        """Returns (allow_real, synthetic_or_real_fd, errno). If allow_real False, kernel uses our return value."""
+    def _remap_safe(self, path: str) -> str | None:
+        # 相對路徑不 remap（passthrough，由 _should_passthrough 先攔截）。
+        if not path.startswith("/"):
+            return None
+        v = classify_path(path, self.sandbox_root)
+        if v.decision == PathDecision.DENY:
+            return None
+        if v.decision == PathDecision.PASSTHROUGH:
+            # passthrough: not remapped; caller handles real syscall
+            return None if path.startswith("/") else None
+        return v.resolved
+
+    def _inject_fd(self, notif_id, srcfd) -> int:
+        if self.listener_fd is None or self.listener_fd < 0 or notif_id is None:
+            return -1
+        addfd = SeccompNotifAddfd()
+        addfd.id = notif_id
+        addfd.flags = SECCOMP_ADDFD_FLAG_SEND
+        addfd.srcfd = srcfd
+        addfd.newfd = 0
+        addfd.newfd_flags = 0
+        try:
+            r = libc.ioctl(self.listener_fd, SECCOMP_IOCTL_NOTIF_ADDFD, ctypes.byref(addfd))
+        except Exception:
+            r = -1
+        if r < 0:
+            return -1
+        return r
+
+    def handle_open(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
+        path_ptr = args[0]
+        flags = args[1]
+        path = read_tracee_str(pid, path_ptr)
+        if path is None:
+            return (True, 0, 0, False)
+        if self._should_passthrough(path):
+            return (True, 0, 0, False)
+        remapped = self._remap_safe(path)
+        if remapped is None:
+            return (False, 0, 13, False)
+        if flags & 0x40:  # O_CREAT
+            parent = os.path.dirname(remapped)
+            try:
+                os.makedirs(parent, exist_ok=True)
+            except OSError:
+                return (False, 0, 13, False)
+        try:
+            srcfd = os.open(remapped, flags)
+        except FileNotFoundError:
+            return (False, 0, 2, False)
+        except PermissionError:
+            return (False, 0, 13, False)
+        except IsADirectoryError:
+            return (False, 0, 21, False)
+        except NotADirectoryError:
+            return (False, 0, 20, False)
+        except OSError as e:
+            return (False, 0, getattr(e, "errno", None) or 5, False)
+        newfd = self._inject_fd(notif_id, srcfd)
+        os.close(srcfd)
+        if newfd < 0:
+            return (False, 0, 5, False)
+        return (False, newfd, 0, True)
+
+    def handle_openat(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
         dirfd = args[0]
         path_ptr = args[1]
         flags = args[2]
         path = read_tracee_str(pid, path_ptr)
         if path is None:
-            return (True, 0, 0)
+            return (True, 0, 0, False)
+        if dirfd not in (-100, 4294967196):
+            return (True, 0, 0, False)
         if self._should_passthrough(path):
-            return (True, 0, 0)
-        # Map sandbox root prefix to relative path
-        if self.sandbox_root and path.startswith(self.sandbox_root):
-            path = path[len(self.sandbox_root):]
-            if not path.startswith("/"):
-                path = "/" + path
-        # map flags
-        rights = 0
-        if flags & 0x3 == 0:  # O_RDONLY
-            rights = F_READ
-        elif flags & 0x3 == 1:  # O_WRONLY
-            rights = F_WRITE
-        else:  # O_RDWR
-            rights = F_READ | F_WRITE
-        if flags & 0x40:  # O_CREAT
-            rights |= F_CREATE
-        if flags & 0x200:  # O_TRUNC
-            rights |= F_TRUNC
-        rights = rights or (F_READ | F_WRITE)
-        gc = GateCall(gate_id=GATE_FS, method=OPEN, args=[rights, 0, 0, 0],
-                      payload=path.encode())
-        gr = self.ms.gate(gc, job_id=self.job_id)
-        if not gr.ok:
-            # deny: return -ENOENT-ish (use EACCES=13)
-            return (False, 0, 13)
-        handle = gr.handle_out
-        fd = self._alloc_fd(pid)
-        self.fd_map[pid][fd] = handle
-        return (False, fd, 0)
+            return (True, 0, 0, False)
+        remapped = self._remap_safe(path)
+        if remapped is None:
+            return (False, 0, 13, False)
+        if flags & 0x40:
+            parent = os.path.dirname(remapped)
+            try:
+                os.makedirs(parent, exist_ok=True)
+            except OSError:
+                return (False, 0, 13, False)
+        try:
+            srcfd = os.open(remapped, flags)
+        except FileNotFoundError:
+            return (False, 0, 2, False)
+        except PermissionError:
+            return (False, 0, 13, False)
+        except IsADirectoryError:
+            return (False, 0, 21, False)
+        except NotADirectoryError:
+            return (False, 0, 20, False)
+        except OSError as e:
+            return (False, 0, getattr(e, "errno", None) or 5, False)
+        newfd = self._inject_fd(notif_id, srcfd)
+        os.close(srcfd)
+        if newfd < 0:
+            return (False, 0, 5, False)
+        return (False, newfd, 0, True)
 
-    def handle_read(self, pid: int, args: list[int]) -> tuple[bool, int, int]:
-        fd = args[0]
-        buf_ptr = args[1]
-        count = args[2]
-        if pid not in self.fd_map or fd not in self.fd_map[pid]:
-            return (True, 0, 0)  # not our fd, let real syscall happen
-        handle = self.fd_map[pid][fd]
-        gc = GateCall(gate_id=GATE_FS, method=READ, args=[handle, 0, count, 0])
-        gr = self.ms.gate(gc, job_id=self.job_id)
-        if not gr.ok:
-            return (False, 0, 5)  # EIO
-        data = gr.payload or b""
-        written = write_tracee_bytes(pid, buf_ptr, data)
-        return (False, written, 0)
+    def handle_newfstatat(self, pid: int, args: list[int]) -> tuple[bool, int, int, bool]:
+        dirfd = args[0]
+        path_ptr = args[1]
+        buf_ptr = args[2]
+        path = read_tracee_str(pid, path_ptr)
+        if path is None:
+            return (True, 0, 0, False)
+        if dirfd not in (-100, 4294967196):
+            return (True, 0, 0, False)
+        if self._should_passthrough(path):
+            return (True, 0, 0, False)
+        remapped = self._remap_safe(path)
+        if remapped is None:
+            return (False, 0, 13, False)
+        try:
+            st = os.stat(remapped)
+        except FileNotFoundError:
+            return (False, 0, 2, False)
+        except PermissionError:
+            return (False, 0, 13, False)
+        except OSError as e:
+            return (False, 0, getattr(e, "errno", None) or 5, False)
+        self._write_stat_struct(pid, buf_ptr, st)
+        return (False, 0, 0, False)
 
-    def handle_write(self, pid: int, args: list[int]) -> tuple[bool, int, int]:
-        fd = args[0]
-        buf_ptr = args[1]
-        count = args[2]
-        if pid not in self.fd_map or fd not in self.fd_map[pid]:
-            return (True, 0, 0)
-        handle = self.fd_map[pid][fd]
-        data = read_tracee_bytes(pid, buf_ptr, count)
-        if data is None:
-            data = b""
-        gc = GateCall(gate_id=GATE_FS, method=WRITE, args=[handle, 0, 0, 0], payload=data)
-        gr = self.ms.gate(gc, job_id=self.job_id)
-        if not gr.ok:
-            return (False, 0, 5)
-        return (False, gr.aux, 0)
+    def _write_stat_struct(self, pid: int, buf_ptr: int, st: os.stat_result) -> None:
+        import struct as _struct
+        buf = bytearray(144)
+        _struct.pack_into("Q", buf, 0, st.st_dev)
+        _struct.pack_into("Q", buf, 8, st.st_ino)
+        _struct.pack_into("Q", buf, 16, st.st_nlink)
+        _struct.pack_into("I", buf, 24, st.st_mode)
+        _struct.pack_into("I", buf, 28, st.st_uid)
+        _struct.pack_into("I", buf, 32, st.st_gid)
+        _struct.pack_into("Q", buf, 40, st.st_rdev)
+        _struct.pack_into("q", buf, 48, st.st_size)
+        _struct.pack_into("q", buf, 56, getattr(st, "st_blksize", 4096))
+        _struct.pack_into("q", buf, 64, getattr(st, "st_blocks", (st.st_size + 511) // 512))
+        _struct.pack_into("q", buf, 72, int(st.st_atime))
+        _struct.pack_into("q", buf, 80, getattr(st, "st_atime_ns", 0) % (10 ** 9))
+        _struct.pack_into("q", buf, 88, int(st.st_mtime))
+        _struct.pack_into("q", buf, 96, getattr(st, "st_mtime_ns", 0) % (10 ** 9))
+        _struct.pack_into("q", buf, 104, int(st.st_ctime))
+        _struct.pack_into("q", buf, 112, getattr(st, "st_ctime_ns", 0) % (10 ** 9))
+        write_tracee_bytes(pid, buf_ptr, bytes(buf))
 
-    def handle_close(self, pid: int, args: list[int]) -> tuple[bool, int, int]:
-        fd = args[0]
-        if pid not in self.fd_map or fd not in self.fd_map[pid]:
-            return (True, 0, 0)
-        handle = self.fd_map[pid][fd]
-        gc = GateCall(gate_id=GATE_FS, method=CLOSE, args=[handle, 0, 0, 0])
-        self.ms.gate(gc, job_id=self.job_id)
-        del self.fd_map[pid][fd]
-        return (False, 0, 0)
+    def handle_execve(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
+        """execve 路徑控制：不讓 exec 繞過 open 的 sandbox 邊界。
 
-    def handle_getdents(self, pid: int, args: list[int]) -> tuple[bool, int, int]:
-        fd = args[0]
-        buf_ptr = args[1]
-        count = args[2]
-        if pid not in self.fd_map or fd not in self.fd_map[pid]:
-            return (True, 0, 0)
-        # Track getdents state per fd
-        if not hasattr(self, "_gd_state"):
-            self._gd_state = {}
-        key = (pid, fd)
-        if self._gd_state.get(key, False):
-            return (False, 0, 0)  # end of directory
-        self._gd_state[key] = True
-        handle = self.fd_map[pid][fd]
-        gc = GateCall(gate_id=GATE_FS, method=LISTDIR, args=[handle, 0, 0, 0])
-        gr = self.ms.gate(gc, job_id=self.job_id)
-        if not gr.ok:
-            return (False, 0, 5)  # EIO
-        import json, struct
-        entries = json.loads(gr.payload.decode())
-        # Build struct dirent64 entries
-        buf = bytearray()
-        for e in entries:
-            name = e["name"].encode() + b"\x00"
-            # pad name to 8-byte alignment after d_name
-            # struct dirent64: d_ino(8) d_off(8) d_reclen(2) d_type(1) d_name(variable)
-            reclen = 19 + len(name)  # 8+8+2+1 = 19
-            # align to 8
-            while reclen % 8 != 0:
-                reclen += 1
-            entry_buf = bytearray(reclen)
-            struct.pack_into("Q", entry_buf, 0, 1)  # d_ino
-            struct.pack_into("q", entry_buf, 8, 0)   # d_off
-            struct.pack_into("H", entry_buf, 16, reclen)  # d_reclen
-            entry_buf[18] = 4 if e.get("is_dir") else 8  # d_type: DT_DIR=4, DT_REG=8
-            entry_buf[19:19 + len(name)] = name
-            buf.extend(entry_buf)
-            if len(buf) >= count:
-                break
-        if len(buf) > count:
-            buf = buf[:count]
-        written = write_tracee_bytes(pid, buf_ptr, bytes(buf))
-        return (False, written, 0)
+        允許時以 CONTINUE 交回核心執行（不注入可執行 fd）。
+        注意：核心文件指出 execve 上的 CONTINUE 存在 TOCTOU 視窗；
+        sandbox 內路徑仍可能被換成別的路徑。此為第一階段已知寬鬆點，
+        改以「exec 只放行 passthrough 或已在 sandbox 內的路徑」縮小面。
+        """
+        path = read_tracee_str(pid, args[0])
+        if path is None:
+            return (True, 0, 0, False)
+        allow, _reason = classify_exec(path, self.sandbox_root)
+        if allow:
+            return (True, 0, 0, False)
+        return (False, 0, 13, False)
+
+    def handle_execveat(self, pid: int, args: list[int], notif_id=None) -> tuple[bool, int, int, bool]:
+        """execveat：僅在 AT_FDCWD 且非 AT_EMPTY_PATH 時做路徑控制。
+
+        dirfd 指向目錄或 AT_EMPTY_PATH（執行已開啟的 fd）時，L5 無法低成本
+        解析目標路徑，交回核心（已知寬鬆點，記錄於設計文件）。
+        """
+        dirfd = args[0]
+        if dirfd not in (-100, 4294967196):
+            return (True, 0, 0, False)
+        path = read_tracee_str(pid, args[1])
+        if not path:  # AT_EMPTY_PATH 或以 fd 執行
+            return (True, 0, 0, False)
+        allow, _reason = classify_exec(path, self.sandbox_root)
+        if allow:
+            return (True, 0, 0, False)
+        return (False, 0, 13, False)
 
     def is_synthetic(self, pid: int, fd: int) -> bool:
         return pid in self.fd_map and fd in self.fd_map[pid]
 
-    def handle_fstat(self, pid: int, args: list[int]) -> tuple[bool, int, int]:
-        fd = args[0]
-        buf_ptr = args[1]
-        if pid not in self.fd_map or fd not in self.fd_map[pid]:
-            return (True, 0, 0)
-        handle = self.fd_map[pid][fd]
-        gc = GateCall(gate_id=GATE_FS, method=FSTAT, args=[handle, 0, 0, 0])
-        gr = self.ms.gate(gc, job_id=self.job_id)
-        if not gr.ok:
-            return (False, 0, 5)  # EIO
-        import json, struct
-        info = json.loads(gr.payload.decode())
-        size = info.get("size", 0)
-        mode = info.get("mode", 0o100644)
-        # Build struct stat (x86_64, 144 bytes)
-        # struct stat fields:
-        st = bytearray(144)
-        # st_dev (offset 0, 8 bytes)
-        struct.pack_into("Q", st, 0, 0)  # st_dev
-        # st_ino (offset 8, 8)
-        struct.pack_into("Q", st, 8, 0)  # st_ino
-        # st_nlink (offset 16, 8)
-        struct.pack_into("Q", st, 16, 1)  # st_nlink
-        # st_mode (offset 24, 4)
-        struct.pack_into("I", st, 24, mode)
-        # st_uid (offset 28, 4)
-        struct.pack_into("I", st, 28, os.getuid())
-        # st_gid (offset 32, 4)
-        struct.pack_into("I", st, 32, os.getgid())
-        # __pad0 (offset 36, 4)
-        # st_rdev (offset 40, 8)
-        struct.pack_into("Q", st, 40, 0)
-        # st_size (offset 48, 8)
-        struct.pack_into("q", st, 48, size)
-        # st_blksize (offset 56, 8)
-        struct.pack_into("q", st, 56, 4096)
-        # st_blocks (offset 64, 8)
-        struct.pack_into("q", st, 64, (size + 511) // 512)
-        # st_atime (offset 72, 8)
-        import time
-        now = int(time.time())
-        struct.pack_into("q", st, 72, now)
-        # st_atime_nsec (offset 80, 8)
-        struct.pack_into("q", st, 80, 0)
-        # st_mtime (offset 88, 8)
-        struct.pack_into("q", st, 88, now)
-        # st_mtime_nsec (offset 96, 8)
-        struct.pack_into("q", st, 96, 0)
-        # st_ctime (offset 104, 8)
-        struct.pack_into("q", st, 104, now)
-        # st_ctime_nsec (offset 112, 8)
-        struct.pack_into("q", st, 112, 0)
-        # __unused (offset 120, 24)
-        written = write_tracee_bytes(pid, buf_ptr, bytes(st))
-        return (False, 0, 0)
+    def handle_read(self, pid, args):
+        return (True, 0, 0, False)
 
-    def handle_lseek(self, pid: int, args: list[int]) -> tuple[bool, int, int]:
-        fd = args[0]
-        offset = args[1]
-        whence = args[2]
-        if pid not in self.fd_map or fd not in self.fd_map[pid]:
-            return (True, 0, 0)
-        handle = self.fd_map[pid][fd]
-        gc = GateCall(gate_id=GATE_FS, method=SEEK, args=[handle, offset, whence, 0])
-        gr = self.ms.gate(gc, job_id=self.job_id)
-        if not gr.ok:
-            return (False, -1, 22)  # EINVAL
-        return (False, gr.aux, 0)
+    def handle_write(self, pid, args):
+        return (True, 0, 0, False)
+
+    def handle_close(self, pid, args):
+        return (True, 0, 0, False)
+
+    def handle_fstat(self, pid, args):
+        return (True, 0, 0, False)
+
+    def handle_lseek(self, pid, args):
+        return (True, 0, 0, False)
+
+    def handle_getdents(self, pid, args):
+        return (True, 0, 0, False)

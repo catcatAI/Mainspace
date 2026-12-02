@@ -13,7 +13,8 @@ from __future__ import annotations
 import uuid
 from typing import Any, Callable
 
-from runtime.contract.handle import HandleTable
+from runtime.contract.handle import HandleTable, HandleEntry, HandleState
+from runtime.contract.sticky import StickyCache
 from runtime.contract.gate import GateCall, GateResult
 from runtime.contract.errors import MsError, code_of
 from runtime.mainspace.objects import MsObject, ObjectType, Namespace, ObjectTraits
@@ -33,6 +34,8 @@ class Mainspace:
         self.jobs: set[str] = set()
         # 策略 stub（可替換）
         self.policy: Any = None
+        # sticky v1：路由決策快取（不快取資料結果）
+        self.sticky = StickyCache()
 
     # ---- job ----
     def create_job(self, job_id: str | None = None) -> str:
@@ -42,11 +45,14 @@ class Mainspace:
         return jid
 
     def destroy_job(self, job_id: str) -> None:
-        # revoke all handles in that job's table
+        # revoke all handles in that job's table and reclaim objects
         ht = self.handle_tables.get(job_id)
         if ht is not None:
             for entry in list(ht.all_entries()):
+                obj_ref = entry.object_ref
                 ht.revoke(entry.encode())
+                if obj_ref:
+                    self.objects.pop(obj_ref, None)
         self.handle_tables.pop(job_id, None)
         self.jobs.discard(job_id)
 
@@ -85,22 +91,86 @@ class Mainspace:
         self.services[gate_id] = handler
 
     # ---- gate dispatch ----
+    def _handle_generation(self, call: GateCall, job_id: str) -> int:
+        ht = self.handle_tables.get(job_id)
+        if ht is None:
+            return 0
+        try:
+            h = int(call.args[0])
+        except (TypeError, ValueError):
+            return 0
+        gen, idx = HandleEntry.decode(h)
+        if idx in getattr(ht, "_entries", {}):
+            return gen
+        return 0
+
     def gate(self, call: GateCall, job_id: str = "", persona: str = "") -> GateResult:
         # PO_OPEN 等策略點在此最小版先放行
         handler = self.services.get(call.gate_id)
         if handler is None:
             return GateResult(status=_err(MsError.MS_E_NOTSUP))
+        hg = self._handle_generation(call, job_id)
+        # sticky lookup（路由決策快取，不快取資料結果）。
+        # 無 handle 的呼叫（如 OPEN）以 generation 0 綁定，作為該 cookie
+        # 的連線路由項目；它不隨 close 失效，但每個 cookie 僅一筆、
+        # 受 max_entries 上限與 evict 約束。
+        self.sticky.lookup(call.cookie, hg)
         ctx = {"job_id": job_id, "persona": persona, "mainspace": self}
         try:
-            return handler(call, ctx)
+            result = handler(call, ctx)
         except Exception as e:  # noqa: BLE001
             return GateResult(status=_err(MsError.MS_E_IO), aux=0)
+        # bind 路由決策。
+        # 若呼叫本身已回收該 handle（如 CLOSE），handler 執行後 generation 已死：
+        # 此時再綁定會新增一筆永遠不會再被失效的項目（每輪 close 洩漏一筆）。
+        if hg and self._live_handle_generation(call, job_id) == hg:
+            self.sticky.bind(call.cookie, hg, call.gate_id, call.method)
+        return result
+
+    def _live_handle_generation(self, call: GateCall, job_id: str) -> int:
+        """僅當 args[0] 指向仍 VALID 的 handle 時回傳其 generation，否則 0。"""
+        ht = self.handle_tables.get(job_id)
+        if ht is None:
+            return 0
+        try:
+            h = int(call.args[0])
+        except (TypeError, ValueError):
+            return 0
+        gen, idx = HandleEntry.decode(h)
+        entry = getattr(ht, "_entries", {}).get(idx)
+        if entry is None or entry.state != HandleState.VALID:
+            return 0
+        return gen
 
     def close_handle(self, handle: int, job_id: str) -> GateResult:
         ht = self.handle_tables.get(job_id)
         if ht is None:
             return GateResult(status=_err(MsError.MS_E_JOB_GONE))
+        # 取得 object_ref 以便關閉後回收物件（避免物件表洩漏）
+        obj_ref = None
+        try:
+            entry = ht.lookup(handle)
+            if entry is not None:
+                obj_ref = entry.object_ref
+        except Exception:  # noqa: BLE001
+            obj_ref = None
+        gen = None
+        try:
+            g, idx = HandleEntry.decode(handle)
+            if idx in getattr(ht, "_entries", {}):
+                gen = g
+        except Exception:  # noqa: BLE001
+            gen = None
         ok, err = ht.close(handle)
+        if ok and obj_ref:
+            # 僅在 handle 真正關閉時移除物件（避免重複釋放）
+            self.objects.pop(obj_ref, None)
+            # 清除名稱索引中指向該物件的項目
+            for k, v in list(self.name_index.items()):
+                if v == obj_ref:
+                    del self.name_index[k]
+        if gen is not None:
+            self.sticky.invalidate(handle_generation=gen)
         if not ok and err is not None:
             return GateResult(status=_err(err))
         return GateResult(status=0)

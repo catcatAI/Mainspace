@@ -57,6 +57,82 @@ def cmd_restart(args) -> int:
     return 0
 
 
+def cmd_serve(args) -> int:
+    """Run runtime as a foreground daemon with cross-process wire host."""
+    import signal
+    import time
+    import os
+    from runtime.state import RuntimeState
+    sup = _sup(args.root)
+    _restore_state(sup)
+    if args.socket:
+        sup.socket_path = args.socket
+    res = sup.start(mode="software")
+    if not res.get("ok"):
+        _print(res)
+        return 1
+    _print({"ok": True, "state": sup.state.value, "socket": sup.socket_path,
+            "pid": os.getpid()})
+    stop_flag = {"v": False}
+
+    def _handle(signum, frame):
+        stop_flag["v"] = True
+
+    signal.signal(signal.SIGINT, _handle)
+    signal.signal(signal.SIGTERM, _handle)
+    try:
+        while not stop_flag["v"]:
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        stop_flag["v"] = True
+    sup.stop(mode="drain", reason="serve")
+    return 0
+
+
+def cmd_run(args) -> int:
+    """Supervise a real Linux program under L5 seccomp, confined to a sandbox."""
+    import os as _os
+    from pathlib import Path as _Path
+    from runtime.mainspace import Mainspace
+    from runtime.services.fs import FsService, GATE_FS
+    from runtime.l5.translator import Translator
+    from runtime.l5.supervisor import L5Supervisor
+
+    sandbox = _Path(args.sandbox).resolve()
+    sandbox.mkdir(parents=True, exist_ok=True)
+    ms = Mainspace()
+    fs = FsService(sandbox)
+    ms.register_service(GATE_FS, fs.make_handler(ms))
+    job = "run"
+    ms.create_job(job)
+    trans = Translator(ms, job_id=job, sandbox_root=str(sandbox))
+    sup = L5Supervisor(translator=trans)
+    argv = list(args.program)
+    if argv and argv[0] == "--":
+        argv = argv[1:]
+    if not argv:
+        _print({"ok": False, "reason": "no program given"})
+        return 2
+    status = sup.run(argv)
+    _print({"ok": True, "argv": argv, "sandbox": str(sandbox),
+            "exit_status": status, "events": len(sup.log)})
+    return 0 if (isinstance(status, int) and (status == 0 or (status & 0xff) == 0 and (status >> 8) == 0)) else 1
+
+
+def cmd_bench(args) -> int:
+    """量 gate 延遲並跑 handle/sticky 壓測；cycles 不可用會明說。"""
+    from pathlib import Path as _Path
+    from runtime.bench import run_report
+    sup = _sup(args.root)
+    root = sup.paths["root"]
+    sandbox = _Path(args.sandbox) if args.sandbox else root / "bench"
+    report = run_report(sandbox, iterations=args.iterations,
+                        stress_rounds=args.stress_rounds,
+                        sticky_rounds=args.sticky_rounds)
+    _print(report)
+    return 0 if report.get("ok") else 1
+
+
 def cmd_demo(args) -> int:
     """最小示範：透過主空間 gate 跑一次 fs open/write/read/close。"""
     sup = _sup(args.root)
@@ -111,9 +187,12 @@ def main(argv=None) -> int:
     p.set_defaults(func=cmd_stop)
 
     p = sub.add_parser("status", help="show runtime status")
+    # 輸出一直是 JSON；--json 為契約相容旗標（卷二十 §6）
+    p.add_argument("--json", action="store_true", help="output JSON (default; accepted for compatibility)")
     p.set_defaults(func=cmd_status)
 
     p = sub.add_parser("doctor", help="read-only mechanism self-check")
+    p.add_argument("--json", action="store_true", help="output JSON (default; accepted for compatibility)")
     p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("restart", help="restart runtime (software level)")
@@ -122,6 +201,23 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("demo", help="run a minimal mainspace gate demo")
     p.set_defaults(func=cmd_demo)
+
+    p = sub.add_parser("run", help="supervise a real Linux program under L5 seccomp")
+    p.add_argument("--sandbox", default=".runtime-state/l5-sandbox",
+                   help="sandbox root directory")
+    p.add_argument("program", nargs=argparse.REMAINDER, help="program and args")
+    p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("bench", help="measure gate latency + handle/sticky soak (software level)")
+    p.add_argument("--iterations", type=int, default=1000, help="gate samples per method")
+    p.add_argument("--stress-rounds", type=int, default=10000, help="open/close soak rounds")
+    p.add_argument("--sticky-rounds", type=int, default=2000, help="sticky/invalidate soak rounds")
+    p.add_argument("--sandbox", default=None, help="sandbox dir (default <root>/bench)")
+    p.set_defaults(func=cmd_bench)
+
+    p = sub.add_parser("serve", help="run runtime as a foreground daemon with wire host")
+    p.add_argument("--socket", default=None, help="unix socket path for wire host")
+    p.set_defaults(func=cmd_serve)
 
     args = parser.parse_args(argv)
     return args.func(args)

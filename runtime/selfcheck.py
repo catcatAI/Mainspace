@@ -38,17 +38,36 @@ def _psi() -> tuple[bool, str]:
 
 
 def _seccomp() -> tuple[bool, str]:
-    # Read-only: check kernel advertises seccomp via /proc/self/status.
+    # Read-only: L5 需要 kernel 支援 seccomp + user notification（非本進程自身啟用）。
+    # 1) 檢查 kernel config 是否編譯 seccomp filter。
+    cfg_candidates = [Path("/proc/config.gz")] + sorted(Path("/boot").glob("config-*"))
+    cfg_text = ""
+    for c in cfg_candidates:
+        try:
+            if c.name == "config.gz":
+                import gzip
+                with gzip.open(c, "rt") as f:
+                    cfg_text = f.read()
+                break
+            elif c.exists():
+                cfg_text = c.read_text()
+                break
+        except OSError:
+            continue
+    if cfg_text:
+        has_seccomp = "CONFIG_SECCOMP=y" in cfg_text
+        has_filter = "CONFIG_SECCOMP_FILTER=y" in cfg_text
+        if has_seccomp and has_filter:
+            return True, "kernel supports seccomp+filter (user-notif available)"
+        return False, f"seccomp={has_seccomp} filter={has_filter}"
+    # fallback: 檢查 /proc/self/status 的 Seccomp 行（至少表示介面存在）
     try:
         txt = Path("/proc/self/status").read_text()
     except OSError as e:
         return False, f"unreadable: {e}"
     for line in txt.splitlines():
         if line.startswith("Seccomp:"):
-            val = line.split(":", 1)[1].strip()
-            # 0=disabled,1=strict,2=filter
-            ok = val in ("1", "2")
-            return ok, f"seccomp={val}"
+            return True, f"seccomp interface present (self={line.split(':',1)[1].strip()})"
     return False, "no Seccomp line"
 
 

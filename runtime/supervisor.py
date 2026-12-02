@@ -18,13 +18,14 @@ from runtime.policy import PolicyModule
 from runtime.resmgr import ResMgr
 from runtime.broker.power import PowerAdapter
 from runtime.mainspace import Mainspace
+from runtime.wire.host import WireHost
 from runtime.services.objects import GATE_OBJECT, make_handler as make_obj_handler
 from runtime.services.fs import GATE_FS, FsService
 from runtime.services.mem import GATE_MEM, MemService
 
 
 class Supervisor:
-    def __init__(self, root: Path | None = None) -> None:
+    def __init__(self, root: Path | None = None, socket_path: str | None = None) -> None:
         self.paths = paths(root)
         self.state = RuntimeState.OFFLINE
         self.session_mgr = SessionManager()
@@ -32,6 +33,8 @@ class Supervisor:
         self.resmgr = ResMgr()
         self.power = PowerAdapter()
         self.mainspace = Mainspace()
+        self.socket_path = socket_path or str(self.paths["root"] / "ms.sock")
+        self.wire_host = None
         self._lock_fd: int | None = None
         self._boot_started: float | None = None
 
@@ -121,6 +124,13 @@ class Supervisor:
         # S4: open boot session
         self.session_mgr.open("boot")
 
+        # S5: cross-process wire host (daemon/IPC) — optional but default on
+        try:
+            self.wire_host = WireHost(self.mainspace, self.socket_path, job_id="boot")
+            self.wire_host.start()
+        except OSError:
+            self.wire_host = None
+
         # Decide final boot state
         if not critical_ok:
             self._transition(RuntimeState.DEGRADED if False else RuntimeState.DEGRADED,
@@ -200,6 +210,12 @@ class Supervisor:
               summary=f"runtime stopped in state {self.state.value}",
               severity="info", details={"mode": mode, "reason": reason})
 
+        if self.wire_host is not None:
+            try:
+                self.wire_host.stop()
+            except Exception:
+                pass
+            self.wire_host = None
         self._release_lock()
         return {"ok": True, "state": self.state.value, "clean": clean, "mode": mode}
 

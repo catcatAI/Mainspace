@@ -8,6 +8,7 @@ from runtime.contract.gate import (
     MAX_DESC, MAX_IOVEC,
 )
 from runtime.contract.handle import HandleState, HandleEntry, HandleTable, RIGHT_READ, RIGHT_WRITE
+from runtime.contract.sticky import StickyCache
 
 __all__ = [
     "MsError", "RETRYABLE", "is_retryable",
@@ -17,4 +18,5 @@ __all__ = [
     "MAX_DESC", "MAX_IOVEC",
     "HandleState", "HandleEntry", "HandleTable",
     "RIGHT_READ", "RIGHT_WRITE",
+    "StickyCache",
 ]

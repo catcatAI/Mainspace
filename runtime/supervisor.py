@@ -20,6 +20,7 @@ from runtime.broker.power import PowerAdapter
 from runtime.mainspace import Mainspace
 from runtime.services.objects import GATE_OBJECT, make_handler as make_obj_handler
 from runtime.services.fs import GATE_FS, FsService
+from runtime.services.mem import GATE_MEM, MemService
 
 
 class Supervisor:
@@ -114,6 +115,8 @@ class Supervisor:
         self.mainspace.register_service(GATE_OBJECT, make_obj_handler(self.mainspace))
         fs = FsService(self.paths["root"] / "fs-sandbox")
         self.mainspace.register_service(GATE_FS, fs.make_handler(self.mainspace))
+        mem = MemService()
+        self.mainspace.register_service(GATE_MEM, mem.make_handler(self.mainspace))
         self.mainspace.create_job("boot")
         # S4: open boot session
         self.session_mgr.open("boot")

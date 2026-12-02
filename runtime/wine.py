@@ -18,9 +18,75 @@ def wine_available() -> bool:
     return shutil.which("wine") is not None
 
 
+_DXVK_SEARCH_PATHS = [
+    "/path/to/SteamLibrary/steamapps/common/Proton 11.0/files/lib/wine/dxvk",
+    "/path/to/proton/files/lib/wine/dxvk",
+    "$XDG_DATA_HOME/Steam/steamapps/common/Proton - Experimental/files/lib/wine/dxvk",
+]
+
+
+def find_dxvk_dir() -> str | None:
+    """尋找 DXVK 安裝目錄（含 x86_64-windows/d3d11.dll）。"""
+    import os as _os
+    candidates = list(_DXVK_SEARCH_PATHS)
+    # also scan env
+    env_dir = _os.environ.get("DXVK_DIR")
+    if env_dir:
+        candidates.insert(0, env_dir)
+    for base in candidates:
+        p = _os.path.join(base, "x86_64-windows", "d3d11.dll")
+        if _os.path.exists(p):
+            return base
+    # generic scan of common roots
+    for root in ("/media", "/home", "/opt"):
+        if not _os.path.isdir(root):
+            continue
+        for dirpath, dirnames, filenames in _os.walk(root):
+            if "dxvk" in dirpath and "x86_64-windows" in dirpath:
+                if "d3d11.dll" in filenames:
+                    return _os.path.dirname(dirpath)
+            # limit depth
+            if dirpath.count(_os.sep) - root.count(_os.sep) > 6:
+                dirnames[:] = []
+    return None
+
+
+def dxvk_available(dxvk_dir: str | None = None) -> bool:
+    d = dxvk_dir or find_dxvk_dir()
+    if not d:
+        return False
+    return os.path.exists(os.path.join(d, "x86_64-windows", "d3d11.dll"))
+
+
+def setup_dxvk(prefix: str, dxvk_dir: str | None = None) -> dict[str, Any]:
+    """把 DXVK DLL 複製到 prefix 的 system32（若尚未存在）。回傳狀態。"""
+    import os as _os
+    d = dxvk_dir or find_dxvk_dir()
+    if not d or not dxvk_available(d):
+        return {"ok": False, "reason": "dxvk not found"}
+    src = _os.path.join(d, "x86_64-windows")
+    sys32 = _os.path.join(prefix, "drive_c", "windows", "system32")
+    _os.makedirs(sys32, exist_ok=True)
+    copied = []
+    for dll in ("d3d11.dll", "dxgi.dll", "d3d10core.dll", "d3d9.dll"):
+        sp = _os.path.join(src, dll)
+        dp = _os.path.join(sys32, dll)
+        if _os.path.exists(sp):
+            if not _os.path.exists(dp):
+                try:
+                    shutil.copy2(sp, dp)
+                    copied.append(dll)
+                except OSError as e:
+                    return {"ok": False, "reason": f"copy failed: {e}"}
+            else:
+                copied.append(dll + " (exists)")
+    return {"ok": True, "dxvk_dir": d, "copied": copied, "system32": sys32}
+
+
 def run_wine(program: str, args: list[str] | None = None, *,
              prefix: str | None = None, timeout: float = 60.0,
-             env_extra: dict[str, str] | None = None) -> dict[str, Any]:
+             env_extra: dict[str, str] | None = None,
+             dxvk: bool = False, dxvk_dir: str | None = None) -> dict[str, Any]:
     if not wine_available():
         return {"ok": False, "error": "wine not available", "exit_code": -1,
                 "stdout": "", "stderr": "", "duration_s": 0.0}
@@ -29,6 +95,13 @@ def run_wine(program: str, args: list[str] | None = None, *,
     if prefix:
         env["WINEPREFIX"] = prefix
         os.makedirs(prefix, exist_ok=True)
+    if dxvk:
+        r = setup_dxvk(prefix, dxvk_dir)
+        if r.get("ok"):
+            env["WINEDLLOVERRIDES"] = "d3d11,dxgi,d3d10core,d3d9=n,b"
+        else:
+            # graceful: leave env unchanged
+            pass
     if env_extra:
         env.update(env_extra)
     cmd = ["wine", program] + args
@@ -406,4 +479,5 @@ def hle_available() -> bool:
 
 
 __all__ = ["wine_available", "run_wine", "WineHLE", "hle_available",
-           "NtdllBridge", "WineGateBridge"]
+           "NtdllBridge", "WineGateBridge", "find_dxvk_dir", "dxvk_available",
+           "setup_dxvk"]

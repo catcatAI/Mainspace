@@ -186,5 +186,7 @@ request_machine_reboot(ctx)   -> 同上
 | mainspace 最小核心 | ✅ 已實作 | 物件表、per-job HandleTable、gate dispatch、服務註冊 |
 | object service (GATE_OBJECT) | ✅ 已實作 | open/close/lookup |
 | fs service (GATE_FS) | ✅ 已實作（軟體層） | open/read/write/stat/close，sandbox root，路徑越界拒絕，rights 檢查 |
+| mem service (GATE_MEM) | ✅ 已實作（軟體層） | alloc/map/write/read/free，配額檢查，slot 代理 |
+| sticky binding | ✅ 已實作（最小） | 路由決策快取，hit/miss/evict 統計 |
 | demo | ✅ 可跑 | `ms-runtime demo` 透過 gate 做 fs round-trip |
 | 真實客體程式 / L3-L5 | ❌ 未實作 | 需契約 wire + 監督進程/翻譯層 |

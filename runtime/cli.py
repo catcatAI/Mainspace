@@ -184,6 +184,19 @@ def cmd_bindings(args) -> int:
     return 0
 
 
+def cmd_contract_tests(args) -> int:
+    """產生/檢查 Phase 5.6 契約測試（test_ms_contract.py）。"""
+    from runtime.contracttests import write_contract_tests, check_contract_tests
+    out_dir = getattr(args, "dir", None) or ".runtime-state/contract-tests"
+    if getattr(args, "check", False):
+        res = check_contract_tests(out_dir)
+        _print(res)
+        return 0 if res.get("ok") else 1
+    res = write_contract_tests(out_dir)
+    _print(res)
+    return 0
+
+
 def cmd_catalog(args) -> int:
     """輸出 Phase 5.6 生成的 ms.catalog（JSON 或 Markdown）。"""
     from runtime.catalog import build_catalog, catalog_to_json, render_markdown
@@ -356,6 +369,11 @@ def main(argv=None) -> int:
     p.add_argument("--dir", default=None, help="output/check directory (default .runtime-state/bindings)")
     p.add_argument("--check", action="store_true", help="check drift instead of generating")
     p.set_defaults(func=cmd_bindings)
+
+    p = sub.add_parser("contract-tests", help="generate/check contract tests (Phase 5.6)")
+    p.add_argument("--dir", default=None, help="output/check directory")
+    p.add_argument("--check", action="store_true", help="check instead of generating")
+    p.set_defaults(func=cmd_contract_tests)
 
     p = sub.add_parser("catalog", help="print generated ms.catalog (Phase 5.6)")
     p.add_argument("--format", choices=["json", "md"], default="json")

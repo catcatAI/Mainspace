@@ -57,6 +57,28 @@ def cmd_restart(args) -> int:
     return 0
 
 
+def cmd_demo(args) -> int:
+    """最小示範：透過主空間 gate 跑一次 fs open/write/read/close。"""
+    sup = _sup(args.root)
+    _restore_state(sup)
+    if sup.state not in ("READY", "DEGRADED"):
+        sup.start()
+    from runtime.contract.gate import GateCall
+    from runtime.services.fs import GATE_FS, OPEN, READ, WRITE, CLOSE, F_READ, F_WRITE, F_CREATE
+    job = "boot" if "boot" in sup.mainspace.jobs else sup.mainspace.create_job("demo")
+    r1 = sup.mainspace.gate(GateCall(gate_id=GATE_FS, method=OPEN,
+                                     args=[F_READ | F_WRITE | F_CREATE, 0, 0, 0],
+                                     payload=b"demo.txt"), job_id=job)
+    h = r1.handle_out
+    sup.mainspace.gate(GateCall(gate_id=GATE_FS, method=WRITE, args=[h, 0, 0, 0],
+                               payload=b"mainspace runs"), job_id=job)
+    rd = sup.mainspace.gate(GateCall(gate_id=GATE_FS, method=READ, args=[h, 100, 0, 0]), job_id=job)
+    sup.mainspace.gate(GateCall(gate_id=GATE_FS, method=CLOSE, args=[h, 0, 0, 0]), job_id=job)
+    _print({"ok": True, "demo": "fs round-trip via mainspace gate",
+            "read_back": rd.payload.decode("utf-8"), "state": sup.state.value})
+    return 0
+
+
 def _restore_state(sup: Supervisor) -> None:
     """Best-effort: load persisted state from status file into supervisor."""
     try:
@@ -97,6 +119,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("restart", help="restart runtime (software level)")
     p.add_argument("--mode", default="soft", choices=["soft", "drain", "force"])
     p.set_defaults(func=cmd_restart)
+
+    p = sub.add_parser("demo", help="run a minimal mainspace gate demo")
+    p.set_defaults(func=cmd_demo)
 
     args = parser.parse_args(argv)
     return args.func(args)

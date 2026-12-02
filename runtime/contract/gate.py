@@ -52,6 +52,8 @@ class GateCall:
     arg_block: int = 0  # 描述子陣列 handle，0 = 無
     cookie: int = 0
     persona_tag: int = 0  # RESERVED：主空間覆寫
+    # 軟體骨架擴充：in-memory payload（對應未來 arg_block 描述子解析結果）
+    payload: bytes = b""
 
     def __post_init__(self) -> None:
         if len(self.args) != 4:
@@ -74,6 +76,8 @@ class GateResult:
     handle_out: int = 0
     policy_id: int = 0
     aux: int = 0
+    # 軟體骨架擴充：回傳資料（對應未來 out buffer）
+    payload: bytes = b""
 
     @property
     def ok(self) -> bool:
@@ -140,6 +144,7 @@ def gate_call_from_dict(d: dict[str, Any]) -> GateCall:
         arg_block=d.get("arg_block", 0),
         cookie=d.get("cookie", 0),
         persona_tag=d.get("persona_tag", 0),
+        payload=d.get("payload", b"") or b"",
     )
 
 

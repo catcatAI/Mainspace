@@ -163,6 +163,7 @@ request_machine_reboot(ctx)   -> 同上
 | 真實 cgroup 掛載改動 | 機制層，非軟體骨架 |
 | 顯示經紀 / GPU | 卷十二範疇，後續階段 |
 | 真實容量會計 | Phase 2 範疇 |
+| 真實 syscall 邊界 / L3-L5 客體 | 需 seccomp/翻譯/監督進程，後續階段 |
 
 ---
 
@@ -173,3 +174,17 @@ request_machine_reboot(ctx)   -> 同上
 - 卷十二 5（暫停與恢復）：本卷只做 runtime 層，不做 s2idle/S3。
 - 卷十九 §11.6（不可用回饋）：本卷 PowerAdapter 與 doctor 遵循五欄拒絕回應精神。
 - 不變式：I6（可歸因）、I12（決策記錄）、I20（AI 不在確定性路徑）。
+
+---
+
+## 12. 實作狀態（隨程式碼更新）
+
+| 元件 | 狀態 | 備註 |
+| --- | --- | --- |
+| runtime 生命週期 | ✅ 已實作 | start/stop/status/doctor/restart，27 tests |
+| contract primitives | ✅ 已實作 | GateCall/GateResult、MsError 穩定碼、Trap/Flags、HandleTable |
+| mainspace 最小核心 | ✅ 已實作 | 物件表、per-job HandleTable、gate dispatch、服務註冊 |
+| object service (GATE_OBJECT) | ✅ 已實作 | open/close/lookup |
+| fs service (GATE_FS) | ✅ 已實作（軟體層） | open/read/write/stat/close，sandbox root，路徑越界拒絕，rights 檢查 |
+| demo | ✅ 可跑 | `ms-runtime demo` 透過 gate 做 fs round-trip |
+| 真實客體程式 / L3-L5 | ❌ 未實作 | 需契約 wire + 監督進程/翻譯層 |

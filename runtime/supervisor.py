@@ -17,6 +17,9 @@ from runtime.session import SessionManager
 from runtime.policy import PolicyModule
 from runtime.resmgr import ResMgr
 from runtime.broker.power import PowerAdapter
+from runtime.mainspace import Mainspace
+from runtime.services.objects import GATE_OBJECT, make_handler as make_obj_handler
+from runtime.services.fs import GATE_FS, FsService
 
 
 class Supervisor:
@@ -27,6 +30,7 @@ class Supervisor:
         self.policy = PolicyModule()
         self.resmgr = ResMgr()
         self.power = PowerAdapter()
+        self.mainspace = Mainspace()
         self._lock_fd: int | None = None
         self._boot_started: float | None = None
 
@@ -106,6 +110,11 @@ class Supervisor:
         critical_ok = sc["critical_ok"]
 
         # S3: core services are already in-process stubs; record readiness
+        #     Bootstrap mainspace object service (minimal)
+        self.mainspace.register_service(GATE_OBJECT, make_obj_handler(self.mainspace))
+        fs = FsService(self.paths["root"] / "fs-sandbox")
+        self.mainspace.register_service(GATE_FS, fs.make_handler(self.mainspace))
+        self.mainspace.create_job("boot")
         # S4: open boot session
         self.session_mgr.open("boot")
 
@@ -204,6 +213,11 @@ class Supervisor:
         return {
             "state": self.state.value,
             "sessions": self.session_mgr.list(),
+            "mainspace": {
+                "objects": len(self.mainspace.objects),
+                "gates": sorted(self.mainspace.services.keys()),
+                "jobs": sorted(self.mainspace.jobs),
+            },
             "selfcheck": sc,
             "capacity": self.resmgr.capacity(),
             "health": self.resmgr.health(),

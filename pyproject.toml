@@ -1,0 +1,12 @@
+[project]
+name = "mainspace-runtime"
+version = "0.1.0"
+description = "Software-level runtime lifecycle skeleton for the Mainspace OS design (boot/shutdown without machine power)."
+requires-python = ">=3.11"
+
+[project.scripts]
+ms-runtime = "runtime.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

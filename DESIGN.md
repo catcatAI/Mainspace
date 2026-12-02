@@ -251,6 +251,7 @@ flowchart TB
 | 十七 | `design/16-glossary.md` | 名詞與識別字索引 |
 | 十八 | `design/17-agent-surface.md` | AI 工作界面：讓「用錯對應件」變成編譯錯誤 |
 | 十九 | `design/18-hardware.md` | AI 的硬體使用：能力、選擇、對帳 |
+| 二十 | `design/19-runtime-lifecycle.md` | 執行時生命週期：軟體層啟動/關閉、狀態機、journal、機制自檢 |
 
 ---
 

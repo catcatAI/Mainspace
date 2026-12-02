@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -38,6 +39,127 @@ class Function:
     @property
     def size(self) -> int:
         return self.end - self.start
+
+
+TRAP_INSTRUCTION = 0xCC  # int3 (x86_64 trap slot)
+
+
+@dataclass
+class FunctionIR:
+    name: str
+    start: int
+    end: int
+    instructions: list[dict[str, Any]] = field(default_factory=list)
+    call_targets: list[int] = field(default_factory=list)
+    trap_slot: int = 0  # offset in patched binary where trap was inserted
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "start": self.start,
+            "end": self.end,
+            "size": self.end - self.start,
+            "instruction_count": len(self.instructions),
+            "call_targets": list(self.call_targets),
+            "trap_slot": self.trap_slot,
+            "instructions": list(self.instructions),
+        }
+
+
+def decompose_enabled() -> bool:
+    """PERSONA_DECOMPOSE env flag (default True). Set to 'off'/'0'/'false' to disable."""
+    v = os.environ.get("PERSONA_DECOMPOSE", "on").strip().lower()
+    return v not in {"off", "0", "false", "no"}
+
+
+def insert_traps(data: bytes, base_address: int, functions: list[Function]) -> tuple[bytes, list[tuple[int, int]]]:
+    """Insert trap slots (int3) at function entry points.
+
+    Returns (patched_data, trap_slots) where trap_slots is a list of
+    (file_offset, original_byte) for restoration. The original byte at each
+    function's first instruction is saved; the patched data has 0xCC at that
+    position. If a function's start is outside the data range, it is skipped.
+    """
+    if not data:
+        return (bytes(data), [])
+    buf = bytearray(data)
+    slots: list[tuple[int, int]] = []
+    seen: set[int] = set()
+    for f in functions:
+        off = f.start - base_address
+        if off < 0 or off >= len(buf):
+            continue
+        if off in seen:
+            continue
+        seen.add(off)
+        slots.append((off, buf[off]))
+        buf[off] = TRAP_INSTRUCTION
+    return (bytes(buf), slots)
+
+
+def restore_traps(data: bytes, trap_slots: list[tuple[int, int]]) -> bytes:
+    """Restore original bytes at trap slot positions."""
+    buf = bytearray(data)
+    for off, orig in trap_slots:
+        if 0 <= off < len(buf):
+            buf[off] = orig
+    return bytes(buf)
+
+
+def generate_ir(data: bytes, base_address: int = 0) -> list[FunctionIR]:
+    """Generate function-level IR from binary data.
+
+    Each FunctionIR contains the function's instructions, call targets,
+    and trap slot offset. This is a structured IR that can later be fed
+    to a backend (LLVM/FEX) for code generation.
+    """
+    insns = disassemble(data, base_address)
+    funcs = extract_functions(insns, base_address)
+    irs: list[FunctionIR] = []
+    for f in funcs:
+        calls = []
+        for ins in f.instructions:
+            if ins.mnemonic == "call":
+                op = ins.op_str.strip()
+                if op.startswith("0x"):
+                    try:
+                        calls.append(int(op, 16))
+                    except ValueError:
+                        pass
+        ir_insns = [
+            {"address": i.address, "mnemonic": i.mnemonic,
+             "op_str": i.op_str, "size": i.size, "bytes_hex": i.bytes_hex}
+            for i in f.instructions
+        ]
+        irs.append(FunctionIR(
+            name=f"sub_{f.start:x}",
+            start=f.start,
+            end=f.end,
+            instructions=ir_insns,
+            call_targets=calls,
+            trap_slot=f.start - base_address,
+        ))
+    return irs
+
+
+def decompose_with_traps(name: str, data: bytes, base_address: int = 0) -> dict[str, Any]:
+    """Full decomposition with trap insertion and IR generation.
+
+    Returns decompose() result plus trap_slots, patched_digest, and ir.
+    """
+    if not decompose_enabled():
+        return {"name": name, "disabled": True, "reason": "PERSONA_DECOMPOSE=off"}
+    result = decompose(name, data, base_address)
+    insns = disassemble(data, base_address)
+    funcs = extract_functions(insns, base_address)
+    patched, slots = insert_traps(data, base_address, funcs)
+    irs = generate_ir(data, base_address)
+    result["trap_slots"] = [{"offset": off, "original_byte": orig} for off, orig in slots]
+    result["trap_count"] = len(slots)
+    result["patched_digest"] = compute_digest(patched)
+    result["ir"] = [ir.to_dict() for ir in irs]
+    result["ir_function_count"] = len(irs)
+    return result
 
 
 def capstone_available() -> bool:
@@ -141,4 +263,6 @@ def decompose(name: str, data: bytes, base_address: int = 0) -> dict[str, Any]:
 
 
 __all__ = ["capstone_available", "disassemble", "extract_functions", "compute_digest",
-           "build_manifest", "verify_rollback", "decompose", "Instruction", "Function"]
+           "build_manifest", "verify_rollback", "decompose", "Instruction", "Function",
+           "TRAP_INSTRUCTION", "insert_traps", "restore_traps", "generate_ir",
+           "FunctionIR", "decompose_with_traps", "decompose_enabled"]

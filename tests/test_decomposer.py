@@ -59,3 +59,80 @@ def test_build_manifest():
     m = build_manifest("app", data)
     assert m.digest == compute_digest(data)
     assert m.arch == "x86_64"
+
+
+def test_decompose_enabled_default():
+    import os
+    os.environ.pop("PERSONA_DECOMPOSE", None)
+    from runtime.decomposer import decompose_enabled
+    assert decompose_enabled() is True
+
+
+def test_decompose_disabled():
+    import os
+    os.environ["PERSONA_DECOMPOSE"] = "off"
+    from runtime.decomposer import decompose_enabled, decompose_with_traps
+    assert decompose_enabled() is False
+    data = bytes([0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3])
+    r = decompose_with_traps("t", data, 0x1000)
+    assert r.get("disabled") is True
+    os.environ.pop("PERSONA_DECOMPOSE", None)
+
+
+def test_insert_traps():
+    from runtime.decomposer import disassemble, extract_functions, insert_traps, restore_traps, TRAP_INSTRUCTION
+    data = bytes([0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3])
+    insns = disassemble(data, 0x1000)
+    funcs = extract_functions(insns, 0x1000)
+    patched, slots = insert_traps(data, 0x1000, funcs)
+    assert len(slots) >= 1
+    assert patched[0] == TRAP_INSTRUCTION
+    assert slots[0][1] == data[0]  # original byte saved
+    # restore
+    restored = restore_traps(patched, slots)
+    assert restored == data
+
+
+def test_insert_traps_empty():
+    from runtime.decomposer import insert_traps
+    patched, slots = insert_traps(b"", 0x1000, [])
+    assert patched == b""
+    assert slots == []
+
+
+def test_generate_ir():
+    from runtime.decomposer import generate_ir
+    data = bytes([0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3])
+    irs = generate_ir(data, 0x1000)
+    assert len(irs) >= 1
+    d = irs[0].to_dict()
+    assert d["start"] == 0x1000
+    assert d["instruction_count"] == 2
+    assert "instructions" in d
+    assert "call_targets" in d
+
+
+def test_decompose_with_traps():
+    import os
+    os.environ.pop("PERSONA_DECOMPOSE", None)
+    from runtime.decomposer import decompose_with_traps
+    data = bytes([0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3])
+    r = decompose_with_traps("t", data, 0x1000)
+    assert r["capstone_available"] is True
+    assert r["trap_count"] >= 1
+    assert "trap_slots" in r
+    assert "patched_digest" in r
+    assert "ir" in r
+    assert r["ir_function_count"] >= 1
+    assert r["patched_digest"] != r["digest"]  # traps changed bytes
+
+
+def test_restore_roundtrip():
+    from runtime.decomposer import disassemble, extract_functions, insert_traps, restore_traps, compute_digest
+    data = bytes([0x55, 0x48, 0x89, 0xe5, 0xb8, 0x01, 0x00, 0x00, 0x00, 0x5d, 0xc3])
+    insns = disassemble(data, 0x2000)
+    funcs = extract_functions(insns, 0x2000)
+    patched, slots = insert_traps(data, 0x2000, funcs)
+    restored = restore_traps(patched, slots)
+    assert restored == data
+    assert compute_digest(restored) == compute_digest(data)

@@ -35,6 +35,9 @@ BPF_RET = 0x06
 BPF_K = 0x00
 
 OPENAT_NR = 257
+READ_NR = 0
+WRITE_NR = 1
+CLOSE_NR = 3
 CONNECT_NR = 42
 IOCTL_NR = 16
 
@@ -77,7 +80,7 @@ class SeccompNotifResp(ctypes.Structure):
 
 
 def build_filter() -> SockFprog:
-    target_nrs = [OPENAT_NR, CONNECT_NR, IOCTL_NR]
+    target_nrs = [OPENAT_NR, READ_NR, WRITE_NR, CLOSE_NR, CONNECT_NR, IOCTL_NR]
     filters = []
     filters.append((BPF_LD | BPF_W | BPF_ABS, 0, 0, 0))
     for nr in target_nrs:
@@ -116,8 +119,9 @@ def _recv_fd(sock):
 
 
 class L5Supervisor:
-    def __init__(self, handler=None) -> None:
+    def __init__(self, handler=None, translator=None) -> None:
         self.handler = handler or (lambda nr, pid, args: True)
+        self.translator = translator
         self.child_pid = -1
         self.listener_fd = -1
         self.log: list[dict] = []
@@ -163,16 +167,50 @@ class L5Supervisor:
                     break
                 nr = notif.data.nr
                 args = list(notif.data.args)
-                allow = self.handler(nr, notif.pid, args)
-                self.log.append({"nr": nr, "pid": notif.pid, "allow": allow})
+                pid = notif.pid
                 resp = SeccompNotifResp()
                 resp.id = notif.id
-                if allow:
-                    resp.flags = SECCOMP_USER_NOTIF_FLAG_CONTINUE
+                handled = False
+                if self.translator is not None:
+                    if nr == OPENAT_NR:
+                        allow_real, retval, err = self.translator.handle_openat(pid, args)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = err
+                            resp.flags = 0
+                            handled = True
+                    elif nr == READ_NR:
+                        allow_real, retval, err = self.translator.handle_read(pid, args)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = err
+                            resp.flags = 0
+                            handled = True
+                    elif nr == WRITE_NR:
+                        allow_real, retval, err = self.translator.handle_write(pid, args)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = err
+                            resp.flags = 0
+                            handled = True
+                    elif nr == CLOSE_NR:
+                        allow_real, retval, err = self.translator.handle_close(pid, args)
+                        if not allow_real:
+                            resp.val = retval
+                            resp.error = err
+                            resp.flags = 0
+                            handled = True
+                if not handled:
+                    allow = self.handler(nr, pid, args)
+                    self.log.append({"nr": nr, "pid": pid, "allow": allow})
+                    if allow:
+                        resp.flags = SECCOMP_USER_NOTIF_FLAG_CONTINUE
+                    else:
+                        resp.val = 0
+                        resp.error = 1
+                        resp.flags = 0
                 else:
-                    resp.val = 0
-                    resp.error = 1  # EPERM
-                    resp.flags = 0
+                    self.log.append({"nr": nr, "pid": pid, "synthetic": True, "retval": resp.val})
                 libc.ioctl(self.listener_fd, SECCOMP_IOCTL_NOTIF_SEND, ctypes.byref(resp))
         finally:
             if self.listener_fd >= 0:

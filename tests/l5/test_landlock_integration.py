@@ -23,6 +23,22 @@ def test_l5_landlock_disabled():
     assert (status == 0) or (isinstance(status, int) and (status & 0xff) == 0), status
 
 
+def test_l5_landlock_failure_stops_child(monkeypatch):
+    from runtime.l5 import landlock
+
+    monkeypatch.setattr(
+        landlock,
+        "apply_sandbox",
+        lambda **kwargs: {"ok": False, "available": True, "reason": "injected failure"},
+    )
+    sandbox = tempfile.mkdtemp()
+    ms = Mainspace()
+    trans = Translator(ms, job_id="ll-fail", sandbox_root=sandbox)
+    sup = L5Supervisor(translator=trans, landlock=True)
+    status = sup.run(["/bin/true"])
+    assert os.waitstatus_to_exitcode(status) == 125
+
+
 def test_l5_landlock_dict_policy():
     sandbox = tempfile.mkdtemp()
     ms = Mainspace()

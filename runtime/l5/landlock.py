@@ -121,28 +121,36 @@ def apply_sandbox(allowed_read: list[str] | None = None,
         rfd = create_ruleset(handled_access)
     except OSError as e:
         return {"ok": False, "available": True, "reason": f"create_ruleset failed: {e}"}
+    failed_rules: list[dict[str, str]] = []
+    for access, paths, rights in (
+        ("read", allowed_read or [], READ_ONLY),
+        ("write", allowed_write or [], READ_WRITE),
+    ):
+        for path in paths:
+            try:
+                add_path_rule(rfd, path, rights)
+            except OSError as e:
+                failed_rules.append({
+                    "path": path,
+                    "access": access,
+                    "error": f"{type(e).__name__}: {e}",
+                })
+
+    if failed_rules:
+        os.close(rfd)
+        return {
+            "ok": False,
+            "available": True,
+            "reason": "one or more Landlock path rules could not be installed",
+            "failed_rules": failed_rules,
+        }
+
     try:
-        for p in (allowed_read or []):
-            try:
-                add_path_rule(rfd, p, READ_ONLY)
-            except OSError as e:
-                pass
-        for p in (allowed_write or []):
-            try:
-                add_path_rule(rfd, p, READ_WRITE)
-            except OSError as e:
-                pass
         restrict_self(rfd)
     except OSError as e:
-        try:
-            os.close(rfd)
-        except OSError:
-            pass
-        return {"ok": False, "available": True, "reason": f"restrict failed: {e}"}
-    try:
         os.close(rfd)
-    except OSError:
-        pass
+        return {"ok": False, "available": True, "reason": f"restrict failed: {e}"}
+    os.close(rfd)
     return {"ok": True, "available": True, "reason": "applied"}
 
 

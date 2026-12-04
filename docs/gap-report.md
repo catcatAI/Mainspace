@@ -1,10 +1,10 @@
 # Gap Report: 主空間作業系統 — 設計文件 vs. 實作對照
 
-Generated: 2026-12-02
+Generated: 2026-12-05
 
 ## Summary
 
-- Full test suite: **571/571 passing** (via `tests/**/test_*.py`)
+- Full test suite: **579/579 passing** (re-verified 2026-12-05 after Landlock fail-closed fix; via `python3 -m pytest -q`)
 - `python -m compileall -q runtime tests`: **PASS**
 - Design docs: 19 files under `design/` (01-principles through 19-runtime-lifecycle)
 - Implementation: `runtime/` (70+ modules), `tests/` (50+ test files)
@@ -223,7 +223,7 @@ All subsystems have CLI subcommands: `demo`, `memory`, `zram`, `display`, `wined
 
 ## 4. Test Coverage Summary
 
-- Total tests: 571 passing
+- Total tests: 579 passing (2026-12-05 full-suite run; 11 non-failing fork/deprecation warnings)
 - Test files: 50+ under `tests/` and `tests/*`
 - Every runtime module has at least one corresponding test file
 - Contract tests include negative/mutation injection (per design/15-risks R17)
@@ -233,10 +233,8 @@ All subsystems have CLI subcommands: `demo`, `memory`, `zram`, `display`, `wined
 
 ```bash
 python3 -m compileall -q runtime tests   # PASS
-PYTHONPATH=/tmp/pytestshim python3 -c "import sys; sys.path.insert(0,'.'); exec(open('/tmp/runtests.py').read())"  # 571 passed, 0 failed
+python3 -m pytest -q                     # 579 passed, 0 failed (2026-12-05)
 ```
-
-Note: `python -m pytest -q` is not available (pytest not installed as module). The equivalent test runner `/tmp/runtests.py` was used. All 571 tests pass.
 
 ## 6. Conclusion
 

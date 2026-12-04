@@ -27,6 +27,14 @@ def test_add_path_rule():
     os.close(rfd)
 
 
+def test_apply_sandbox_reports_missing_rule():
+    result = apply_sandbox(allowed_read=["/definitely/not/a/real/path"])
+    assert result["ok"] is False
+    assert result["available"] is True
+    assert result["failed_rules"][0]["path"] == "/definitely/not/a/real/path"
+    assert result["failed_rules"][0]["access"] == "read"
+
+
 def test_apply_sandbox_subprocess():
     # Run a child that applies landlock allowing only /tmp read, then tries /etc/passwd.
     code = '''

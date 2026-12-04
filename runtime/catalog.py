@@ -53,8 +53,6 @@ def _collect_methods(mod) -> list[dict[str, Any]]:
 
 
 def _gate_name(gate_id: int) -> str:
-    for gid, (name, _) in _GATES.items() if False else []:
-        pass
     return {1: "fs", 2: "objects", 3: "mem"}.get(gate_id, f"gate_{gate_id}")
 
 

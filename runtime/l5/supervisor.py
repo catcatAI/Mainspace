@@ -154,6 +154,8 @@ def _recv_fd(sock):
         if cmsg_level == socket.SOL_SOCKET and cmsg_type == socket.SCM_RIGHTS:
             fd = struct.unpack("i", cmsg_data[:struct.calcsize("i")])[0]
             return fd
+    if not msg:
+        raise EOFError("child exited before sending seccomp listener")
     raise RuntimeError("no fd received")
 
 
@@ -215,15 +217,18 @@ class L5Supervisor:
                         _apply_ns(sandbox_root=getattr(self.translator, "sandbox_root", None))
                 except Exception:
                     pass
-                # Landlock sandbox (graceful degradation)
-                try:
-                    from runtime.l5.landlock import apply_sandbox as _apply_ll
-                    pol = self._landlock_policy()
-                    if pol is not None:
+                # An explicitly requested Landlock policy is mandatory: never
+                # execute the guest after a partial or failed sandbox setup.
+                pol = self._landlock_policy()
+                if pol is not None:
+                    try:
+                        from runtime.l5.landlock import apply_sandbox as _apply_ll
                         r, w = pol
-                        _apply_ll(allowed_read=r, allowed_write=w)
-                except Exception:
-                    pass
+                        landlock_result = _apply_ll(allowed_read=r, allowed_write=w)
+                    except Exception:
+                        os._exit(125)
+                    if not landlock_result.get("ok", False):
+                        os._exit(125)
                 prog = build_filter()
                 fd = libc.syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER,
                                   SECCOMP_FILTER_FLAG_NEW_LISTENER, ctypes.byref(prog))
@@ -239,7 +244,15 @@ class L5Supervisor:
         # parent
         child_sock.close()
         self.child_pid = pid
-        self.listener_fd = _recv_fd(parent_sock)
+        try:
+            self.listener_fd = _recv_fd(parent_sock)
+        except EOFError:
+            parent_sock.close()
+            try:
+                _, status = os.waitpid(pid, 0)
+            except ChildProcessError:
+                status = -1
+            return status
         parent_sock.close()
         if self.translator is not None:
             self.translator.listener_fd = self.listener_fd

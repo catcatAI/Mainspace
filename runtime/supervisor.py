@@ -91,7 +91,7 @@ class Supervisor:
             "state": self.state.value,
             "pid": os.getpid(),
             "updated_at": time.time(),
-            "sessions": self.session_mgr.list(),
+            "sessions": self.session_mgr.list_ids(),
         }
         self.paths["status"].write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n")
 
@@ -193,7 +193,7 @@ class Supervisor:
         # D3: revoke & flush
         self.session_mgr.close("boot")
         # close any remaining sessions
-        for sid in list(self.session_mgr.list()):
+        for sid in list(self.session_mgr.list_ids()):
             self.session_mgr.close(sid)
 
         # flush a final checkpoint marking stopped
@@ -235,7 +235,7 @@ class Supervisor:
         sc = run_all()
         return {
             "state": self.state.value,
-            "sessions": self.session_mgr.list(),
+            "sessions": self.session_mgr.list_ids(),
             "mainspace": {
                 "objects": len(self.mainspace.objects),
                 "gates": sorted(self.mainspace.services.keys()),

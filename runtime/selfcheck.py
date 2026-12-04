@@ -86,6 +86,16 @@ def _zram() -> tuple[bool, str]:
     return True, "present"
 
 
+def _hwmon() -> tuple[bool, str]:
+    p = Path("/sys/class/hwmon")
+    if not p.is_dir():
+        return False, "no /sys/class/hwmon"
+    count = sum(1 for x in p.iterdir() if x.is_dir())
+    if count == 0:
+        return False, "no hwmon devices"
+    return True, f"devices={count}"
+
+
 def _proc_pressure_cpu() -> tuple[bool, str]:
     p = Path("/proc/pressure/cpu")
     if not p.exists():
@@ -100,6 +110,7 @@ PROBES = {
     "seccomp": _seccomp,
     "dri": _dri,
     "zram": _zram,
+    "hwmon": _hwmon,
 }
 
 

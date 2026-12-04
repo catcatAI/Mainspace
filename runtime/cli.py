@@ -233,6 +233,131 @@ def cmd_identify(args) -> int:
     return 0
 
 
+def cmd_display(args) -> int:
+    """顯示經紀 smoke（Phase 3 顯示整合）。"""
+    from runtime.display import DisplayBroker
+    b = DisplayBroker()
+    s = b.create_surface("job1", 64, 64)
+    frame = bytes([0, 128, 255, 255] * (64 * 64))
+    r = b.submit_frame(s.surface_id, frame)
+    comp = b.composite()
+    recycled = b.recycle_job("job1")
+    _print({"surface": s.surface_id, "submit": r, "composite": comp,
+            "recycled": recycled, "stats": b.stats()})
+    return 0 if r.get("ok") else 1
+
+
+def cmd_winedisplay(args) -> int:
+    """Wine/X11 客體視窗 → DisplayBroker 幀橋接 smoke（Phase 3）。"""
+    from runtime.winedisplay import smoke_bridge
+    display = getattr(args, "display", None) or ":99"
+    title = getattr(args, "title", None) or "FIRMWARE"
+    res = smoke_bridge(display=display, title_filter=title)
+    _print(res)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_cas(args) -> int:
+    """CAS + chunk 儲存 smoke（Phase 2）。"""
+    import tempfile
+    from runtime.cas import CASStore
+    d = getattr(args, "dir", None) or tempfile.mkdtemp()
+    store = CASStore(d)
+    data = (b"hello world " * 1000)
+    m = store.put(data)
+    got = store.get(m["digest"])
+    assert got == data
+    stats_before = store.stats()
+    # gc (nothing orphaned yet since manifest references chunks)
+    gc_res = store.gc()
+    _print({"put": m, "get_ok": got == data, "stats": stats_before,
+            "gc": gc_res, "root": d})
+    return 0
+
+
+def cmd_dmcache(args) -> int:
+    """dm-cache 分層 smoke（Phase 2）。"""
+    import tempfile
+    from runtime.dmcache import DmCache
+    c = DmCache(fast_capacity=100, promote_threshold=2)
+    # touch same key 3 times -> promote
+    for _ in range(3):
+        c.touch("hotkey", size=10)
+    c.touch("coldkey", size=5)
+    # demote idle (force time)
+    demoted = c.demote_idle(now=__import__("time").time() + 1000)
+    _print({"stats": c.stats(), "hot_tier": c.tier_of("hotkey"),
+            "cold_tier": c.tier_of("coldkey"), "demoted": demoted})
+    # manifest roundtrip
+    p = tempfile.mktemp(suffix=".json")
+    c.save_manifest(p)
+    c2 = DmCache.load_manifest(p)
+    _print({"roundtrip_ok": c2.tier_of("hotkey") == c.tier_of("hotkey"),
+            "manifest": p})
+    return 0
+
+
+def cmd_inputrouting(args) -> int:
+    """輸入路由 smoke（Phase 3）。"""
+    from runtime.inputrouting import smoke_input
+    res = smoke_input()
+    _print(res)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_memory(args) -> int:
+    """記憶體 smoke（Phase 2）。"""
+    from runtime.memory import smoke_memory
+    res = smoke_memory()
+    _print(res)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_health(args) -> int:
+    """健康面 smoke（Phase 2）。"""
+    from runtime.health import smoke_health
+    res = smoke_health()
+    _print(res)
+    return 0 if res.get("ok") else 1
+
+def cmd_sensors(args) -> int:
+    """硬體感測器 smoke（hwmon/EDAC/NVMe，Phase 2）。"""
+    from runtime.sensors import smoke_sensors
+    res = smoke_sensors()
+    _print(res)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_zram(args) -> int:
+    """zram 壓縮池 smoke（Phase 2）。"""
+    from runtime.zram import smoke_zram
+    res = smoke_zram()
+    _print(res)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_suspend(args) -> int:
+    from runtime.suspend import smoke_suspend
+    res = smoke_suspend()
+    _print(res)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_scheduling(args) -> int:
+    from runtime.scheduling import smoke_scheduling
+    res = smoke_scheduling()
+    _print(res)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_session(args) -> int:
+    """session manager smoke (vol 12 §1)."""
+    from runtime.session import smoke_session
+    res = smoke_session()
+    _print(res)
+    return 0 if res.get("ok") else 1
+
+
 def cmd_advisor(args) -> int:
     """AI 顧問層狀態 + 資源預測（Phase 5.5）。"""
     from runtime.aiadvisor import advisor_status
@@ -412,6 +537,45 @@ def main(argv=None) -> int:
     p = sub.add_parser("identify", help="identify a dragged-in app + infer deps (Phase 5.5)")
     p.add_argument("path", help="path to app binary/manifest")
     p.set_defaults(func=cmd_identify)
+
+    p = sub.add_parser("display", help="display broker smoke (Phase 3 display integration)")
+    p.set_defaults(func=cmd_display)
+
+    p = sub.add_parser("winedisplay", help="Wine/X11 guest window -> DisplayBroker frame bridge smoke")
+    p.add_argument("--display", default=":99", help="X11 display")
+    p.add_argument("--title", default="FIRMWARE", help="window title filter")
+    p.set_defaults(func=cmd_winedisplay)
+
+    p = sub.add_parser("cas", help="CAS + chunk storage smoke (Phase 2)")
+    p.add_argument("--dir", default=None, help="storage root")
+    p.set_defaults(func=cmd_cas)
+
+    p = sub.add_parser("dmcache", help="dm-cache tiering smoke (Phase 2)")
+    p.set_defaults(func=cmd_dmcache)
+
+    p = sub.add_parser("inputrouting", help="input routing smoke (Phase 3)")
+    p.set_defaults(func=cmd_inputrouting)
+
+    p = sub.add_parser("memory", help="memory subsystem smoke (Phase 2)")
+    p.set_defaults(func=cmd_memory)
+
+    p = sub.add_parser("health", help="health monitor smoke (Phase 2)")
+    p.set_defaults(func=cmd_health)
+
+    p = sub.add_parser("sensors", help="hardware sensor smoke (hwmon/EDAC/NVMe)")
+    p.set_defaults(func=cmd_sensors)
+
+    p = sub.add_parser("zram", help="zram compression pool smoke (Phase 2)")
+    p.set_defaults(func=cmd_zram)
+
+    p = sub.add_parser("suspend", help="suspend/resume smoke (vol 12 §5)")
+    p.set_defaults(func=cmd_suspend)
+
+    p = sub.add_parser("scheduling", help="scheduling smoke (vol 12 §3)")
+    p.set_defaults(func=cmd_scheduling)
+
+    p = sub.add_parser("session", help="session manager smoke (vol 12)")
+    p.set_defaults(func=cmd_session)
 
     p = sub.add_parser("advisor", help="AI advisor status + resource prediction (Phase 5.5)")
     p.add_argument("--samples", default=None, help="JSON file: list of [t, value] samples")

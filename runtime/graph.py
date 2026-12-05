@@ -7,12 +7,14 @@ pinned node IDs/handles from an immutable execution plan.
 from __future__ import annotations
 
 import hashlib
-import json
 from dataclasses import dataclass, field
 from enum import Enum
 from threading import RLock
 from types import MappingProxyType
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Protocol
+
+from runtime.graph_codec import canonical_json as _canonical
+from runtime.storage_contracts import BoundedBlobReader
 
 
 class NodeKind(str, Enum):
@@ -75,6 +77,9 @@ class Relation(str, Enum):
     LICENSED_UNDER = "licensed_under"
 
 
+DEFAULT_MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
+
+
 RESOLUTION_RELATIONS = frozenset({
     Relation.REQUIRES, Relation.USES, Relation.CALLS, Relation.LOADS,
 })
@@ -98,10 +103,6 @@ class VersionConflictError(GraphError):
 
 class CapabilityError(PermissionError):
     pass
-
-
-def _canonical(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -366,6 +367,30 @@ class DeferredDependency:
     ancestry: tuple[str, ...]
 
 
+class GraphRootLease(Protocol):
+    """Process-lifetime retention handle for an immutable graph root."""
+
+    def close(self) -> None:
+        """Release the root lease; repeated close calls should be harmless."""
+
+
+class GraphMetadataProvider(Protocol):
+    """Storage-independent contract used by GraphRuntime for lazy expansion.
+
+    Implementations must keep the metadata addressed by an ExecutionPlan
+    immutable for the lifetime of an acquired lease. This is a software
+    lifecycle contract, not a process or kernel isolation boundary.
+    """
+
+    def acquire_lease(self) -> GraphRootLease:
+        """Retain the plan's immutable metadata root for a runtime lifetime."""
+
+    def resolve_deferred(
+        self, node_id: str, dependencies: tuple[DeferredDependency, ...]
+    ) -> list["ExecutionPlan"]:
+        """Resolve the declared deferred dependency paths."""
+
+
 @dataclass(frozen=True, slots=True)
 class ExecutionPlan:
     root_id: str
@@ -378,7 +403,7 @@ class ExecutionPlan:
     graph_nodes: Mapping[str, GraphNode] = field(default_factory=dict, repr=False, compare=False)
     graph_edges: tuple[GraphEdge, ...] = field(default=(), repr=False, compare=False)
     graph_snapshot: GraphSnapshot | None = field(default=None, repr=False, compare=False)
-    metadata_provider: Any = field(default=None, repr=False, compare=False)
+    metadata_provider: GraphMetadataProvider | None = field(default=None, repr=False, compare=False)
 
     def node(self, node_id: str) -> GraphNode:
         try:
@@ -442,7 +467,7 @@ class GraphRuntime:
         self._active_nodes: dict[str, GraphNode] = dict(plan.node_index)
         self._deferred_dependencies: dict[str, tuple[DeferredDependency, ...]] = dict(plan.deferred_dependencies)
         self._expansion_hashes: list[str] = []
-        self._lazy_loaders: dict[str, tuple[Any, Callable[[bytes], Callable[..., Any]]]] = {}
+        self._lazy_loaders: dict[str, tuple[BoundedBlobReader, Callable[[bytes], Callable[..., Any]], int]] = {}
         self._load_counts: dict[str, int] = {}
         self._handles: dict[str, NodeHandle] = {}
         self._tokens: dict[str, object] = {}
@@ -508,9 +533,10 @@ class GraphRuntime:
             return hashlib.sha256(_canonical(payload).encode()).hexdigest()
 
     def bind_lazy(
-        self, node_id: str, cas_store: Any,
+        self, node_id: str, cas_store: BoundedBlobReader,
         factory: Callable[[bytes], Callable[..., Any]], *,
         rights: frozenset[str] = frozenset({"call"}),
+        max_artifact_bytes: int = DEFAULT_MAX_ARTIFACT_BYTES,
     ) -> NodeHandle:
         """Register a CAS-backed provider; fetch, hash-check and build on first call.
 
@@ -520,13 +546,16 @@ class GraphRuntime:
         rights = self._validate_rights(rights)
         if not callable(factory):
             raise TypeError("factory must be callable")
+        if (isinstance(max_artifact_bytes, bool) or not isinstance(max_artifact_bytes, int)
+                or max_artifact_bytes < 0):
+            raise ValueError("max_artifact_bytes must be a non-negative integer")
         with self._lock:
             self._ensure_open()
             if node_id not in self._active_nodes and node_id not in self._deferred_dependencies:
                 raise MissingNodeError(f"node is not active or declared for lazy expansion: {node_id}")
             self._implementations.pop(node_id, None)
             self._load_counts[node_id] = 0
-            self._lazy_loaders[node_id] = (cas_store, factory)
+            self._lazy_loaders[node_id] = (cas_store, factory, max_artifact_bytes)
             return self._issue_handle(node_id, rights)
 
     def is_loaded(self, node_id: str) -> bool:
@@ -599,14 +628,22 @@ class GraphRuntime:
             provider = self._lazy_loaders.get(node_id)
             if provider is None:
                 raise MissingNodeError(f"no implementation bound for {node_id}")
-            cas_store, factory = provider
+            cas_store, factory, max_artifact_bytes = provider
             self._expand_node(node_id)
             node = self._active_nodes[node_id]
-            artifact = cas_store.get(node.content_hash)
+            bounded_reader = getattr(cas_store, "get_bounded", None)
+            if not callable(bounded_reader):
+                raise GraphError("CAS provider does not implement bounded get_bounded()")
+            try:
+                artifact = bounded_reader(node.content_hash, max_artifact_bytes)
+            except (OSError, ValueError) as exc:
+                raise GraphError(f"CAS artifact rejected: {exc}") from exc
             if artifact is None:
                 raise MissingNodeError(f"CAS artifact missing for {node_id}")
             if not isinstance(artifact, bytes):
                 raise GraphError("CAS artifact must be bytes")
+            if len(artifact) > max_artifact_bytes:
+                raise GraphError("CAS artifact exceeds configured maximum size")
             actual_hash = hashlib.sha256(artifact).hexdigest()
             if actual_hash != node.content_hash:
                 raise GraphError(f"CAS content hash mismatch for {node_id}")
@@ -642,5 +679,6 @@ __all__ = [
     "NodeKind", "Relation", "GraphError", "MissingNodeError",
     "DependencyCycleError", "VersionConflictError", "CapabilityError",
     "GraphNode", "GraphEdge", "GraphSnapshot", "ApplicationGraph", "DeferredDependency", "ExecutionPlan",
-    "NodeHandle", "GraphRuntime",
+    "NodeHandle", "GraphRuntime", "GraphRootLease", "GraphMetadataProvider",
+    "DEFAULT_MAX_ARTIFACT_BYTES",
 ]

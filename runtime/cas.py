@@ -19,10 +19,44 @@ from pathlib import Path
 from typing import Any
 
 CHUNK_SIZE = 64 * 1024  # 64 KiB
+MAX_MANIFEST_BYTES = 1024 * 1024
 
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def validate_chunk_manifest_v0(
+    manifest: Any, digest: str, max_bytes: int
+) -> tuple[int, int, tuple[str, ...]]:
+    """Validate the legacy unversioned chunk manifest without reading files."""
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise ValueError("artifact digest must be a lowercase SHA-256 hex string")
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 0:
+        raise ValueError("max_bytes must be a non-negative integer")
+    required = {"digest", "size", "chunk_size", "chunks", "chunk_count"}
+    if not isinstance(manifest, dict) or set(manifest) != required:
+        raise ValueError("invalid legacy chunk manifest fields")
+    if manifest["digest"] != digest:
+        raise ValueError("chunk manifest digest does not match requested artifact")
+    size = manifest["size"]
+    chunk_size = manifest["chunk_size"]
+    chunk_count = manifest["chunk_count"]
+    chunks = manifest["chunks"]
+    if isinstance(size, bool) or not isinstance(size, int) or size < 0 or size > max_bytes:
+        raise ValueError("chunk manifest size is invalid or exceeds bounded read limit")
+    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:
+        raise ValueError("chunk manifest chunk_size must be a positive integer")
+    if isinstance(chunk_count, bool) or not isinstance(chunk_count, int) or chunk_count <= 0:
+        raise ValueError("chunk manifest chunk_count must be a positive integer")
+    if not isinstance(chunks, list) or len(chunks) != chunk_count:
+        raise ValueError("chunk manifest count does not match chunk list")
+    expected_count = max(1, (size + chunk_size - 1) // chunk_size)
+    if chunk_count != expected_count:
+        raise ValueError("chunk manifest count does not match declared size")
+    if any(not isinstance(item, str) or re.fullmatch(r"[0-9a-f]{64}", item) is None for item in chunks):
+        raise ValueError("chunk manifest contains an invalid chunk digest")
+    return size, chunk_size, tuple(chunks)
 
 
 class CASStore:
@@ -164,6 +198,74 @@ class CASStore:
         finally:
             if fd >= 0:
                 os.close(fd)
+
+    @staticmethod
+    def _read_regular_file_bounded(path: Path, max_bytes: int) -> bytes | None:
+        flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        try:
+            fd = os.open(path, flags)
+        except FileNotFoundError:
+            return None
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("CAS metadata is not a regular file")
+            if info.st_size > max_bytes:
+                raise ValueError("CAS metadata exceeds bounded read limit")
+            with os.fdopen(fd, "rb") as stream:
+                fd = -1
+                payload = stream.read(max_bytes + 1)
+            if len(payload) > max_bytes:
+                raise ValueError("CAS metadata grew beyond bounded read limit")
+            return payload
+        finally:
+            if fd >= 0:
+                os.close(fd)
+
+    def get_bounded(self, digest: str, max_bytes: int) -> bytes | None:
+        """Read and verify raw or legacy chunked content under a hard byte cap.
+
+        Manifest metadata is capped separately. Every chunk is read through the
+        no-follow regular-file reader, checked against its own digest and exact
+        expected length, then the reconstructed artifact is checked against
+        the requested content digest.
+        """
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError("artifact digest must be a lowercase SHA-256 hex string")
+        if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 0:
+            raise ValueError("max_bytes must be a non-negative integer")
+        manifest_path = self.manifests_dir / (digest + ".json")
+        manifest_raw = self._read_regular_file_bounded(manifest_path, MAX_MANIFEST_BYTES)
+        if manifest_raw is None:
+            raw = self.get_blob_bounded(digest, max_bytes)
+            if raw is not None and sha256(raw) != digest:
+                raise ValueError("CAS raw blob hash mismatch")
+            return raw
+        try:
+            manifest = json.loads(manifest_raw)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("CAS chunk manifest is not valid JSON") from exc
+        size, chunk_size, chunks = validate_chunk_manifest_v0(manifest, digest, max_bytes)
+        out = bytearray()
+        for index, chunk_digest in enumerate(chunks):
+            expected_size = (
+                chunk_size if index < len(chunks) - 1
+                else size - chunk_size * (len(chunks) - 1)
+            )
+            chunk = self.get_blob_bounded(chunk_digest, expected_size)
+            if chunk is None:
+                raise ValueError("CAS chunk is missing")
+            if len(chunk) != expected_size:
+                raise ValueError("CAS chunk length does not match manifest")
+            if sha256(chunk) != chunk_digest:
+                raise ValueError("CAS chunk hash mismatch")
+            out.extend(chunk)
+        if len(out) != size:
+            raise ValueError("reassembled CAS artifact size mismatch")
+        if sha256(out) != digest:
+            raise ValueError("reassembled CAS artifact hash mismatch")
+        return bytes(out)
 
     def has_blob(self, digest: str) -> bool:
         return self._blob_path(digest).exists()

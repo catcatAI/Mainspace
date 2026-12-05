@@ -9,25 +9,84 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from threading import RLock
 from typing import Any
 from types import MappingProxyType
 
 from runtime.cas import CASStore
+from runtime.graph_codec import canonical_json
 from runtime.graph import (
     ApplicationGraph, DependencyCycleError, DeferredDependency, ExecutionPlan,
-    GraphEdge, GraphError, GraphNode, MissingNodeError, NodeKind, Relation,
-    RESOLUTION_RELATIONS, VersionConflictError, _canonical,
+    GraphEdge, GraphError, GraphMetadataProvider, GraphNode, MissingNodeError, NodeKind, Relation,
+    RESOLUTION_RELATIONS, VersionConflictError,
 )
 
 
 def _canonical_bytes(value: Any) -> bytes:
-    return _canonical(value).encode("utf-8")
+    return canonical_json(value).encode("utf-8")
 
 
 def _shard_key(node_id: str) -> str:
     return hashlib.sha256(node_id.encode("utf-8")).hexdigest()[:2]
+
+
+def _valid_node_id(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"node:[0-9a-f]{64}", value) is not None
+
+
+def _validate_catalog_root(root: Any) -> tuple[int, str, Mapping[str, str]]:
+    if not isinstance(root, dict) or root.get("format") != "mainspace.graph-catalog/1":
+        raise GraphError("unsupported or malformed graph catalog root")
+    revision = root.get("revision")
+    graph_hash = root.get("graph_hash")
+    shards = root.get("shards")
+    if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+        raise GraphError("invalid graph catalog revision")
+    if not isinstance(graph_hash, str) or re.fullmatch(r"[0-9a-f]{64}", graph_hash) is None:
+        raise GraphError("invalid graph catalog hash")
+    if not isinstance(shards, dict) or any(
+        not isinstance(key, str) or re.fullmatch(r"[0-9a-f]{2}", key) is None
+        or not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+        for key, digest in shards.items()
+    ):
+        raise GraphError("invalid graph catalog shard index")
+    return revision, graph_hash, MappingProxyType(dict(shards))
+
+
+def _validate_shard(key: str, shard: Any) -> dict[str, Any]:
+    if not isinstance(key, str) or re.fullmatch(r"[0-9a-f]{2}", key) is None:
+        raise GraphError("invalid graph shard key")
+    if not isinstance(shard, dict) or not isinstance(shard.get("nodes"), list) or not isinstance(shard.get("outgoing"), dict):
+        raise GraphError("malformed graph shard")
+    node_ids: set[str] = set()
+    for item in shard["nodes"]:
+        if not isinstance(item, dict):
+            raise GraphError("malformed graph node descriptor")
+        try:
+            node = _node_from_dict(item)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise GraphError("malformed graph node descriptor") from exc
+        if _shard_key(node.node_id) != key or node.node_id in node_ids:
+            raise GraphError("graph node is in the wrong shard or duplicated")
+        node_ids.add(node.node_id)
+    for source, edges in shard["outgoing"].items():
+        if not _valid_node_id(source) or _shard_key(source) != key or source not in node_ids:
+            raise GraphError("graph shard outgoing source is not owned by this shard")
+        if not isinstance(edges, list):
+            raise GraphError("graph shard outgoing edges must be a list")
+        for edge in edges:
+            if not isinstance(edge, dict) or edge.get("source") != source or not _valid_node_id(edge.get("target")):
+                raise GraphError("malformed graph edge identity")
+            try:
+                Relation(edge.get("relation"))
+            except (TypeError, ValueError) as exc:
+                raise GraphError("invalid graph edge relation") from exc
+            constraint = edge.get("constraint")
+            if constraint is not None and not isinstance(constraint, str):
+                raise GraphError("invalid graph edge constraint")
+    return shard
 
 
 def _node_to_dict(node: GraphNode) -> dict[str, Any]:
@@ -61,7 +120,7 @@ def _edge_to_dict(edge: GraphEdge) -> dict[str, Any]:
 
 
 @dataclass
-class CASGraphCatalog:
+class CASGraphCatalog(GraphMetadataProvider):
     """Read-only view of one immutable CAS-published graph revision."""
 
     store: CASStore
@@ -115,24 +174,8 @@ class CASGraphCatalog:
             raise GraphError("graph catalog missing or hash mismatch")
         try:
             root = json.loads(raw)
-            if root["format"] != "mainspace.graph-catalog/1":
-                raise GraphError("unsupported graph catalog format")
-            shards = root["shards"]
-            if (not isinstance(shards, dict) or
-                    any(not isinstance(k, str) or len(k) != 2 or
-                        any(ch not in "0123456789abcdef" for ch in k) or
-                        not isinstance(v, str) or len(v) != 64 or
-                        any(ch not in "0123456789abcdef" for ch in v)
-                        for k, v in shards.items())):
-                raise GraphError("invalid graph catalog shard index")
-            revision = root["revision"]
-            graph_hash = root["graph_hash"]
-            if not isinstance(revision, int) or revision < 0:
-                raise GraphError("invalid graph catalog revision")
-            if not isinstance(graph_hash, str) or len(graph_hash) != 64:
-                raise GraphError("invalid graph catalog hash")
-            return cls(store, catalog_hash, revision,
-                       graph_hash, MappingProxyType(dict(shards)))
+            revision, graph_hash, shards = _validate_catalog_root(root)
+            return cls(store, catalog_hash, revision, graph_hash, shards)
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
             raise GraphError("malformed graph catalog") from exc
 
@@ -147,13 +190,11 @@ class CASGraphCatalog:
             if raw is None or hashlib.sha256(raw).hexdigest() != digest:
                 raise GraphError(f"graph shard missing or hash mismatch: {key}")
             try:
-                shard = json.loads(raw)
-                if not isinstance(shard.get("nodes"), list) or not isinstance(shard.get("outgoing"), dict):
-                    raise GraphError("malformed graph shard")
+                shard = _validate_shard(key, json.loads(raw))
                 self._cache[key] = shard
                 self.shard_read_count += 1
                 return shard
-            except (ValueError, AttributeError) as exc:
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:
                 raise GraphError("malformed graph shard") from exc
 
     @property
@@ -265,7 +306,7 @@ class CASGraphCatalog:
                                   nodes[node_id].metadata)
                                  for node_id in sorted(deferred_map)],
         }
-        plan_hash = hashlib.sha256(_canonical(payload).encode()).hexdigest()
+        plan_hash = hashlib.sha256(canonical_json(payload).encode()).hexdigest()
         return ExecutionPlan(
             root_id=root_id, ordered_node_ids=tuple(ordered),
             node_index=MappingProxyType(active_nodes), plan_hash=plan_hash,

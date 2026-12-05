@@ -98,3 +98,34 @@
 - B2.6 implemented: P01-P08 have direct coverage for ALLOW, DENY, ALLOW_ONCE, DEFER, unknown decision/point, policy exception and trusted persona.
 - B2.7 implemented: R06 and M01-M06 have direct coverage for finalizer failure/retry, read/write/map rights, shared slot lifetime, final release and allocation rollback.
 - B2.8 first pass implemented: C01-C05 and concurrent ResMgr/MemService ledger cases have direct coverage. Mainspace/HandleTable/Policy/Sticky/Metrics/MemService locks and conservative FS service-wide lock are in place. Full ResMgr child-manager lock-order audit, FS finalizer/path-level lock and compatibility K01-K05 golden ABI release gate remain open. Reviewed non-L5 focused suite: 302 passed in 3.32s; no tests/l5 paths included.
+
+
+## B2-A0 fresh ownership audit addendum — 2026-12-06
+
+B2-A0 re-audited the current post-B1 source layout. The selected non-filesystem contract/Mainspace/Wire-memory regression passed **100 tests in 0.16s**; all selected nodes excluded `tmp_path`, no `tests/l5/` or filesystem integration ran. Four pure in-memory probes reproduced: (1) negative MemService WRITE offset grows an 8-byte buffer to 9 while accounting remains 8; (2) caller-supplied tenant ID without trusted job tenant creates an unreferenced PER_TENANT object; (3) unknown unprefixed policy point returns ALLOW while unknown `PO_*` returns DEFER; (4) second MemService finalizer registration on the same Mainspace raises ValueError.
+
+### New residuals discovered by A0
+
+- **P0 lifecycle:** Supervisor stop never calls `Mainspace.destroy_job("boot")`, ignores `timeout_ms`, claims `drained_ok=True` for soft/drain, and reports STOPPED before WireHost stop. Restart reuses Mainspace and collides with the singleton SHM finalizer owner.
+- **P0/P1 ingress resources:** `recv_frame()` has no maximum frame size; WireHost creates an unbounded daemon thread per connection, has no idle timeout/worker cap, and does not join connection workers.
+- **P1 identity/security:** all WireHost clients share the fixed `boot` job; there is no per-connection principal/auth binding. Runtime root/socket permissions are not explicitly restricted. UI control endpoints have no auth/CSRF policy and POST body length is unbounded if the server is exposed beyond loopback.
+- **P1 ownership/input:** tenant/persona owner fallback accepts caller-supplied identity when the job has no trusted identity; MemService does not reject negative in-process offsets; service policy-point names are not validated and non-`PO_` unknown points default ALLOW.
+- **P2 encapsulation/resource:** Mainspace returns mutable MsObject objects and raw manager context; HandleTable legacy `lookup()` returns mutable entries; job tombstone maps grow without a retention policy; StickyCache key lacks job/table identity and uses args[0] instead of contract arg index (currently telemetry only); MemService quota is global rather than per job.
+- **Known deferred:** FsService remains path-string + `Path.resolve()` and is explicitly not TOCTOU-safe; Gate descriptor/IOVEC declarations have no runtime descriptor parser; Policy decision logging is best-effort and runs under its lock.
+
+### New implementation order
+
+1. **B2-A1 Supervisor/Mainspace drain and restart lifecycle** — current NEXT; see `plans/MAINSPACE_B2_A1_SUPERVISOR_LIFECYCLE_PLAN.md`.
+2. B2-A2 trusted namespace identity and MemService range validation; see `plans/MAINSPACE_B2_A2_TRUSTED_SCOPE_AND_MEMORY_BOUNDS.md`.
+3. B2-A3 Wire frame/concurrency/socket ingress limits and peer identity.
+4. B2-A4 immutable/scoped object/handle views, sticky key scoping and bounded job tombstone retention.
+
+Do not move Mainspace/Gate modules before these ownership boundaries and their compatibility gates are accepted. W2.3 owns FsService backend injection; W1.11-G2/W2.16 owns durable cross-process authority.
+
+
+## B2-A1 / B2-A2 follow-up acceptance — 2026-12-06
+
+- **B2-A1 Supervisor/Mainspace lifecycle:** accepted. `begin_job_drain()` closes Gate admission before WireHost shutdown; Supervisor uses a shared bounded deadline for worker stop and boot-job drain; unclean shutdown retains the runtime lock; clean restart uses a new Mainspace/Policy/Metrics/Session generation. 65 exact pure/fake node IDs, 66 cases passed in 0.45s.
+- **B2-A2 trusted namespace / memory bounds:** accepted. Unbound jobs cannot assert tenant/persona owner labels; MemService READ/WRITE rejects negative/bool/non-integer offsets and malformed ranges without changing memory accounting. Four exact new pure nodes passed in 0.03s.
+- **NEXT B2-A3.2:** Active connection/worker admission, explicit aggregate buffered-byte budget, per-connection deadlines/backpressure, trusted peer/job identity and socket access policy. B2-A3.1's 1 MiB frame/payload bound is already accepted.
+- The five accidental tmp_path ResMgr tests from the early aggregate run are excluded from acceptance and documented in `records/TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A1.md`.

@@ -131,7 +131,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W1.10 | B2.9 OPEN rollback / B2.10 least privilege / B2.11 callback lock boundary / B2.12 bounded FS I/O | IMPLEMENTED + TESTED（指定軟體測試） | 不代表 FS path boundary 安全 |
 | W1.11 | ResMgr child-manager ownership、callback 外移、lock order、跨程序協定 | PARTIAL（G1 ACCEPTED；G2 DEFERRED 至 W2 durable backend） | **G1 in-process ownership/lock/finalizer gate 已接受**：8 個 child views allowlist/read-only、AST lock coverage audit、Migration/Scrubber/Update callback boundary、shared lifecycle、四個 child history adapters、optional transaction journal read-only adapter；合併指定純記憶體驗收 109 passed。**G2 production durable authority 未實作**：durable lease/epoch、storage-side fencing、WAL/fsync、跨程序共享、torn-write/uncertain-commit recovery、durable checkpoint 與 participant atomic projection；其實作依賴 W2 FS/Storage backend，移至 W2.16 durable integration gate，不再反向阻塞 W2.3 mock/backend interface。D0/D1 contract/reference model 已 ACCEPTED，非 production durability。
 | W1.12 | B2 ABI golden compatibility K01–K05 | ACCEPTED（74 selected pure-memory tests） | Literal GateCall/GateResult bytes, Gate/Method IDs, all rights bits, all MsError codes and legacy public caller forms frozen; see W1_12 record |
-| W1.13 | Module extraction B0–B7 | NEXT（B0 ACCEPTED；B1 F1/F6/F10/F3 pure slices ACCEPTED；F2-C1..C12 scoped ACCEPTED；F3-C6 four raw/chunk symlink/FIFO cases scoped ACCEPTED；F6 persisted malformed/valid catalog fixtures OPEN; ten exact nodes prepared, awaiting VM approval） | B0 15-test VM PASS; F2 10-test disposable-VM integration PASS plus 11 pure/golden PASS; F3 six-test filesystem batch + four F3-C6 path tests PASS in separately approved disposable guests; B1 extraction waits for F6 persisted fixtures and importer/public compatibility review |
+| W1.13 | Module extraction B0–B7 | NEXT（B0 ACCEPTED；B1 Graph package extraction ACCEPTED；B2-A0 ownership audit ACCEPTED；B2-A1 Supervisor/Mainspace drain-restart ACCEPTED；B2-A2 trusted namespace/memory bounds ACCEPTED；B2-A3 Wire ingress NEXT；B2-A4 API encapsulation；B3 ResMgr；B4 Presentation；B5 L5；B6 CLI/Web UI；B7 Unified AI） | B0 15-test VM PASS; B1 scoped F2/F3-C6/F6 VM evidence PASS; Graph package facades ACCEPTED; B2-A0 audit 100 PASS; B2-A1 66 baseline pure/fake cases PASS plus 112-case supplemental Gate/finalizer drain hardening; B2-A2 four exact new pure tests PASS; A3 closes frame/connection/identity ingress bounds |
 | W1.14 | G0 Mainspace ownership audit / FS Object / lock-order follow-up | PARTIAL | 完成跨程序 ownership、callback、path-level lock 與 lifecycle owner 清單 |
 
 > **既有實作先於契約凍結的注意事項：** SF2–SF4 的純記憶體 planner/reservation/migration simulator 已存在，但 SF1 domain schema 仍標為 SPECIFIED。這些程式先視為可用原型；W2.8 必須核對 schema/version/UNKNOWN provenance，W2.9–W2.11 才能完成正式契約對齊與 ACCEPTED，不可因程式已存在而跳過 SF1。
@@ -176,6 +176,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W3.9 | Graph/Registry/CAS multi-process recovery、index/cache eviction、schema migration | PARTIAL | 補 crash/fault matrix 與版本回復 |
 | W3.10 | Legacy OS Runtime lifecycle：boot/shutdown、session、suspend/resume、wire service ownership、CLI/Web UI adapters | IMPLEMENTED + TESTED（多數軟體模組）；整體整合 PARTIAL | 保留 runtime.supervisor.Supervisor；GraphApplicationSupervisor 不可取代；端到端 recovery/side-effect audit 進 W7 |
 | W3.11 | Observability：events/metrics/diagnostics/journal/decision trace/health state | IMPLEMENTED + TESTED（軟體層） | 跨子系統 schema、容量上限、敏感資料遮罩與 crash recovery 仍需整合驗收 |
+| W3.12 | Graph Text schema/runtime/read-write contracts（與 Application Graph 分離） | SPECIFIED / PROPOSAL | 依 W2 CAS/schema 與 W3.5 trust binding；先定義 TextNode/Route/Relation/Source/Revision/ChangeSet、bounded read、provenance、conflict 與 atomic publication |
 
 ### W4 — Presentation / Audio / Input / Accessibility
 
@@ -199,6 +200,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W4.15 | compositor/display backend integration | NOT STARTED / GATED | 真實 DRM/KMS/GPU 僅未來獨立 VM/設備審查 |
 | W4.16 | Audio/Input real device backend | NOT STARTED / GATED | 真實裝置存取不在日用主機 |
 | W4.17 | Art Direction / UI component-state art / Motion & Sound Direction / Asset Pipeline / Theme Packs / Localization | SPECIFIED / NOT STARTED | 依 W4.9–W4.14 契約；專項計畫 `plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md`；概念圖僅 CONCEPT_ONLY，不得直接成為正式資產 |
+| W4.18 | Human Graph Text Workbench：Reading/Outline/Graph/Compare/Provenance、文字編輯、分支與 AI ChangeSet review | SPECIFIED / PROPOSAL | 依 W4.9 text shaping、W4.10 Theme、W4.12 Accessibility；可先以固定 fixtures 設計／原型，不改變全域 NEXT |
 
 ### W5 — Unified AI Mainspace clean-room
 
@@ -214,6 +216,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W5.8 | U7 Presentation integration | NOT STARTED | 依 W4 Window/Scene/Input/Audio/Accessibility |
 | W5.9 | U8 integration/controlled validation | BLOCKED by U0–U7 | VM 另行核准 |
 | W5.10 | 原版資料/權重/checkpoint/user memory migration | DEFERRED | 獨立 schema/consent/security review；不得默認匯入 |
+| W5.11 | Unified AI Graph Text adapter：bounded read/write、provenance、partial-read awareness、ChangeSet review policy | SPECIFIED / PROPOSAL | 依 W3.12 contracts、W5.1 U0 與相應 AI lifecycle/capability；外部 Graph Text 不等同模型內部 State Container |
 
 ### W6 — Translation / Compatibility / Device Backend
 
@@ -263,7 +266,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 
 ## 4. 現在真正的下一步（全專案只允許一個主工作包）
 
-**NEXT = W1.13-B1-F6-PERSISTED-CATALOG-FIXTURES：persisted malformed/valid graph-catalog `/1` fixtures。** F2-C1..C12 已在限定範圍 ACCEPTED：10 個指定 real-CAS/GC/process/Registry integration tests 在獨立核准的 RAM-only QEMU/KVM guest 中 10 passed in 0.47s；pure fake-store + golden regression 11 passed in 0.06s。F3 pure contract 49 passed，既有六項 filesystem batch 6 passed；F3-C6 四項 raw/chunk blob symlink/FIFO tests 亦在另行核准的 RAM-only QEMU/KVM guest 中 4 passed in 0.07s。F3-C6 執行紀錄、VM profile、source hashes 與 console 見 records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md 及 records/evidence/W1_13_B1_F3_C6_*_2026-12-06.*。F2 不代表 W1.11-G2 durability。F6 persisted malformed/valid catalog `/1` fixtures 與十項精確測試已建立，矩陣標記 PREPARED / NOT AUTHORIZED / NOT EXECUTED；日用主機只做 fixture hash、py_compile 與靜態檢查。下一步等待此十項測試的獨立 disposable-VM 授權；F3-C6 核准不延伸至 F6。B1 模組搬移仍等待 F6 與 importer/public compatibility gates。
+**NEXT = W1.13-B2-A3.3-PEER-IDENTITY-AND-SOCKET-ACCESS：將 WireHost 的共享 `boot` job 改為 kernel peer-credential 驗證後建立的 per-connection job，並定義 socket owner/mode 與 parent-directory access policy。** B2-A0 ownership audit ACCEPTED；B2-A1 Supervisor/Mainspace drain/restart ACCEPTED（65 exact pure/fake node IDs、66 cases passed in 0.45s）；B2-A2 trusted tenant/persona ownership 與 MemService READ/WRITE bounds ACCEPTED（4 exact new pure nodes passed in 0.03s）。A1 實作 tracked WireHost workers 與 bounded shutdown join；A3.1 已接受 1 MiB payload/frame prefix bound；A3.2 已接受 32-worker default cap 與 absolute frame deadline；A3.3 尚須解決 per-connection identity、SO_PEERCRED policy 與 socket access boundary。完整紀錄：`records/B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`、`records/B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md`；A3 計畫：`plans/MAINSPACE_B2_A3_WIRE_INGRESS.md`。Mainspace/Gate 模組搬移仍禁止，直到 A3/A4 及相容性 gate 通過。
 
 理由：
 1. B2.11 已把部分 callback 移出 ResMgr 全域鎖；Migration 自訂 copier 仍被 facade 拒絕，直到安全的 staged-copy/commit 協定成立。
@@ -316,6 +319,28 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | records/evidence/W1_13_B1_F3_C6_VM_CONSOLE_2026-12-06.txt | W1.13-B1-F3-C6 | Successful guest console: 4 passed, guest exit 0 and poweroff |
 | records/evidence/W1_13_B1_F3_C6_VM_CONSOLE_PREP1_2026-12-06.txt | W1.13-B1-F3-C6 | Preparation-only boot: mount applet links missing; pytest not reached |
 | tests/integration/test_f3_c6_blob_path_handling.py | W1.13-B1-F3-C6 | Four bounded raw/chunk blob symlink/FIFO path tests; executed in disposable VM, 4 passed |
+| records/W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md | W1.13-B1-F6 | Ten exact persisted valid/malformed root/shard fixture tests; scoped acceptance: 10 passed |
+| records/W1_13_B1_IMPORTER_PUBLIC_COMPATIBILITY_REVIEW_2026-12-06.md | W1.13-B1 | Final AST importer inventory, public/private import contract and entrypoint compatibility; 23 pure tests passed |
+| records/W1_13_B1_EXTRACT_01A_GRAPH_PACKAGE_FACADE_2026-12-06.md | W1.13-B1-EXTRACT-01A | Byte-identical Graph module move behind package facade; 23 pure compatibility tests passed |
+| records/W1_13_B1_EXTRACT_01B_GRAPH_MODEL_TYPES_2026-12-06.md | W1.13-B1-EXTRACT-01B | Pure Graph identity/value/protocol declarations moved to model.py; 23 pure compatibility tests passed |
+| records/W1_13_B1_EXTRACT_01C_EXECUTION_PLAN_2026-12-06.md | W1.13-B1-EXTRACT-01C | Immutable ExecutionPlan/deferred expansion moved to plan.py; 44 pure/in-memory tests passed |
+| records/W1_13_B1_EXTRACT_01D_GRAPH_RUNTIME_2026-12-06.md | W1.13-B1-EXTRACT-01D | NodeHandle/GraphRuntime moved to runtime.py; 44 pure/in-memory tests passed |
+| records/W1_13_B1_EXTRACT_01E_APPLICATION_GRAPH_2026-12-06.md | W1.13-B1-EXTRACT-01E | ApplicationGraph moved to application_graph.py; 44 pure/in-memory tests passed |
+| records/W1_13_B1_EXTRACT_01F_RESOLVER_2026-12-06.md | W1.13-B1-EXTRACT-01F | Resolver algorithm moved to resolver.py with legacy staticmethod wrapper; 44 pure/in-memory tests passed |
+| records/W1_13_B1_EXTRACT_01G_REMOVE_LEGACY_AGGREGATOR_2026-12-06.md | W1.13-B1-EXTRACT-01G | Removed _legacy_impl aggregator; facade directly assembles 18 exports; 44 pure/in-memory tests passed |
+| records/W1_13_B1_EXTRACT_02_CATALOG_2026-12-06.md | W1.13-B1-EXTRACT-02 | CASGraphCatalog moved byte-identically to graph/catalog.py; 44 pure/in-memory tests passed |
+| records/W1_13_B1_EXTRACT_03_REGISTRY_2026-12-06.md | W1.13-B1-EXTRACT-03 | ApplicationRegistry moved to graph/registry.py; old facade/private serializer retained; 44 pure/in-memory tests passed |
+| records/W1_13_B1_EXTRACT_04_APPLICATION_SUPERVISOR_2026-12-06.md | W1.13-B1-EXTRACT-04 | GraphApplicationSupervisor moved to application_supervisor.py; old facade retained; 61 selected tests passed across final acceptance |
+| records/W1_13_B1_GRAPH_PACKAGE_ACCEPTANCE_2026-12-06.md | W1.13-B1 | Graph package layout, old facades, scoped F2/F3/F6 evidence, deferred risks and B1 acceptance |
+| records/W1_13_B1_F6_DISPOSABLE_VM_EXECUTION_2026-12-06.md | W1.13-B1-F6 | Ten-test disposable-VM execution, containment, preparation deviations and scoped acceptance evidence |
+| records/evidence/W1_13_B1_F6_VM_PROFILE_2026-12-06.txt | W1.13-B1-F6 | Exact QEMU/KVM profile, limits, command and hashes |
+| records/evidence/W1_13_B1_F6_SOURCE_HASHES_2026-12-06.txt | W1.13-B1-F6 | 99 runtime Python source hashes plus exact test and fixture bytes |
+| records/evidence/W1_13_B1_F6_VM_CONSOLE_2026-12-06.txt | W1.13-B1-F6 | Successful guest console: 10 passed, guest exit 0 and poweroff |
+| records/evidence/W1_13_B1_F6_VM_CONSOLE_PREP1_2026-12-06.txt | W1.13-B1-F6 | Preparation-only boot: missing resolved dynamic loader; zero tests |
+| records/evidence/W1_13_B1_F6_VM_CONSOLE_PREP2_2026-12-06.txt | W1.13-B1-F6 | Preparation-only boot: missing libz symlink target; zero tests |
+| records/evidence/W1_13_B1_F6_VM_CONSOLE_PREP3_2026-12-06.txt | W1.13-B1-F6 | Preparation-only boot: unresolved library symlink sibling; zero tests |
+| records/evidence/W1_13_B1_F6_EVIDENCE_HASHES_2026-12-06.txt | W1.13-B1-F6 | SHA-256 ledger for successful profile/source/console and three preparation consoles |
+| tests/integration/test_f6_persisted_catalog_fixtures.py | W1.13-B1-F6 | Ten persisted valid/malformed root/shard tests; executed in disposable VM, 10 passed |
 | tests/fixtures/graph_catalog_v1/README.md and SHA256SUMS | W1.13-B1-F6 | Persisted valid/malformed catalog `/1` fixture inventory and byte hashes |
 | tests/integration/test_f6_persisted_catalog_fixtures.py | W1.13-B1-F6 | Ten exact persisted valid/malformed root/shard fixture tests; syntax-checked only, not executed |
 | records/W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md | W1.13-B1-F6 | Ten-node disposable-VM matrix; prepared, awaiting separate authorization |
@@ -337,6 +362,13 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | records/evidence/W1_13_B0_VM_PROFILE_2026-12-05.txt | W1.13-B0 | Exact QEMU invocation, resource limits and kernel/initramfs hashes |
 | MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md | W1.2–W1.10、W1.12 | B2 契約、ownership、handle、policy、lifecycle 細節 |
 | MAINSPACE_B2_REGRESSION_MATRIX.md | W1.2–W1.12 | B2 測試案例與 release gate |
+| plans/MAINSPACE_B2_A1_SUPERVISOR_LIFECYCLE_PLAN.md | W1.13-B2-A1 | Supervisor/Mainspace drain/restart lifecycle; ACCEPTED pure/fake contract |
+| records/B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md | W1.13-B2-A1 | 66 pure/fake cases passed; scoped acceptance |
+| plans/MAINSPACE_B2_A2_TRUSTED_SCOPE_AND_MEMORY_BOUNDS.md | W1.13-B2-A2 | Trusted namespace ownership and MemService range bounds; ACCEPTED |
+| records/B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md | W1.13-B2-A2 | Four exact new pure/in-memory tests passed; scoped acceptance |
+| plans/MAINSPACE_B2_A3_WIRE_INGRESS.md | W1.13-B2-A3 | Frame/connection/worker/identity ingress bounds; A3.1/A3.2 accepted, A3.3 peer identity/socket access NEXT |
+| records/B2_A3_1_WIRE_FRAME_SIZE_BOUND_2026-12-06.md | W1.13-B2-A3.1 | 1 MiB payload / 1,048,652-byte frame cap; 36 pure/fake tests passed |
+| records/B2_A3_2_WIRE_CONNECTION_ADMISSION_2026-12-06.md | W1.13-B2-A3.2 | 32-worker default cap and absolute frame deadline; five new pure/fake tests passed |
 | records/W1_12_ABI_GOLDEN_COMPATIBILITY_2026-12-05.md | W1.12 | K01–K05 golden bytes/IDs/rights/errors/legacy callers acceptance |
 | MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md | W2.1–W2.6 | FS-C0–C5 技術設計與 VM 限制 |
 | MAINSPACE_STORAGE_FABRIC_PLAN.md | W2.7–W2.16 | SF0–SF8 技術細節；SF2–SF4 已有實作 |
@@ -344,10 +376,12 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | UNIFIED_AI_MAINSPACE_MIGRATION.md | W5.1–W5.10 | U0–U8 來源 ledger、clean-room 遷移細節 |
 | design/13-roadmap.md | W3–W8 的產品願景對照 | 原始 Phase 0–7 是歷史產品路線，不作當前全域排程 |
 | docs/GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md | W3 | Graph-native 架構規格 |
+| docs/GRAPH_TEXT_ARCHITECTURE.md | W3.12、W4.18、W5.11 | AI 原生 Graph Text schema/read-write 與人類閱讀／編輯 Workbench；PROPOSAL，未實作 |
 | docs/PRESENTATION_SYSTEM_ARCHITECTURE.md | W4 | Presentation 正式架構規格 |
 | docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md | W4.10a / W4.17 | 空間式桌面體驗規格、Conversation Timeline、X 雙軸 Spatial Start、Start Folder 並行頁籤、Folder → Conversation 拖放交接與可重用概念提示詞 |
 | plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md | W4.17 | Art Direction、組件狀態美術、Motion/Sound、資產 provenance、主題包與本地化專項計畫 |
 | plans/MAINSPACE_SPATIAL_DESKTOP_PLAN.md | W4.10a | 空間式桌面工作包切片、依賴、owner 與驗收標準 |
+| plans/MAINSPACE_GRAPH_TEXT_PLAN.md | W3.12、W4.18、W5.11 | Graph Text schema/runtime、Human Workbench 與 Unified AI adapter 的分期與驗收；不自行宣告 NEXT |
 | docs/SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md | W0.1、W4.2–W4.6 | OS/Presentation/App 優先權不變式 |
 | docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md | W2.7–W2.16 | Storage Fabric 架構規格 |
 | docs/TRANSLATION_ABI_BOUNDARY_CONTRACT.md | W6.2–W6.4 | Guest/Host ABI 邊界規格 |

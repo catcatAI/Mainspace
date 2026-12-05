@@ -19,7 +19,7 @@ Guest /tmp: 256 MiB tmpfs
 Guest /dev/shm: 64 MiB tmpfs
 Guest limits: core=0; file_size=8 MiB; processes=64; open_files=128; CPU=150 seconds; virtual_memory=1 GiB
 Host QEMU limits: core=0; file_size=32 MiB; open_files=256; CPU=180 seconds; virtual_memory=3 GiB; wall_timeout=180 seconds
-Guest payload: runtime Python package (109 project Python source files), exact F6 integration test module, exact graph_catalog_v1 fixtures, Python 3.12.3 stdlib/interpreter, pytest 9.2.0, pluggy 1.7.0, iniconfig, py.py shim, packaging and Pygments; no complete repository mount
+Guest payload: runtime Python package (99 runtime Python source files), exact F6 integration test module, exact graph_catalog_v1 fixtures, Python 3.12.3 stdlib/interpreter, pytest 9.2.0, pluggy 1.7.0, iniconfig, py.py shim, packaging and Pygments; no complete repository mount
 Source manifest: records/evidence/W1_13_B1_F6_SOURCE_HASHES_2026-12-06.txt
 Source manifest SHA-256: 4c7e9cea9cf43f8394380b52f57b9defcc57ede0089ceb4e19aff990a5bc8ed3
 Fixture manifest SHA-256: 833cdd9ce4ff117c663c56905ee6b9323e5595c8a6ab75e1bf8a6f519e88eb2a

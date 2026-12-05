@@ -40,3 +40,43 @@
 
 - `W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md`：F3-C6 raw/chunk blob symlink 與 FIFO 四項測試的隔離 VM 執行、準備偏差、證據與限定驗收。
 - `W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md`：F6 persisted graph-catalog `/1` 有效 golden fixture 與 malformed root/shard 十項測試矩陣；等待獨立 VM 授權。
+
+- `W1_13_B1_F6_DISPOSABLE_VM_EXECUTION_2026-12-06.md`：F6 graph-catalog `/1` 有效 golden 與 malformed root/shard 十項測試的隔離 VM 執行、準備偏差、證據與限定驗收。
+
+- `W1_13_B1_IMPORTER_PUBLIC_COMPATIBILITY_REVIEW_2026-12-06.md`：B1 最終 importer/public export/private consumer/entrypoint 靜態相容性盤點與 23 項 pure acceptance。
+
+- `W1_13_B1_EXTRACT_01A_GRAPH_PACKAGE_FACADE_2026-12-06.md`：Graph package facade 機械式 bootstrap 的來源 byte identity、相容性與 23 項 pure acceptance。
+
+- `W1_13_B1_EXTRACT_01B_GRAPH_MODEL_TYPES_2026-12-06.md`：Graph identity/value/protocol declarations 抽離至 model.py 的 23 項 pure compatibility/golden acceptance。
+
+- `W1_13_B1_EXTRACT_01C_EXECUTION_PLAN_2026-12-06.md`：ExecutionPlan/deferred expansion 抽離至 plan.py 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_01D_GRAPH_RUNTIME_2026-12-06.md`：NodeHandle/GraphRuntime 抽離至 runtime.py 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_01E_APPLICATION_GRAPH_2026-12-06.md`：ApplicationGraph 抽離至 application_graph.py 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_01F_RESOLVER_2026-12-06.md`：resolver algorithm 抽離至 resolver.py、保留 staticmethod wrapper 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_01G_REMOVE_LEGACY_AGGREGATOR_2026-12-06.md`：移除 legacy aggregator、直接組裝 Graph package facade 的 44 項 pure/in-memory acceptance。
+- `W1_13_B1_EXTRACT_02_CATALOG_2026-12-06.md`：CASGraphCatalog 移入 `runtime/graph/catalog.py`、保留 `runtime.graph_store` 舊入口與私有 helpers 的 51 項純／記憶體驗收紀錄；filesystem integration 未重跑。
+
+- `W1_13_B1_EXTRACT_03_REGISTRY_2026-12-06.md`：ApplicationRegistry 抽離至 graph/registry.py、保留舊 facade 與 private serializer 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_04_APPLICATION_SUPERVISOR_2026-12-06.md`：GraphApplicationSupervisor 移入 application_supervisor.py、保留舊 facade 的 acceptance。
+- `W1_13_B1_GRAPH_PACKAGE_ACCEPTANCE_2026-12-06.md`：W1.13-B1 Graph package 最終 layout、相容性、61 項 pure/in-memory acceptance 與 deferred risk disposition。
+
+- `B2_A0_MAINSPACE_GATE_OWNERSHIP_AUDIT_2026-12-06.md`：B1 後 Mainspace/Gate importer、ownership、lifecycle、resource/security 全面重審；100 項 pure tests 與四項記憶體重現，沒有 filesystem/L5/VM。
+
+- `B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`：Supervisor/Mainspace admission barrier、bounded drain、WireHost worker join、clean/unclean stop 與 fresh-generation restart 的 64 項 pure/fake acceptance。
+- `B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md`：trusted tenant/persona owner binding 與 MemService READ/WRITE range validation 的四項 exact pure acceptance。
+- `TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A1.md`：B2-A1 focused run 意外包含五項 tmp_path ResMgr tests 的透明偏差紀錄。
+
+- `B2_A3_1_WIRE_FRAME_SIZE_BOUND_2026-12-06.md`：Wire 1 MiB payload / 1,048,652-byte frame cap 與 oversized-prefix-before-body-read 的 36 項 pure/fake acceptance。
+
+- `B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`：Supervisor/Mainspace bounded drain、restart generation、WireHost worker join，以及後續 no-handle Gate/finalizer completion hardening 的 pure/fake acceptance。
+
+- `B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md`：trusted tenant/persona namespace ownership 與 MemService READ/WRITE 範圍驗證的四項 pure/in-memory acceptance。
+
+- `B2_A3_2_WIRE_CONNECTION_ADMISSION_2026-12-06.md`：WireHost active-worker cap、absolute frame-read deadline 與五項 pure/fake acceptance。
+
+- `TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A3.md`：錯誤 AST 路徑導致空 node array、pytest 回退全專案 discovery 的重大偏差紀錄；實際測試 ID 不明，L5/filesystem 是否觸及不能排除。

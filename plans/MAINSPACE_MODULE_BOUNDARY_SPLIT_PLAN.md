@@ -3,7 +3,7 @@
 
 > **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
 
-**Status:** Proposal only; W1.13-B0, scoped B1-F2 and scoped B1-F3-C6 accepted. No B1+ package extraction is authorized until F6 persisted-fixture and compatibility/importer audits pass.
+**Status:** W1.13-B1 Graph package extraction ACCEPTED; W1.13-B2-A0 ownership audit, B2-A1 Supervisor/Mainspace lifecycle and B2-A2 trusted namespace/MemService bounds ACCEPTED. B2-A3 Wire ingress is NEXT. Mainspace/Gate module movement remains blocked pending A3/A4 compatibility gates. No commit/push.
 
 ## 1. Target package boundaries
 
@@ -28,8 +28,12 @@ runtime/
       mem.py
       objects.py
   graph/
+    __init__.py
     model.py
+    application_graph.py
     resolver.py
+    plan.py
+    runtime.py
     catalog.py
     registry.py
     application_supervisor.py
@@ -101,14 +105,14 @@ This is a target map, not an immediate directory move. Existing public import pa
 
 ## 5. Next batch
 
-The unique master plan now declares W1.13-B1-F6-PERSISTED-CATALOG-FIXTURES as NEXT. F2 publication-to-Registry lease handoff is ACCEPTED within its scoped disposable-VM boundary: ten selected integration tests passed in 0.47s, plus eleven pure fake-store/golden tests in 0.06s. F1/F6/F10 contract tests, F3 pure bounded-reader tests, public API/plan/catalog/Registry golden fixtures, the six-test F3 filesystem batch, and the four direct F3-C6 raw/chunk symlink/FIFO cases retain their scoped acceptance records. F6 persisted malformed/valid graph-catalog `/1` fixtures are now authored as ten exact nodes and await a separate disposable-VM authorization; see records/W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md.
+W1.13-B1 Graph package extraction and B2-A0 ownership audit are ACCEPTED. B2-A1 Supervisor/Mainspace drain/restart is ACCEPTED (64 pure/fake cases); B2-A2 trusted namespace/MemService bounds is ACCEPTED (four exact pure tests). The unique master plan declares `W1.13-B2-A3-WIRE-INGRESS-BOUNDS-AND-IDENTITY` as NEXT. No Mainspace/Gate module movement is allowed until A3/A4 and subsequent compatibility gates pass. See `records/B2_A0_MAINSPACE_GATE_OWNERSHIP_AUDIT_2026-12-06.md`, `records/B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`, `records/B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md` and `plans/MAINSPACE_B2_A3_WIRE_INGRESS.md`. No filesystem/L5 tests ran in the final A1/A2 acceptance batches.
 
 1. The six approved real CAS bounded-reader filesystem tests in tests/test_cas_bounded_read.py passed in a disposable isolated VM; the separately approved four-case F3-C6 raw/chunk blob symlink/FIFO follow-up also passed (4 passed in 0.07s). Each VM batch had its own approval. B0 VM approval was not reused.
 2. F2 catalog publication → Registry lease handoff is ACCEPTED within the scoped Linux CAS flock/GC/process-lifetime behavior: seven pure lease tests plus four golden fixtures passed, and ten selected real-CAS/GC/process/Registry tests passed in the separately approved disposable guest. Full evidence is in records/W1_13_B1_F2_DISPOSABLE_VM_EXECUTION_2026-12-06.md. W1.11-G2 durable authority remains W2.16.
 3. F3-C6 is now scoped ACCEPTED: the four exact raw/chunk symlink and FIFO tests passed in a separately authorized RAM-only disposable QEMU/KVM guest (4 passed in 0.07s). Full execution evidence is records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md. This does not authorize broader filesystem suites.
-4. F6 persisted catalog `/1` fixtures now cover one valid golden root/two shards, five malformed-root cases and four malformed-shard cases. The ten-node matrix is PREPARED / NOT AUTHORIZED / NOT EXECUTED; only fixture hashes and syntax compilation have been checked. Obtain a separate approval before any filesystem test execution.
+4. F6 persisted catalog `/1` fixtures are scoped ACCEPTED: one valid golden root/two shards, five malformed-root cases and four malformed-shard cases passed (10/10) in a separately authorized RAM-only disposable QEMU/KVM guest. This does not prove general filesystem safety or durability.
 5. F4 legacy raw-read safety and F5 chunk-manifest/GC reachability remain explicit dispositions; F7 remains software-only; F8 remains opt-in; F9 package split waits for compatibility gates.
-6. After the F6 persisted fixture batch passes and the full importer/public compatibility gates pass, extract one bounded Graph-native submodule while preserving old import facades and the distinct OS Supervisor entrypoint.
+6. EXTRACT-01A is ACCEPTED: `runtime/graph.py` moved byte-identically to `runtime/graph/_legacy_impl.py`; `runtime/graph/__init__.py` is the compatibility facade and 23 pure compatibility/golden tests passed. EXTRACT-01B is ACCEPTED: pure Graph identity/value/protocol declarations moved into `runtime/graph/model.py`; 23 pure compatibility/golden tests passed, including pickle/type-hint and importer checks. EXTRACT-01C is ACCEPTED: immutable `ExecutionPlan` and deferred expansion moved to `runtime/graph/plan.py`; 44 selected pure/in-memory tests passed, including deferred expansion and golden plan hashes. EXTRACT-01D is ACCEPTED: `NodeHandle` and `GraphRuntime` moved to `runtime/graph/runtime.py`; 44 selected pure/in-memory tests passed, including lazy bounded-reader type hints and deferred expansion. EXTRACT-01E is ACCEPTED: `ApplicationGraph` moved to `runtime/graph/application_graph.py`; 44 pure/in-memory tests passed and `_resolve_snapshot()` remains unchanged. EXTRACT-01F is ACCEPTED: the resolver algorithm moved into `runtime/graph/resolver.py`; `ApplicationGraph._resolve_snapshot()` remains a thin compatibility wrapper and 44 selected pure/in-memory tests passed. EXTRACT-01G is ACCEPTED: `_legacy_impl.py` was removed and `runtime/graph/__init__.py` now assembles the stable 18-item export facade directly from model/plan/runtime/application_graph, with resolver/private attribute fallback; 44 selected pure/in-memory tests passed. EXTRACT-02 is ACCEPTED: `runtime/graph/catalog.py` is byte-identical to the prior catalog implementation; `runtime.graph_store` remains a public/private compatibility facade and 44 selected pure/in-memory tests passed. EXTRACT-03 is ACCEPTED: `runtime/graph/registry.py` owns ApplicationRegistry; `runtime.application_registry` retains both public exports, `_serialize_snapshot` and old class module paths; 44 pure/in-memory tests passed. EXTRACT-04 is ACCEPTED: `runtime/graph/application_supervisor.py` owns GraphApplicationSupervisor and the old `runtime.graph_supervisor` facade preserves its exports/module paths; final selected Graph/Registry/Supervisor suite passed 61 tests. B1 is ACCEPTED within its scoped evidence. NEXT is B2-A0 ownership/importer audit; no Mainspace/Gate file move until that audit and its compatibility gate pass.
 
 ### G0-B follow-up — ResMgr lock-order audit (2026-12-05)
 

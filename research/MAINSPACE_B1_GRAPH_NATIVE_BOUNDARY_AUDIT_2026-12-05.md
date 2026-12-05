@@ -185,3 +185,33 @@ B1 remains OPEN until:
 - Diff review and git diff --check pass.
 
 **Current B1 state:** static audit complete; F1/F6/F10 contract slices ACCEPTED; F3 pure bounded-reader contract slice ACCEPTED with filesystem verification OPEN; public API/plan/catalog/Registry golden fixtures ACCEPTED; combined selected pure regression 53 passed; F2 lease-handoff design specified but implementation pending; no package/import-path movement; B1 filesystem integration remains unverified; exit gate open.
+
+
+## 10. Follow-up status — 2026-12-06 (authoritative current disposition)
+
+The original source inventory above is a historical audit snapshot. The final AST importer/public compatibility review was rerun against 233 Python files with zero parse errors; exact current importer sets, public exports, private in-repository dependencies and entrypoints are recorded in `records/W1_13_B1_IMPORTER_PUBLIC_COMPATIBILITY_REVIEW_2026-12-06.md` and frozen by `tests/test_graph_importer_compatibility.py`. The selected pure compatibility regression passed 23 tests in 1.78s.
+
+Subsequent scoped acceptances: F2 publication-to-Registry lease handoff passed its ten-test disposable-VM matrix plus eleven pure/golden tests; F3-C6 raw/chunk blob symlink/FIFO follow-up passed four exact tests in its separately approved guest; F6 persisted catalog `/1` fixtures passed all ten exact tests in a separately approved RAM-only guest. Full F6 evidence is `records/W1_13_B1_F6_DISPOSABLE_VM_EXECUTION_2026-12-06.md`. These are scoped Linux software/filesystem results, not durable storage, L5, kernel isolation or hardware claims.
+
+The unique master-plan NEXT was `W1.13-B1-EXTRACT-01A-GRAPH-PACKAGE-FACADE`, now ACCEPTED as a mechanical package-facade bootstrap. The next slice was `W1.13-B1-EXTRACT-01B-GRAPH-MODEL-TYPES`, now ACCEPTED: pure identity/value/protocol declarations live in `runtime/graph/model.py`; the next slice was `W1.13-B1-EXTRACT-01C-EXECUTION-PLAN`, now ACCEPTED; `runtime/graph/plan.py` owns the immutable plan/deferred expansion contract. The next slice was `W1.13-B1-EXTRACT-01D-GRAPH-RUNTIME`, now ACCEPTED; `runtime/graph/runtime.py` owns NodeHandle/GraphRuntime. The next slice was `W1.13-B1-EXTRACT-01E-APPLICATION-GRAPH`, now ACCEPTED; `runtime/graph/application_graph.py` owns mutable graph registry/snapshot/resolution. The next slice was `W1.13-B1-EXTRACT-01F-RESOLVER`, now ACCEPTED; `runtime/graph/resolver.py` owns the pure resolver and `ApplicationGraph._resolve_snapshot()` remains its wrapper. The next slice was `W1.13-B1-EXTRACT-01G-REMOVE-LEGACY-AGGREGATOR`, now ACCEPTED; the package facade directly assembles the 18 exports and the aggregator is removed. The next slice was `W1.13-B1-EXTRACT-02-CATALOG`, now ACCEPTED; `runtime/graph/catalog.py` is byte-identical to the prior implementation and `runtime.graph_store` remains a facade. The next slice was `W1.13-B1-EXTRACT-03-REGISTRY`, now ACCEPTED; `runtime/graph/registry.py` owns ApplicationRegistry and the legacy module preserves its class paths/private serializer. The next slice was `W1.13-B1-EXTRACT-04-APPLICATION-SUPERVISOR`, now ACCEPTED; `runtime/graph/application_supervisor.py` owns the in-process GraphApplicationSupervisor and the legacy facade preserves its module path. W1.13-B1 Graph package extraction is ACCEPTED within the scope in `records/W1_13_B1_GRAPH_PACKAGE_ACCEPTANCE_2026-12-06.md`. The next batch is W1.13-B2-A0 Mainspace/Gate ownership/importer audit; no B2 module movement before that audit. It must preserve the full `runtime.graph` public export list, `RESOLUTION_RELATIONS`, qualified class module names, legacy imports and all private in-repository consumers. `runtime.graph_store`, `runtime.application_registry`, `runtime.graph_supervisor`, `runtime.cas`, `runtime.supervisor` and `runtime.cli` remain stable import paths. ApplicationRegistry and GraphApplicationSupervisor remain opt-in; the OS Supervisor remains distinct. F4/F5 remain explicitly deferred and no destructive CAS/GC change is included. No package movement has occurred as part of this review record.
+
+
+EXTRACT-01A acceptance evidence: `records/W1_13_B1_EXTRACT_01A_GRAPH_PACKAGE_FACADE_2026-12-06.md`. The original 684-line implementation was moved byte-identically; no model/resolver/runtime split or behavior change was included.
+
+EXTRACT-01B acceptance evidence: `records/W1_13_B1_EXTRACT_01B_GRAPH_MODEL_TYPES_2026-12-06.md`.
+
+EXTRACT-01C acceptance evidence: `records/W1_13_B1_EXTRACT_01C_EXECUTION_PLAN_2026-12-06.md`.
+
+EXTRACT-01D acceptance evidence: `records/W1_13_B1_EXTRACT_01D_GRAPH_RUNTIME_2026-12-06.md`.
+
+EXTRACT-01E acceptance evidence: `records/W1_13_B1_EXTRACT_01E_APPLICATION_GRAPH_2026-12-06.md`.
+
+EXTRACT-01F acceptance evidence: `records/W1_13_B1_EXTRACT_01F_RESOLVER_2026-12-06.md`.
+
+EXTRACT-01G acceptance evidence: `records/W1_13_B1_EXTRACT_01G_REMOVE_LEGACY_AGGREGATOR_2026-12-06.md`.
+
+EXTRACT-02 catalog acceptance evidence: `records/W1_13_B1_EXTRACT_02_CATALOG_2026-12-06.md`.
+
+EXTRACT-03 Registry acceptance evidence: `records/W1_13_B1_EXTRACT_03_REGISTRY_2026-12-06.md`.
+
+EXTRACT-04 and B1 package acceptance evidence: `records/W1_13_B1_EXTRACT_04_APPLICATION_SUPERVISOR_2026-12-06.md` and `records/W1_13_B1_GRAPH_PACKAGE_ACCEPTANCE_2026-12-06.md`.

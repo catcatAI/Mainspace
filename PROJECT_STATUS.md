@@ -5,7 +5,7 @@
 
 > **排序權威提醒：** 本文件較早段落包含各工作包完成當時的歷史性「下一步」描述；目前全專案唯一 NEXT 只以 plans/MAINSPACE_MASTER_EXECUTION_PLAN.md 第 4 節為準。
 >
-> **目前唯一 NEXT：W1.13-B1-F6-PERSISTED-CATALOG-FIXTURES — persisted malformed/valid graph-catalog `/1` fixtures。** F2 已 scoped ACCEPTED（指定 disposable VM 10 passed；pure fake-store + golden 11 passed）。F3 pure contract 49 passed、既有六項 CAS filesystem tests 6 passed；F3-C6 四項 raw/chunk blob symlink/FIFO tests 已在另行核准的 RAM-only disposable QEMU/KVM guest 中 4 passed in 0.07s。F3-C6 證據見 records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md。B1 仍 OPEN；F6 十項 persisted valid/malformed catalog fixture tests 已建立並完成 syntax/hash 靜態檢查，仍未授權或執行；importer/public compatibility gates 尚未通過，尚未搬移模組。
+> **目前唯一 NEXT：W1.13-B2-A3.3-PEER-IDENTITY-AND-SOCKET-ACCESS。** B2-A1 Supervisor/Mainspace drain-restart 已 ACCEPTED（66 baseline cases，另有 112-case supplemental drain/finalizer hardening）；B2-A2 trusted tenant/persona namespace ownership 與 MemService range validation 已 ACCEPTED（4 exact pure tests passed）。A3.1/A3.2 frame/worker/deadline bounds 已完成；下一步是 A3.3 可信 per-connection identity 與 socket access policy。Mainspace/Gate 模組搬移仍禁止。
 
 ## 已完成（軟體範圍）
 
@@ -27,6 +27,7 @@
 - G0/W1.11：已完成 ResMgr child-manager lock/callback 靜態盤點，建立 `docs/RESMGR_OWNERSHIP_AND_LOCK_PROTOCOL.md`；`ResMgr.run_migration()` 改為每個 scheduler tick 各自持有/釋放 parent RLock，避免整段 migration 長時間佔用全域鎖。純記憶體聚焦測試 5 passed。child manager 公開屬性已改為唯讀 detached views；注入 scheduler 已改為空實例 clone 並拒絕預載 jobs；Scrubber callback 已完成 staged repair 第一版；legacy bool callback 外部副作用仍不可回滾；跨程序 lease/fencing 仍未完成；Snapshot/GC parent-accounting callback failure 已改為 fail-closed（純記憶體 pre-effect fault injection 5 項）；Snapshot/GC 已加入 in-process operation ID 帳務 ledger，並以 effect-then-raise 故障注入驗證 retry 不重複扣帳；ledger 尚不 durable/process-shared。W1.11 維持 PARTIAL / NEXT，FS-C2 仍阻擋。既有 B2.1–B2.10 成果與缺口詳見主計畫及對應 records。
 - Unified AI 原版來源的 U0 逐模組靜態盤點；目前只完成部分元件觀察。
 - Presentation CPU rasterizer P6a 已完成軟體模型；Theme、Window Manager、Accessibility 與正式 Art/Asset Pipeline 尚待實作。W4.17 專項計畫 `plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md` 已建立，狀態 SPECIFIED / NOT STARTED。
+- Graph Text 已建立第一版架構提案與專項計畫：`docs/GRAPH_TEXT_ARCHITECTURE.md`、`plans/MAINSPACE_GRAPH_TEXT_PLAN.md`。核心分工為 AI 讀寫、人類閱讀與修改同一份圖資料；定義 TextNode/Route/Relation/Source/Revision/ChangeSet 概念、bounded read/write、來源追溯與五種人類視圖（Reading/Outline/Graph/Compare/Provenance）。W3.12/W4.18/W5.11 已登錄唯一主計畫，均為 SPECIFIED / PROPOSAL，尚未實作，不改變目前唯一 NEXT。
 - 空間式桌面體驗已建立第一版設計規格與專項計畫：docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md、plans/MAINSPACE_SPATIAL_DESKTOP_PLAN.md。W4.10a SPECIFIED，包含 WorkspaceCanvas、SystemRail、ContextDock、Conversation Timeline（縱向訊息時間序列、Timeline Rail、viewport 邊界淡出、獨立 Composer）、Spatial Start（X 字符兩筆斜向軸、指標命中 X 任一分支時整軸前景浮起／另一軸景深下沉，交叉中心同深度中性、滾輪沿作用軸瀏覽、獨立 System Tray）、AppCapsule、Focus/Attention、Overview、Accessibility 等組件；尚未實作 shell/WindowManager。兩張使用者草圖已納入 v0.2 設計與專項計畫，並補上組件專用可重用圖像提示詞；本輪再依使用者補充加入 Start Folder：從 X 中心附近錨定、朝對話方向延伸的主容器，旁側增加朝左上分支側對齊的平行資料夾頁籤（傳統 folder body + parallel tab），非折彎軸／非第三軸，並拆分 FolderBody、FolderParallelTab、FolderContentViewport 等責任。另加入 Folder → Conversation 拖放交接：單檔／多檔拖放只加入待提交附件，明確送出／授權後才交給 AI/service；來源不移動、不刪除，拖放整個資料夾不默認遞迴讀取，並定義鍵盤／觸控／輔助技術等價路徑與來源失效狀態。設計文件升至 v0.4；runtime 仍未實作。概念圖僅供設計討論，不作正式 UI 資產。
 
 ## 明確未完成／禁止宣稱完成
@@ -127,7 +128,7 @@
 
 全專案排序唯一權威：plans/MAINSPACE_MASTER_EXECUTION_PLAN.md。其他 plans 文件只保留專項技術細節、契約與測試矩陣，不得另行決定跨子系統優先順序。主計畫已將工作包統一編為 W0–W8，並登錄現有 FS-C、SF、T、U、B2、Presentation P 系列工作包與所有主要計畫/研究/規格文件。
 
-**目前全域 NEXT：W1.13-B1-F6-PERSISTED-CATALOG-FIXTURES。** F3-C6 四項直接 raw/chunk blob symlink/FIFO path tests 已在另行核准的 disposable VM 中 4 passed；完整執行與限制見 records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md。F6 persisted malformed/valid graph-catalog `/1` fixtures matrix is PREPARED / NOT AUTHORIZED / NOT EXECUTED (10 exact nodes); B1 extraction remains blocked by F6 and importer/public compatibility gates. No commit/push.
+**目前全域 NEXT：W1.13-B2-A3-WIRE-INGRESS-BOUNDS-AND-IDENTITY。** B2-A0 ownership audit、B2-A1 Supervisor/Mainspace drain-restart 與 B2-A2 trusted namespace/MemService bounds 均已 ACCEPTED；A3 是 Wire ingress hardening，不是 Mainspace module extraction。No commit/push.
 
 本次已依核准範圍執行一次性 QEMU/KVM B0 VM，15 項測試全數通過並完成關機；未執行 L5、namespace/mount mediation、Mainspace KVM API、硬體 passthrough 或實體硬體操作。未 commit/push。
 
@@ -263,5 +264,40 @@ PARTIAL / NEXT. No L5/kernel/VM/hardware tests; no commit/push.
 - 新增 tests/test_entrypoint_import_contract.py、tests/wire/test_frame_contract.py、tests/wire/test_host_memory.py 與 tests/wire/test_host_path_ownership.py。WireHost.start 現在對既存 socket path fail-closed，bind 後記錄 device/inode，stop 只嘗試移除 identity 相符的 socket；mock 測試覆蓋，但 lstat/unlink 非原子，仍有狹窄 TOCTOU。in-memory socket double 驗證 dispatch/job binding/錯誤關閉；不建立真實 socket。Wire frame decoder 拒絕 trailing bytes、total length mismatch、payload length mismatch；合法 wire encoding 不變。
 - 選定 ABI/Mainspace/Policy/Handle/Mem/MockFsBackend/framing/entrypoint regression：**90 passed in 0.18s**；selected py_compile、git diff --check 通過。
 - B0 後續已依獨立核准的一次性 QEMU/KVM VM 完成真實 Unix socket/reconnect、跨程序 lock 與 entrypoint 驗收：15 passed，guest/QEMU exit 0；標準、執行紀錄、raw console、VM profile 與 hashes 見 `records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md`、`records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md`、`records/evidence/`。lstat/stat→unlink 仍非原子，stale lock recovery 未實作。
-- B1 static audit 發現 F1–F10，見 research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md。已完成 F1 GraphMetadataProvider/GraphRootLease Protocol、F6 root/shard strict validators、F10 shared canonical codec；F3 bounded-reader pure contract slice 已 ACCEPTED。public API/plan/catalog/Registry golden fixtures 亦已 ACCEPTED（4 focused tests）。F2 publication-to-Registry GC race 已完成靜態 lifecycle audit、acceptance standard、第一版 lease handoff 實作、7 項 fake-store 純契約測試與 4 項純 golden fixtures（合計 11 passed）；靜態/API/呼叫端審查及 disposable integration matrix 已完成，專用整合測試已建立但僅 py_compile、未執行；隔離整合測試仍未獲核准；F3 指定六測試 filesystem batch 已 PASS；F3-C6 raw/chunk blob symlink/non-regular-file coverage 仍 OPEN。
-- F3 pure contract slice 已 49 passed；六項真實 CAS filesystem tests 已獲獨立核准並在 disposable VM 通過（6 passed）；raw/chunk blob symlink/non-regular-file direct coverage 仍 OPEN。B0、F3、F2 各自具有獨立核准範圍；F2 已完成並 ACCEPTED，但其授權不延伸至 F3-C6 或 F6 後續 filesystem 測試。Golden compatibility fixtures 已補齊並通過。未 commit/push。
+- B1 static audit 發現 F1–F10，見 research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md。已完成 F1 GraphMetadataProvider/GraphRootLease Protocol、F6 root/shard strict validators、F10 shared canonical codec；F3 bounded-reader pure contract slice 已 ACCEPTED。public API/plan/catalog/Registry golden fixtures 亦已 ACCEPTED（4 focused tests）。F2 publication-to-Registry GC race 已完成靜態 lifecycle audit、acceptance standard、第一版 lease handoff 實作、7 項 fake-store 純契約測試與 4 項純 golden fixtures（合計 11 passed）；靜態/API/呼叫端審查及 disposable integration matrix 已完成，專用整合測試已建立但僅 py_compile、未執行；隔離整合測試仍未獲核准；F3 指定六測試 filesystem batch 已 PASS；F3-C6 raw/chunk blob symlink/FIFO coverage 已於另行核准的 disposable VM 中四項 scoped PASS。
+- F3 pure contract slice 已 49 passed；六項真實 CAS filesystem tests 已獲獨立核准並在 disposable VM 通過（6 passed）；raw/chunk blob symlink/FIFO direct coverage 已於另行核准的 disposable VM 中四項 scoped PASS。B0、F3、F2 各自具有獨立核准範圍；F2 已完成並 ACCEPTED，但其授權不延伸至 F3-C6 或 F6 後續 filesystem 測試。Golden compatibility fixtures 已補齊並通過。未 commit/push。
+
+
+### W1.13-B2-A1 / B2-A2 acceptance update（2026-12-06）
+
+- B2-A1 ACCEPTED：Mainspace 新增 `begin_job_drain()` admission barrier；Supervisor stop 使用單一 bounded deadline 協調 WireHost worker stop 與 boot-job drain；STOPPED 只在 admission/wire/job/persistence/lock 全部成功時回報，否則 STOPPED_UNCLEAN 並保留 runtime lock；restart 拒絕 unclean generation，clean restart 建立新的 Mainspace/Policy/Metrics/Session generation。WireHost 追蹤 connection workers 並於 deadline 內 join。65 exact pure/fake node IDs，66 cases passed in 0.45s。
+- B2-A2 ACCEPTED：PER_TENANT/PERSONA_PRIVATE 必須使用 trusted job metadata，不再接受 caller-supplied identity fallback；MemService READ/WRITE 拒絕 negative/bool/non-integer offsets/ranges，invalid write 不改 buffer/accounting。四個 exact pure/in-memory nodes passed in 0.03s。
+- 一次早期 focused run 意外包含五個 `tmp_path` ResMgr tests；已完整揭露於 `records/TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A1.md`。該 aggregate 不作 acceptance。最終 A1/A2 acceptance suites 明確排除 filesystem-backed nodes。
+- NEXT：B2-A3 Wire ingress frame/byte/worker/connection/identity bounds；真實 socket/process 測試需另行取得 disposable VM 授權。No commit/push。
+
+
+### W1.13-B2-A3.1 Wire frame bound（2026-12-06）
+
+- Wire GateCall/GateResult frame payload 上限固定為 1 MiB，最大 body 1,048,652 bytes；builders、unframe、recv_frame 與 send_frame 都 fail-closed。`recv_frame()` 在讀取四位元組長度 prefix 後立即拒絕超限，不讀 body。Gate ABI fixed bytes 不變。
+- Pure/fake framing + A1 lifecycle regression：**36 passed in 0.35s**；py_compile、git diff --check 通過。未執行 real socket/process/filesystem/VM/L5/hardware tests。
+- B2-A3.1 ACCEPTED；A3.2 NEXT：active connection/worker admission、aggregate byte budget、per-connection deadlines/backpressure、peer identity and socket permissions。
+
+
+### W1.13-B2-A3.2 Wire connection admission（2026-12-06）
+
+- WireHost active connection worker cap 預設 32（可設 1–128），超限連線在建立 worker 前拒絕；每個 frame 使用 15 秒預設 absolute deadline（可設 0–300 秒），涵蓋 prefix 與 body 的所有 partial reads。
+- 五項 exact pure/fake tests passed in 0.03s；combined framing/host/A1/ABI regression **42 passed in 0.36s**。無 real socket/filesystem/VM tests。
+- B2-A3.2 ACCEPTED；A3.3 NEXT：SO_PEERCRED-derived per-connection job/tenant identity、socket owner/mode 與 parent-directory access policy。
+
+
+### W1.13-B2-A3.2 connection admission / frame deadline（2026-12-06）
+
+- WireHost active connection worker cap 預設 32（可設 1–128），超限連線在建立 worker 前拒絕；每個 frame 使用 15 秒預設 absolute deadline（可設 0–300 秒），涵蓋 prefix 與 body 的所有 partial reads。
+- 五項 exact pure/fake tests passed in 0.03s；combined framing/host/A1/ABI regression **42 passed in 0.36s**。無 real socket/filesystem/VM tests。
+- B2-A3.2 ACCEPTED；A3.3 NEXT：SO_PEERCRED-derived per-connection job/tenant/persona identity、connection job cleanup、socket owner/mode 與 parent-directory access policy。
+
+### TEST BOUNDARY DEVIATION — empty pytest selection (2026-12-06)
+
+- A pure-test AST selector used the wrong path for `tests/mainspace/test_job_gate_drain_hardening.py`; its empty node array caused pytest to fall back to full repository discovery. The process reached approximately 93% progress and was terminated with SIGTERM after ~12.16s. One failure marker was visible, but exact test identity/output was not retained.
+- Exact executed node IDs are unknown. It cannot be ruled out that `tests/l5/`, filesystem or other restricted tests were reached. No claim that those tests were not run is made. No VM was launched. Follow-up `pgrep` found no pytest process remaining.
+- The aggregate is not a valid regression result and is not counted. Full disclosure and corrective controls: `records/TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A3.md`.

@@ -1,5 +1,8 @@
 # Mainspace Storage Fabric Implementation Plan
 
+
+> **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
+
 **Status:** PLANNED  
 **Architecture:** `docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md`  
 **Safety:** A-class daily-host boundary applies; initial work is pure in-memory only.

@@ -3,6 +3,8 @@
 **基準日期：2026-12-05**  
 **狀態原則：** 只記錄已由程式、測試或可追溯研究支持的狀態。
 
+> **排序權威提醒：** 本文件較早段落包含各工作包完成當時的歷史性「下一步」描述；目前全專案唯一 NEXT 只以 plans/MAINSPACE_MASTER_EXECUTION_PLAN.md 第 4 節為準。
+
 ## 已完成（軟體範圍）
 
 - Mainspace 原始架構卷冊與既有 runtime 基線存在；仍需持續對照設計與實作。
@@ -111,3 +113,12 @@
 
 
 - 轉譯與硬體 Bring-up 長期計畫已建立：`plans/MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md`，定義 T0–T7，分開 HLE、syscall、DBT、裝置命令適配、Device Backend、專用設備 Bring-up 與 Early OS Gate。此為 SPECIFIED/PLANNED；目前沒有成熟 DBT 整合、GPU/Audio/Input/Storage translator 或正式 Device Backend，亦未執行 VM/實體硬體驗證。日用主機 A 級限制不變。
+
+
+## 唯一執行計畫與全域下一步（2026-12-05）
+
+全專案排序唯一權威：plans/MAINSPACE_MASTER_EXECUTION_PLAN.md。其他 plans 文件只保留專項技術細節、契約與測試矩陣，不得另行決定跨子系統優先順序。主計畫已將工作包統一編為 W0–W8，並登錄現有 FS-C、SF、T、U、B2、Presentation P 系列工作包與所有主要計畫/研究/規格文件。
+
+**目前全域 NEXT：W1.11 — ResMgr child-manager ownership、callback 外移、lock-order 與跨程序協定收斂。** 此項阻擋 B3 模組拆分與 FS-C2 FsService backend injection。其後須完成 W1.12 ABI golden compatibility，再依核准批次執行 B0–B7 模組拆分；詳細依賴、狀態與後續順序以主計畫為準。
+
+本次僅整併文件排序與索引，未執行測試、runtime、Guest、VM、KVM 或硬體操作；未 commit/push。

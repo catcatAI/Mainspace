@@ -19,3 +19,5 @@
 5. 跨子系統依賴與工作順序以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](../plans/MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
 
 [DESIGN.md](../DESIGN.md) 與 [design/](../design/README.md) 保存原始 Mainspace 架構基線；本目錄則保存後續子系統規格。兩者若有張力，應明確記錄待決議事項，不應自行假設其中一方已取代另一方。
+
+- [TRANSLATION_ABI_BOUNDARY_CONTRACT.md](TRANSLATION_ABI_BOUNDARY_CONTRACT.md) — Guest/Host ABI、buffer/handle/error/capability 與 translation trace 的初版邊界契約（T1-A Draft 0.1）。

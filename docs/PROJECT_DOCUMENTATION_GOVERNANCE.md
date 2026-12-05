@@ -1,5 +1,7 @@
 # Mainspace 文件治理與權威來源
 
+> **全域執行排序唯一權威：** [plans/MAINSPACE_MASTER_EXECUTION_PLAN.md](../plans/MAINSPACE_MASTER_EXECUTION_PLAN.md)。其他計畫只保留專項技術細節，不得形成平行排程。
+
 ## 文件分區
 
 | 路徑 | 權威內容 | 不應放入 |

@@ -1,5 +1,8 @@
 # Mainspace Module Boundary Split Plan
 
+
+> **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
+
 **Status:** Proposal only. No broad package extraction is authorized until the corresponding dependency batch is audited and its compatibility tests exist.
 
 ## 1. Target package boundaries

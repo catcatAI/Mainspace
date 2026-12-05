@@ -1,154 +1,415 @@
-# Mainspace 主計畫：工程路線與階段閘門
+# Mainspace 唯一主執行計畫
 
-**文件角色：** 唯一的跨子系統執行路線入口。  
-**基線日期：** 2026-12-05  
-**狀態：** 整理中；已完成項目以程式、測試與研究紀錄為準。
+**文件角色：** 全專案唯一的排序、依賴、狀態與階段閘門權威來源。
+**基準日期：** 2026-12-05
+**版本：** 1.0 — Consolidated Execution Baseline
+**原則：** 子計畫不得自行改變全域執行順序；所有工作包必須在本文件登錄後才可排入執行。
 
-## 1. 專案分區與權威來源
+---
 
-| 區域 | 內容 | 能否被執行系統依賴 |
+## 0. 本文件如何統一所有計畫
+
+本文件是唯一的「做什麼、先做什麼、依賴什麼、何時算完成」來源。
+
+其他文件的權限固定如下：
+
+| 文件類型 | 唯一責任 | 不得做的事 |
 |---|---|---|
-| `design/`, `DESIGN.md` | 原始 Mainspace 核心架構與不變式 | 是，經確認的架構基線 |
-| `docs/` | 子系統架構規格 | 是，經核准的規格 |
-| `plans/` | 主計畫、子計畫、遷移計畫 | 否；只指導工作 |
-| `research/` | 原始碼觀察、實驗、缺口、外部比較 | 否；研究結果不是 runtime contract |
-| `records/` | 實作、測試、決策、版本與驗收紀錄 | 否；作為追溯證據 |
-| `runtime/` | Mainspace 執行程式 | 是，但須符合成熟度標籤與公開契約 |
-| `applications/` | graph-native 應用與適配層 | 由 Supervisor/Registry 管理 |
-| `examples/` | 驗證用應用與參考實作 | 否；除非明確升級為正式元件 |
-| `tests/` | 單元、契約、整合測試 | 不作為 runtime dependency |
+| 本文件 | 全域排序、跨子系統依賴、工作包狀態、下一步、階段放行 | 不取代技術規格與測試細節 |
+| plans/ 下的專項文件 | 單一子系統的詳細步驟、契約、測試矩陣、風險與驗收 | 不另訂跨專案優先順序、不自行宣告全專案下一步 |
+| design/ | 原始架構意圖、原則與歷史產品路線 | 不直接代表目前工程排程 |
+| docs/ | 已選定或收斂中的正式子系統規格 | 不以規格存在代表實作完成 |
+| research/ | 程式碼觀察、稽核、外部研究與缺口證據 | 不直接變成 runtime 契約 |
+| records/ | 已發生的實作、測試、事故、決策與驗收證據 | 不記錄預期結果為完成 |
+| PROJECT_STATUS.md | 本文件的簡短狀態摘要與證據索引 | 不維護第二套工作排序 |
 
-**不可混淆：** 研究、計畫、紀錄不是成品；範例不是正式應用；通過 mock 測試不是 kernel isolation 驗證。
+**衝突裁決：** 本文件 > 專項計畫的排序敘述 > README/狀態摘要。技術規格若與本文件的安全或依賴條件衝突，先停止受影響工作，修訂規格與本文件後才能繼續。
 
-## 2. 版本與相容策略
+### 0.1 狀態字典
 
-- Mainspace 現有 runtime 是歷史基線；Graph-native、Presentation、Unified AI 是分階段加入的新架構能力。
-- 新舊 API 不得以相同名稱暗中改變語意。每個公開契約需有 schema/API version。
-- 目前不做大規模檔案搬移：先建立 import/dependency map，再按工作包搬遷，保留相容 facade 與測試。
-- 新版實作不得直接依賴舊版私有模組；如需重用，建立明確 Adapter，並記錄來源與退場條件。
-- 原 Unified-AI-Project 是獨立參考倉庫，不是 Mainspace 的子目錄或 runtime dependency。
+- NOT STARTED：尚未開始。
+- RESEARCH：正在盤點或證據不足。
+- SPECIFIED：契約/設計已寫明，尚未實作。
+- IMPLEMENTED：程式碼已存在。
+- TESTED：指定測試範圍通過；不自動代表整合或安全驗證。
+- INTEGRATED：已接入指定上游/下游。
+- VERIFIED：只在明確列出的環境與條件下驗證。
+- BLOCKED：有明確前置條件未滿足。
+- DEFERRED：有意延後，不是遺漏。
+- ACCEPTED：工作包驗收完成，仍需保留其已知限制。
 
-## 3. 路線編號規則
+一個工作包可同時有不同成熟度，例如「IMPLEMENTED + TESTED（純記憶體 mock），kernel VERIFIED = NO」。
 
-- `design/13-roadmap.md` 的 Phase 0–7 是原始 Mainspace OS 落地路線。
-- `docs/GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md` 的 Phase 6.x 是 Graph-native 應用子計畫。
-- Unified AI 使用 U0–U8；Presentation 使用 P0/P1/P2… 子計畫編號。
-- 不同路線的編號不可互相覆蓋；跨路線依賴只由本主計畫與依賴地圖表達。
+### 0.2 工作包共同交付規則
 
-## 4. 系統級工作流
+每一工作包必須有唯一 ID、範圍/非目標、六類依賴（import/call/data/lifecycle/resource/security）、公開契約版本、資源上限、成功/失敗/取消/重試/關閉路徑、正負向測試、實際驗收命令與結果、風險/回退、文件與 records 追溯。
 
-`RESEARCH → SPECIFICATION → CONTRACT → IMPLEMENTATION → UNIT/CONTRACT TEST → INTEGRATION → ACCEPTANCE → RELEASE`
+未達此要求不得標記 ACCEPTED。不得以 mock 測試宣稱 kernel isolation、硬體、效能或真實裝置能力已驗證。
 
-任何階段失敗都回到該工作包修正；不允許把研究程式直接搬到 runtime，也不允許以文件宣稱取代測試。
+---
 
-## 5. 依賴總覽
+## 1. 全域不可變限制
 
-| 順序 | 工作流 | 依賴 | 目前狀態 |
+### 1.1 A 級日用主機保護
+
+- 日用主機是受保護的開發與觀察平台，不是實驗設備。
+- 允許靜態閱讀、文件、編譯、純函式、純記憶體模型、mock syscall boundary、synthetic/replay 測試。
+- 禁止在日用主機執行真實 Guest、KVM、VFIO、namespace/mount/Landlock/seccomp kernel integration、device node/ioctl、GPU/DRM、實體音訊/顯示、DMA、firmware/driver 修改、實體磁碟寫入或破壞性儲存操作。
+- 不得執行 tests/l5；不得用未篩選的全測試命令。
+- VM 不等於零風險。任何 VM kernel integration 都需要獨立核准、一次性映像、CPU/RAM/IO/process/time 上限、無硬體 passthrough。
+- T6 實體硬體 Bring-up 必須使用另行指定的專用實驗設備，且需要新的明確核准；本計畫不授權啟動。
+- 測試環境、mock、VM、專用設備的證據必須分開記錄。
+
+權威細節：HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md、records/TEST_BOUNDARY_DEVIATION_2026-12-05.md、research/HARDWARE_ACCESS_INVENTORY.md。
+
+### 1.2 系統優先級
+
+全系統資源與故障優先順序固定為：
+
+1. OS 核心與系統可恢復性。
+2. Presentation continuity（桌面/畫面/輸入回應的最低自持能力）。
+3. 一般應用與背景工作。
+
+OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預算；不得因單一 App stall 清空桌面。此軟體政策不保證 GPU reset、modeset 或實體 link 故障時螢幕不黑屏。
+
+### 1.3 架構不變式
+
+- Graph-native app 以 typed graph、immutable ExecutionPlan、CAS/Registry 版本固定為主；目錄只作 legacy projection。
+- Handle/Capability 與 Graph Node identity 不可互相替代。
+- Adapter/translator 不持有任意硬體權限、不實作 Mainspace 核心語意；未知操作預設拒絕。
+- Presentation、Audio、Input、Accessibility、美術資產與音效是 OS 一級子系統，不是最後才加的裝飾。
+- Unified AI 採 clean-room 重建；原 Unified-AI-Project 僅作唯讀來源研究，不整庫複製。
+- 儲存先完成虛擬語意、容量帳與遷移模型，不得自動接管或重分割日用主機實體磁碟。
+
+---
+
+## 2. 全域依賴圖與執行順序
+
+下列順序是跨子系統的主序列。相同波次內可在依賴已滿足時平行工作；不得跨越波次偷跑下游整合。
+
+| 波次 | 全域階段 | 必要成果 | 放行條件 |
 |---|---|---|---|
-| G0 | 主機安全與工程治理 | 無 | A 級邊界已決定；仍有資源限制與 kernel 驗證缺口 |
-| G1 | 原有 Mainspace 核心與契約 | G0 | 有大量既有實作；需持續做設計/實作差距盤點 |
-| G2 | Graph Runtime / CAS Catalog | G1 的 identity、storage、trust 概念 | 軟體原型與測試已建立 |
-| G3 | Registry / Version / Supervisor | G2 | Phase 6.11/6.12 軟體實作與聚焦測試已完成 |
-| G4 | Presentation contracts / Scene / Audio policy | G2 的 graph vocabulary；獨立 OS 子系統 | P0/P1 軟體參考已完成；無像素渲染與實際裝置後端 |
-| G5 | Unified AI State Container | G2/G3 的資料與應用生命週期契約 | M1 初版已實作；尚未整合成完整 AI 應用 |
-| G6 | Unified AI lifecycle / neural / learning / memory | G5 | 未開始或僅研究；必須逐工作包遷移 |
-| G7 | Presentation CPU Renderer / Asset Pipeline / Window Manager | G4 | 未完成；只做記憶體內參考渲染 |
-| G8 | 應用整合與受控 VM 驗證 | G0–G7 | 未開始；VM 需另行安全審查與資源上限 |
+| W0 | 治理、安全與事實基線 | A 級限制、硬體入口清單、模組/資料/生命週期依賴圖、成熟度清冊 | 風險入口已分類；測試命令有明確白名單 |
+| W1 | 核心契約與所有權正確性 | Gate、Handle、Object、Job、Policy、Finalizer、ResMgr accounting/lock 契約 | P0 權限/生命週期/相容性測試與未解鎖序問題有明確結論 |
+| W2 | FS 與 Storage 底層抽象 | FS backend、aggregate quota、CAS/Graph storage adapters、Storage Fabric placement/migration contracts | 不再以不穩定 path reopen 當安全邊界；容量/lease/GC 一致 |
+| W3 | Graph-native 執行與應用生命週期 | Graph/CAS/Registry/Supervisor 整合、loader、版本切換、隔離邊界設計 | immutable plan、rollback、資源/權限/關閉行為可驗收 |
+| W4 | Presentation 完整軟體鏈 | Scene/Asset/CPU render、Window/Theme/Text/Accessibility/Input/Audio、資源仲裁 | 完整 fake/replay 資料流與降級/恢復行為可驗收 |
+| W5 | Unified AI clean-room 建置 | U0–U8 逐包完成，成為 graph-native app | 神經、學習、記憶、模型適配、生命週期與 UI 均有獨立契約 |
+| W6 | 轉譯與相容層軟體工程 | Guest/Host ABI、HLE/syscall、DBT、GPU/Audio/Input/Storage adapters、Device Backend | 各層語意、權限、資源、失敗回退及 conformance 通過 |
+| W7 | 虛擬整合與系統驗收 | E0/E1 可重現整合、故障注入、回滾、效能基線、release audit | 獨立 VM 核准與完整驗收報告；不依賴日用主機硬體 |
+| W8 | 專用設備 Bring-up / Early OS | 真實 boot、device lifecycle、核心/顯示/輸入/音訊/儲存最小閉環 | 新設備、新核准、分階段硬體安全驗收；最後才可宣稱 Early OS |
 
-## 6. 子系統路線
+**依賴關係：** W0 → W1 → W2 → W3；W3 與 W4 的軟體契約可在部分依賴滿足後交錯，但 W5 依賴 W3/W4；W6 依賴 W1 並消費 W2/W3/W4 的契約；W7 依賴 W0–W6；W8 依賴 W7 與獨立核准。W4 的 OS 優先權與 Presentation 基礎模型已提前完成，不代表 W4 全部完成。
 
-### A. Mainspace 核心與硬體安全
+---
 
-- 保持 A 級硬體保護：日用主機不承擔實驗風險。
-- 允許靜態審查、純函式、mock syscall boundary、文件與編譯。
-- 不允許真實 guest、KVM、namespace/mount/Landlock kernel integration、裝置節點、ioctl、GPU/DRM、實體音訊/顯示、DMA、VFIO、磁碟破壞性操作。
-- 未來 VM 必須 disposable image、CPU/RAM/IO/process/time 硬限制、無硬體 passthrough。
-- L5 的 PID namespace、cgroup 資源限制、kernel integration 仍是缺口；不得把目前 mock 測試說成隔離已驗證。
+## 3. 唯一工作包總表（目前狀態與先後）
 
-### B. Graph-native Application
+### W0 — 治理、安全與事實基線
 
-已完成軟體階段：
-- Graph node / typed relation / immutable ExecutionPlan。
-- CAS sharded catalog、lazy metadata resolution、lazy artifact activation。
-- CAS root pinning、GC、runtime lease、crash-durable metadata。
-- Application Registry、版本固定、active pointer、rollback。
-- Graph Application Supervisor、in-process lifecycle。
+| ID | 工作包 | 狀態 | 後續/放行條件 |
+|---|---|---|---|
+| W0.1 | A 級主機安全政策與禁止清單 | ACCEPTED（政策決策）；M0 入口盤點仍 PARTIAL | 完成全 repo shell/test/subprocess/indirect entry audit |
+| W0.2 | 測試風險分級與安全命令白名單 | PARTIAL | 固定 E0/E1/E2/E3 測試清單；tests/l5 永不列入日用主機 |
+| W0.3 | import/call/data/lifecycle/resource/security 六類依賴圖 | PARTIAL | 補齊動態呼叫、callback、持久化、資源與安全邊 |
+| W0.4 | 文件治理與唯一主計畫 | IN PROGRESS（本版建立） | 子計畫降級為技術細節，所有工作包納入本表 |
+| W0.5 | 公開版本準備 | BLOCKED | 第三方授權盤點、完整 secret scan、工作目錄審查、release gate |
 
-仍未完成：
-- 正式通用二進位/語言載入器。
-- OS process isolation、資源控制與 VM 驗證。
-- catalog 多層索引、快取淘汰、跨主機一致性、簽章與 schema migration。
+### W1 — 核心契約、所有權、同步與模組邊界
 
-### C. Presentation System
+| ID | 工作包 | 狀態 | 後續/放行條件 |
+|---|---|---|---|
+| W1.1 | G0 Supervisor/GraphSupervisor 模組邊界 | ACCEPTED（既有入口保留） | 後續相容性持續回歸 |
+| W1.2 | B2.1 HandleTable state/generation/lease | IMPLEMENTED + TESTED | 補齊 golden ABI 與所有 P0 覆蓋證據 |
+| W1.3 | B2.2 namespace/tenant/persona ownership | IMPLEMENTED + TESTED | 持續負向權限回歸 |
+| W1.4 | B2.3 object reference ledger/finalizer ownership | IMPLEMENTED + TESTED | finalizer failure/retry 與 cross-owner regression |
+| W1.5 | B2.4 Gate operation leases | IMPLEMENTED + TESTED | ABI compatibility gate |
+| W1.6 | B2.5 bounded Job drain/revocation | IMPLEMENTED + TESTED | shutdown/race regression |
+| W1.7 | B2.6 fail-closed Policy/Gate enforcement | IMPLEMENTED + TESTED | 未知 policy/exception 持續 fail closed |
+| W1.8 | B2.7 service finalizer/MemService accounting | IMPLEMENTED + TESTED | accounting reconciliation |
+| W1.9 | B2.8 synchronization/race/fault tests | PARTIAL/TESTED（第一輪完成） | ResMgr child-manager/跨程序/ABI golden 尚有缺口 |
+| W1.10 | B2.9 OPEN rollback / B2.10 least privilege / B2.11 callback lock boundary / B2.12 bounded FS I/O | IMPLEMENTED + TESTED（指定軟體測試） | 不代表 FS path boundary 安全 |
+| W1.11 | ResMgr child-manager ownership、callback 外移、lock order、跨程序協定 | BLOCKED / NEXT | 先明確 snapshot/2-phase commit/lease，再拆分 B3 |
+| W1.12 | B2 ABI golden compatibility K01–K05 | OPEN | Gate bytes/IDs/rights/errors/legacy callers 全部固定 |
+| W1.13 | Module extraction B0–B7 | DEFERRED | 僅在 W1.9–W1.12、依賴圖與相容測試完成後，按批拆分；不可大規模搬檔 |
+| W1.14 | G0 Mainspace ownership audit / FS Object / lock-order follow-up | PARTIAL | 完成跨程序 ownership、callback、path-level lock 與 lifecycle owner 清單 |
 
-已完成軟體參考：
-- Presentation contracts。
-- Graph vocabulary。
-- 新增 OS critical > Presentation continuity > ordinary applications 的服務級資源優先權規格；顯示需保留最低自持資源與 last-known-good 狀態。
-- bounded SceneGraph → DrawCommands。
-- MockAudioSink、voice budget、priority、ducking。
+> **既有實作先於契約凍結的注意事項：** SF2–SF4 的純記憶體 planner/reservation/migration simulator 已存在，但 SF1 domain schema 仍標為 SPECIFIED。這些程式先視為可用原型；W2.8 必須核對 schema/version/UNKNOWN provenance，W2.9–W2.11 才能完成正式契約對齊與 ACCEPTED，不可因程式已存在而跳過 SF1。
 
-待辦依賴順序：
-1. P1 純軟體 Resource Priority Arbiter 已完成（合成壓力輸入、分級預算、遲滯與恢復；不呼叫 OS scheduler）。
-2. P2 Presentation Supervisor 軟體模型已完成：last-known-good SceneFrame、system fallback surface、bounded/coalescing frame queue、App stall/recovery。
-3. P3 軟體 frame lifecycle/deadline 與 priority-inversion 模擬已完成：有界工作佇列、deadline miss/expired/deferred 分類、每 App 最新 frame coalescing、合成 priority inheritance；P1/P2/P3 聚焦回歸 42 passed。見 records/PRESENTATION_P3_FRAME_DEADLINE_2026-12-05.md。
-4. P4a 多資源預算模型已完成：CPU time、memory capacity/bandwidth、storage bandwidth/IOPS/queue slots、network bandwidth；依 contention domain 保留 OS/Presentation minimum，剩餘依優先級與同級公平分配；儲存/記憶體/網路壓力進入 P1 壓力狀態機。聚焦回歸 57 passed。見 records/PRESENTATION_P4A_MULTI_RESOURCE_BUDGET_2026-12-05.md。
-5. P4b synthetic/replay metrics provider 與 versioned dry-run decision stream 已完成：同一 snapshot 串接 P1/P4a/P2/P3；domain pressure、resource allocation、CPU class budget、presentation continuity 與 scheduler 結果均可追溯；bounded trace 有 overflow/drop accounting。聚焦回歸 71 passed。見 records/PRESENTATION_P4B_REPLAYABLE_DECISION_PIPELINE_2026-12-05.md。
-6. Asset schema / CAS asset loader / license provenance。
-7. CPU-only in-memory rasterizer（先定 pixel format、clipping、z-order、transform、font/text boundary）。
-8. Theme / design token / typography / motion system。
-9. Window & workspace state manager。
-10. Semantic tree navigation / accessibility contract。
-11. Input routing integration。
-12. Mock timing/streaming tests。
-13. 真實 display/audio backend 僅在未來 VM/設備策略通過獨立安全閘門後評估。
+### W2 — FS、Storage、Memory 與 Resource Fabric
 
-### D. Unified AI Mainspace
+| ID | 工作包 | 狀態 | 後續/放行條件 |
+|---|---|---|---|
+| W2.1 | FS-C0 RootCapability/FileDescription/backend contract | SPECIFIED | finalizer owner、錯誤表、鎖序與 injection API 審查 |
+| W2.2 | FS-C1 pure in-memory MockFsBackend | IMPLEMENTED + TESTED（9 focused tests） | 僅 mock；不得宣稱 OS FS 安全 |
+| W2.3 | FS-C2 FsService backend injection | BLOCKED / NEXT | 先解決 W1.11 finalizer ownership/lock order；PathBased backend 僅相容層 |
+| W2.4 | FS-C3 aggregate quota reservation ledger | NOT STARTED | concurrent reserve/commit/release、rollback、idempotency |
+| W2.5 | FS-C4 LinuxOpenAt2Backend code + mock syscall contract | DEFERRED | 僅在安全審查後寫程式；日用主機不做真實 syscall/kernel test |
+| W2.6 | FS-C5 disposable VM kernel validation | BLOCKED / approval required | 新核准、一次性 VM、無 passthrough |
+| W2.7 | SF0 Storage Fabric static audit | ACCEPTED（限定範圍） | 新發現更新研究紀錄 |
+| W2.8 | SF1 Storage domain contracts | SPECIFIED | schema/version/UNKNOWN provenance review |
+| W2.9 | SF2 inventory/placement planner | IMPLEMENTED + TESTED（in-memory） | 加入更多 stale snapshot/failure property tests |
+| W2.10 | SF3 capacity reservation/accounting | IMPLEMENTED + TESTED（in-memory） | 與 ResMgr accounting contract 對齊 |
+| W2.11 | SF4 migration transaction simulator | IMPLEMENTED + TESTED（in-memory） | 補足 fault matrix/lease-drain evidence |
+| W2.12 | SF5 CAS/Graph integration design | SPECIFIED | 依 CAS roots/pins/leases/GC/Registry snapshots 審查 |
+| W2.13 | SF6 read-only device observation contract | SPECIFIED / GATED | 僅 fixture；真實觀測需逐來源核准 |
+| W2.14 | SF7 ordinary/expert storage UI model | SPECIFIED | 等 Presentation Window/Accessibility contracts |
+| W2.15 | SF8 disposable VM storage validation | BLOCKED / approval required | 禁止接近日用主機實體磁碟 |
+| W2.16 | 多裝置 CAS、durability、flush/barrier、snapshot/COW/replica integration | NOT STARTED | 依 W2.12 與 W3 CAS/Registry contract；先虛擬後端 |
+| W2.17 | Memory Manager software contracts（六個 memory pools、reserve/commit、overcommit、reclaim ladder、zram/swap projection、OOM/freeze、latency-critical） | IMPLEMENTED + TESTED（軟體模型） | 對照 design/06-memory；不得宣稱 cgroup/kernel reclaim、真實 swap/zram 裝置或 VM balloon 已整合 |
+| W2.18 | Memory/Resource Fabric integration（ResMgr accounting、CPU/RAM/IO budget、memory pressure/PSI、reclaim decision trace） | PARTIAL | 依 W1.11 ResMgr ownership 與 W4 resource decision pipeline；host metrics 只可走核准來源 |
+| W2.19 | Hardware health/telemetry source policy（PSI、hwmon、EDAC、SMART/NVMe、DAMON、provenance/freshness/confidence） | PARTIAL / GATED | fixture-first；live sysfs/SMART/DAMON 來源逐項核准，未知值保持 UNKNOWN |
+| W2.20 | VM memory/balloon/huge pages/GPU VRAM physical accounting | NOT STARTED / GATED | 依 W6 Device Backend 與 W7 VM approval；日用主機不做實驗 |
 
-依 `plans/UNIFIED_AI_MAINSPACE_MIGRATION.md` 的 U0–U8 執行。原專案只作來源研究；不得整庫複製。先把狀態、生命週期、神經核心、學習、記憶、模型適配拆成不同工作包，逐個完成依賴與契約審查。
+### W3 — Graph-native Runtime 與應用生命週期
 
-### E. Mainspace Storage Fabric
+| ID | 工作包 | 狀態 | 後續/放行條件 |
+|---|---|---|---|
+| W3.1 | Typed Graph / immutable ExecutionPlan / lazy expansion | IMPLEMENTED + TESTED | 擴大 ABI/range/loader conformance |
+| W3.2 | CAS catalog/pinning/GC/runtime lease/durable metadata | IMPLEMENTED + TESTED（軟體層） | 跨程序與 crash consistency 持續驗收 |
+| W3.3 | Application Registry/version/active pointer/rollback | IMPLEMENTED + TESTED | 多程序與 atomic publication review |
+| W3.4 | Graph Application Supervisor | IMPLEMENTED + TESTED（in-process） | 不可稱 OS process manager |
+| W3.5 | Graph/CAS/Registry/Handle/Capability trust binding | PARTIAL | 把 Handle/Rights/Policy/ExecutionPlan/Artifact hash 串成完整授權鏈 |
+| W3.6 | 通用語言/二進位 loader 與 artifact verification | NOT STARTED | 依 W3.5；先純軟體與簽章/manifest contract |
+| W3.7 | 真正 OS process isolation/resource enforcement | NOT STARTED / GATED | 不在日用主機整合；先定義 VM/process boundary |
+| W3.8 | legacy filesystem/path projection compatibility | NOT STARTED | 依 Graph identity/registry 與 FS backend |
+| W3.9 | Graph/Registry/CAS multi-process recovery、index/cache eviction、schema migration | PARTIAL | 補 crash/fault matrix 與版本回復 |
+| W3.10 | Legacy OS Runtime lifecycle：boot/shutdown、session、suspend/resume、wire service ownership、CLI/Web UI adapters | IMPLEMENTED + TESTED（多數軟體模組）；整體整合 PARTIAL | 保留 runtime.supervisor.Supervisor；GraphApplicationSupervisor 不可取代；端到端 recovery/side-effect audit 進 W7 |
+| W3.11 | Observability：events/metrics/diagnostics/journal/decision trace/health state | IMPLEMENTED + TESTED（軟體層） | 跨子系統 schema、容量上限、敏感資料遮罩與 crash recovery 仍需整合驗收 |
 
-依 `docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md` 與 `plans/MAINSPACE_STORAGE_FABRIC_PLAN.md` 執行 SF0–SF8。目標是使用者面對統一虛擬儲存空間、OS 主動做可解釋的資料配置；底層仍保留實體裝置與故障域邊界。第一階段只做靜態審查、純記憶體 inventory/planner/migration simulation。不得自動接管、格式化、分割、RAID、條帶化或搬移日用主機上的實體磁碟資料。
+### W4 — Presentation / Audio / Input / Accessibility
 
-### F. Translation & Hardware Bring-up
+| ID | 工作包 | 狀態 | 後續/放行條件 |
+|---|---|---|---|
+| W4.1 | P0 contracts/Graph vocabulary/Scene/Audio policy | IMPLEMENTED + TESTED（資料契約） | 持續版本相容 |
+| W4.2 | P1 Resource Priority Arbiter | IMPLEMENTED + TESTED（synthetic） | 接入 unified decision pipeline 前保持純模型 |
+| W4.3 | P2 Presentation Supervisor/last-known-good | IMPLEMENTED + TESTED（in-memory） | 非 compositor；保留故障模型 |
+| W4.4 | P3 Frame deadline/priority inversion | IMPLEMENTED + TESTED（synthetic） | 真實 scheduler 未驗證 |
+| W4.5 | P4a multi-resource budget | IMPLEMENTED + TESTED（synthetic） | host metrics/cgroups/block IO 未接 |
+| W4.6 | P4b replayable decision pipeline | IMPLEMENTED + TESTED（synthetic/replay） | bounded trace/decision schema 持續版本化 |
+| W4.7 | P5 Asset manifest/CAS loader/license provenance | IMPLEMENTED + TESTED（bounded software path） | decoder/cache/pin lifecycle 未完成 |
+| W4.8 | P6a CPU geometry rasterizer | IMPLEMENTED + TESTED（CPU/in-memory） | 不代表 GPU/display output |
+| W4.9 | P6b clipping/decoder boundary/async asset/fallback/font shaping/color | NEXT | 不接實體裝置；先 fake decoder 與 deterministic fixtures |
+| W4.10 | Theme/design tokens/typography/motion/visual style | NOT STARTED | 依 Asset/Scene/Window contracts |
+| W4.11 | Window Manager/workspace/focus/state restore | NOT STARTED | 依 Scene/Input/Presentation Supervisor |
+| W4.12 | Accessibility semantic tree/navigation/assistive API | NOT STARTED | 與 Window/Input/Text 共用語意節點 |
+| W4.13 | Input normalized events/device identity/replay | PARTIAL（InputRouter 模型） | timestamp/hotplug/device contract + fake provider |
+| W4.14 | Audio engine/format/clock/buffer/mixer/device-loss | PARTIAL（AudioMixer + MockAudioSink） | 完成 fake stream/clock/latency/recovery contract |
+| W4.15 | compositor/display backend integration | NOT STARTED / GATED | 真實 DRM/KMS/GPU 僅未來獨立 VM/設備審查 |
+| W4.16 | Audio/Input real device backend | NOT STARTED / GATED | 真實裝置存取不在日用主機 |
+| W4.17 | UI art/asset creation pipeline, sound, animation, localization | NOT STARTED | 作為 OS Presentation 產品工作流，不得遺漏於純 runtime 計畫 |
 
-- 長期路線依 `plans/MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md` 的 T0–T7 執行。
-- T0–T5 先以靜態盤點、純軟體契約、fake/synthetic 與虛擬裝置推進；現有 `runtime/l5/translator.py` 不得在日用主機執行。
-- T6 專用實驗設備 Bring-up 尚未核准；T7 Early OS Lifecycle 是遠期驗收，不是當前狀態。
-- Translator 不持有任意硬體權限；裝置操作經 Device Broker/Backend、capability 與資源政策。
+### W5 — Unified AI Mainspace clean-room
 
-## 7. 工作包完成定義（DoD）
+| ID | 工作包 | 狀態 | 後續/放行條件 |
+|---|---|---|---|
+| W5.1 | U0 source freeze/module/call/data/lifecycle/resource/security audit | PARTIAL / CURRENT AI NEXT | 逐模組 ledger；未審查項標 UNREVIEWED |
+| W5.2 | U1 State Container contracts/initial implementation | IMPLEMENTED（初版） | 補 revision/snapshot/delta/hash/failure tests |
+| W5.3 | U2 lifecycle/event/task supervisor | NOT STARTED | 依 U1、Graph Supervisor；可取消/關閉/錯誤隔離 |
+| W5.4 | U3 minimal neural core (LIF/SNN) | NOT STARTED | 依 U1/U2；step/reset/time semantics reproducible |
+| W5.5 | U4 learning vs memory causal separation | SPECIFIED / PARTIAL | LearningEvent/MemoryRecord/parameter update contract + causal tests |
+| W5.6 | U5 model/provider adapters | NOT STARTED | capability/resource limits、可撤銷、故障隔離 |
+| W5.7 | U6 graph application packaging | NOT STARTED | 依 W3 Registry/Graph Supervisor |
+| W5.8 | U7 Presentation integration | NOT STARTED | 依 W4 Window/Scene/Input/Audio/Accessibility |
+| W5.9 | U8 integration/controlled validation | BLOCKED by U0–U7 | VM 另行核准 |
+| W5.10 | 原版資料/權重/checkpoint/user memory migration | DEFERRED | 獨立 schema/consent/security review；不得默認匯入 |
 
-每個工作包必須交付：
-1. 唯一 ID、負責範圍、非目標。
-2. 上游依賴與下游使用者。
-3. 公開資料契約/API/schema 與版本。
-4. 正常、失敗、取消、重試、關閉路徑。
-5. 資源上限與安全能力需求。
-6. 單元測試、負向測試、契約測試；需要時加整合測試。
-7. 驗收命令與實際結果。
-8. 未完成項、風險、回退方式。
-9. 研究來源、決策、實作 commit/檔案追溯。
-10. 明確標記：RESEARCH / SPECIFIED / IMPLEMENTED / TESTED / INTEGRATED / VERIFIED。
+### W6 — Translation / Compatibility / Device Backend
 
-沒有上述資訊，不得標成完成。
+| ID | 工作包 | 狀態 | 後續/放行條件 |
+|---|---|---|---|
+| W6.1 | T0 static implementation/support matrix audit | ACCEPTED（限定範圍） | 發現更新 audit |
+| W6.2 | T1-A Guest/Host ABI/Handle/Buffer/Error/Capability/Trace contract | SPECIFIED Draft 0.1 | 審查未決項；純資料實作 |
+| W6.3 | T1-B pure-data descriptor validation + conformance tests | NOT STARTED / NEXT | 不接真實 Guest、process_vm、seccomp |
+| W6.4 | T1-C Guest memory broker/wire encoding/async semantics | NOT STARTED | 先設計 bounded copy/lease/generation |
+| W6.5 | T2 HLE API inventory + fake services | NOT STARTED | Linux/Win32 分開列版本/語意 |
+| W6.6 | T2 syscall→Gate software translator | NOT STARTED | 先純資料 decode/encode + in-memory Gate fake |
+| W6.7 | T2 semantic/error/handle/thread/time/resource mapping | NOT STARTED | unknown operation fail-closed |
+| W6.8 | T3 external DBT engine evaluation/conformance harness | NOT STARTED | 不先自研通用 DBT |
+| W6.9 | T3 ISA bridge, code cache, relocation, exception/unwind/TLS | NOT STARTED | 依 T1/T2 與成熟引擎評估 |
+| W6.10 | T4 GPU API/command validation/feature capability | NOT STARTED | synthetic command stream first |
+| W6.11 | T4 Audio/Input/Storage adapter schemas | NOT STARTED | 消費 W2/W4 契約 |
+| W6.12 | T5 Device Broker/Backend lifecycle/capability/queue/fence/reset | NOT STARTED | 無任意裝置權限；fake/virtual devices |
+| W6.13 | T5 virtual device integration and replay | NOT STARTED | 先 E0，再經核准 E1 |
+| W6.14 | T6 dedicated hardware bring-up | BLOCKED / NOT AUTHORIZED | 新設備、新核准、風險評估 |
+| W6.15 | T7 Early OS Lifecycle Gate | DEFERRED / FUTURE | boot、核心資源、storage、display/input/audio、app lifecycle 最小閉環 |
 
-## 8. 變更控制
+### W7 — 系統整合、驗收與發布
 
-- 每次只推進一個可驗收工作包；跨模組變更需先更新依賴圖。
-- 契約變更必須同步更新消費者清單、遷移策略與回歸測試。
-- 不允許用一個「整合」工作包包住多個尚未驗證的子系統。
-- 不允許未盤點依賴就重命名、搬移、刪除模組。
-- 不自動 commit/push。
-- 研究證據與實作紀錄分開保存。
+| ID | 工作包 | 狀態 | 放行條件 |
+|---|---|---|---|
+| W7.1 | 全域 API/schema compatibility matrix | NOT STARTED | 所有公開契約有版本與消費者 |
+| W7.2 | 整合故障注入/取消/重試/回滾/資源耗盡 | PARTIAL（各子系統局部測試） | 跨子系統 deterministic test |
+| W7.3 | E0 全軟體整合 | NOT STARTED | 只用 mock/synthetic/in-memory |
+| W7.4 | E1 disposable VM integration plan | SPECIFIED / approval required | VM profile、資源上限、映像與 teardown |
+| W7.5 | E1 kernel/guest integration | BLOCKED / approval required | 單獨明確核准；無 passthrough |
+| W7.6 | 效能/延遲/記憶體/IO 基線 | NOT STARTED | 先明確 workload、環境、測量方法 |
+| W7.7 | Release audit: license/third-party/assets/secrets/history/tests | BLOCKED | 所有 release blockers 關閉 |
+| W7.8 | Design Preview release acceptance | NOT STARTED | 文件/程式/測試/限制一致 |
 
-## 9. 近期執行順序
+### W8 — 專用硬體與 Early OS
 
-1. 完成目錄與文件分類、連結修正、成熟度標記。
-2. G0 依賴盤點：已發現並修正 legacy/Graph Supervisor 模組路徑衝突；繼續完成 ResMgr、Mainspace Gate、持久化、UI/CLI 邊界。
-3. 按 `plans/MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md` 執行 B0–B7；每批先相容測試再拆分。
-4. 對 Graph/CAS/Registry/Supervisor 做完整回歸與 API 邊界檢查。
-5. 對 Presentation 建立 Asset Pipeline 工作包，再做 CPU renderer。
-6. 對 Unified AI 先完成 U0 來源盤點，凍結來源 commit，逐模組補 ledger。
-7. 只有上述依賴明確後才進行跨子系統整合。
+| ID | 工作包 | 狀態 | 放行條件 |
+|---|---|---|---|
+| W8.1 | 專用實驗設備規格、回復方案與風險評估 | NOT STARTED | 獨立設備，不是日用主機 |
+| W8.2 | Boot/firmware/driver/device lifecycle 最小路徑 | BLOCKED by W8.1 approval | 每個裝置獨立核准與回復策略 |
+| W8.3 | Storage device backend / durability / recovery | BLOCKED | 不碰使用者日用資料 |
+| W8.4 | Display/compositor/input/audio hardware backend | BLOCKED | OS critical 與 presentation continuity 先驗收 |
+| W8.5 | CPU/memory/resource manager hardware integration | BLOCKED | 資源保留、壓力恢復與故障降級 |
+| W8.6 | Early OS lifecycle acceptance | DEFERRED | 真實設備可啟動、管理資源、顯示自持、執行受控應用、可恢復/回滾 |
+
+---
+
+## 4. 現在真正的下一步（全專案只允許一個主工作包）
+
+**NEXT = W1.11：ResMgr child-manager ownership / callback / lock-order contract closure。**
+
+理由：
+1. B2.11 已把部分 callback 移出 ResMgr 全域鎖，但 Migration 自訂 copier 仍被 facade 拒絕，兩階段協定尚未完成。
+2. 子管理器公開屬性可能繞過 ResMgr 序列化；不先釐清 owner/snapshot/commit，就不能安全拆分 B3。
+3. FS-C2 的 FileDescription finalizer/backend injection 依賴清楚的生命週期 owner 與鎖序，因此被 W1.11 阻擋。
+4. W1.12 ABI golden tests 是 W1 放行的另一個必要條件；可在 W1.11 設計完成後同波次處理，但不得跳過。
+5. 模組拆分 B0–B7 必須等待這些契約與依賴證據，不可先搬檔再補規格。
+
+**W1.11 完成後順序：**
+- W1.12 B2 ABI golden compatibility + W1.9 剩餘 concurrency/fault matrix。
+- W1.13 按 B0→B1→B2→B3→B4→B5→B6→B7 的已審查批次拆分；若某批依賴未滿足就停在該批，不整批一次搬移。
+- W2.1–W2.4 FS backend integration + quota；Storage SF1–SF5 按契約/測試補強，可與 FS 純軟體工作在依賴允許時平行。
+- W3.5 Graph/Handle/Capability trust binding，再進 loader/process isolation。
+- W4.9 Presentation P6b，接著 Window/Theme/Accessibility/Input/Audio fake stream。
+- W5.1 Unified AI U0 完整來源稽核；U1 補強後依序 U2→U3→U4→U5→U6→U7→U8。
+- W6.3 T1-B 純資料實作，再依序 T1-C→T2→T3→T4→T5。
+- W7 全域整合與 release audit。
+- W8 只有在全前置條件與新核准成立後才開始。
+
+---
+
+## 5. 專項文件登錄表（確保沒有遺漏或雙重排程）
+
+以下文件仍保留原內容，但權限改為本表指定用途；狀態與順序以本主計畫為準。
+
+| 現有文件 | 主計畫接管的工作包 | 文件今後用途 |
+|---|---|---|
+| HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md | W0.1–W0.2、W7.4–W7.5、W8 | A 級政策細節、E0–E3 分級與安全驗收；M0 仍未完成 |
+| IMPLEMENTATION_DEPENDENCY_MAP.md | W0.3、所有波次依賴 | 六類依賴的證據地圖；不得自行排程 |
+| MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md | W1.1、W1.11–W1.13 | B0–B7 拆分細節；未放行前不做 broad extraction |
+| MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md | W1.2–W1.10、W1.12 | B2 契約、ownership、handle、policy、lifecycle 細節 |
+| MAINSPACE_B2_REGRESSION_MATRIX.md | W1.2–W1.12 | B2 測試案例與 release gate |
+| MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md | W2.1–W2.6 | FS-C0–C5 技術設計與 VM 限制 |
+| MAINSPACE_STORAGE_FABRIC_PLAN.md | W2.7–W2.16 | SF0–SF8 技術細節；SF2–SF4 已有實作 |
+| MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md | W6.1–W6.15 | T0–T7 技術細節與安全 gate |
+| UNIFIED_AI_MAINSPACE_MIGRATION.md | W5.1–W5.10 | U0–U8 來源 ledger、clean-room 遷移細節 |
+| design/13-roadmap.md | W3–W8 的產品願景對照 | 原始 Phase 0–7 是歷史產品路線，不作當前全域排程 |
+| docs/GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md | W3 | Graph-native 架構規格 |
+| docs/PRESENTATION_SYSTEM_ARCHITECTURE.md | W4 | Presentation 正式架構規格 |
+| docs/SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md | W0.1、W4.2–W4.6 | OS/Presentation/App 優先權不變式 |
+| docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md | W2.7–W2.16 | Storage Fabric 架構規格 |
+| docs/TRANSLATION_ABI_BOUNDARY_CONTRACT.md | W6.2–W6.4 | Guest/Host ABI 邊界規格 |
+| docs/PROJECT_DOCUMENTATION_GOVERNANCE.md | W0.4 | 文件分區與成熟度語意 |
+| research/IMPLEMENTATION_GAP_REPORT.md | W0.3、W3–W8 | 設計/實作差距來源；定期對照本表 |
+| research/MAINSPACE_CODE_AUDIT_2026-12-05.md | W0.1、W1、W6 | 安全與程式碼缺口證據 |
+| research/HARDWARE_ACCESS_INVENTORY.md | W0.1、W6、W7、W8 | 硬體存取入口證據 |
+| research/MAINSPACE_TRANSLATION_AND_HARDWARE_T0_AUDIT_2026-12-05.md | W6.1 | T0 靜態盤點證據 |
+| research/MAINSPACE_STORAGE_FABRIC_SF0_AUDIT_2026-12-05.md | W2.7 | SF0 靜態盤點證據 |
+| research/MAINSPACE_FS_OBJECT_SERVICE_AUDIT_2026-12-05.md | W1.10–W2.3 | FS/Object 現況證據 |
+| research/RESMGR_LOCK_ORDER_AUDIT_2026-12-05.md | W1.11 | ResMgr lock/callback 證據 |
+| research/MAINSPACE_STATIC_IMPORT_MAP_2026-12-05.md | W0.3、W1.13 | import/data/lifecycle 邊界證據 |
+| research/unified_ai/SOURCE_MANIFEST.md | W5.1 | 原版來源 commit/path 清單 |
+| records/ | 對應所有工作包 | 唯一完成事實與驗收證據，不另立計畫 |
+
+若新增任何 plan/spec/research/record，必須同時更新本登錄表或明確標記為不屬於執行路線。不得留下未被主計畫接管的有效計畫。
+
+---
+
+## 6. 原始設計 Phase 0–7 與新主序列的對照
+
+design/13-roadmap.md 保留原始產品方向，但它不是目前實作順序。對照如下：
+
+| 原始設計階段 | 現在由哪些工作包承接 | 必要修正 |
+|---|---|---|
+| Phase 0 打樁/契約/顯示骨架 | W0、W1、W3、W4 | 不可把 Linux kernel config、真實 KVM 或硬體自檢當日用主機首階段 |
+| Phase 1 FS/Mem/Gate/Sticky | W1、W2 | 先完成 ownership、quota、backend 與安全邊界 |
+| Phase 2 資源自治/儲存/記憶體 | W1、W2、W4 | 以 synthetic/in-memory 驗證，再逐步整合 |
+| Phase 3 Wine/HLE | W6.5–W6.7 | HLE 語意與隔離先於實際應用相容性承諾 |
+| Phase 4 L5 | W0、W6、W7 | L5 kernel integration 僅未來 VM/專用環境核准 |
+| Phase 5 Decomposer/DBT | W6.8–W6.9 | 先評估成熟 DBT，不把 trap 插入等同可執行翻譯 |
+| Phase 5.5 AI 顧問 | W5.5、W5.6（U4/U5） | AI 建議不得直接取得系統/硬體權限 |
+| Phase 5.6 AI 工作界面/契約生成 | W1.12、W3.5、W5 | 依實際 ABI/schema 建立生成器，不提前假設 catalog 完整 |
+| Phase 5.7 硬體能力帳 | W0、W2.13、W6、W8 | 未量測能力標 UNKNOWN/DECLARED，不讀取未核准硬體來源 |
+| Phase 6 跨 ISA | W6.8–W6.9 | 成熟引擎與 conformance 先於效能目標 |
+| Phase 7 L4/KVM/VFIO | W6.12–W8 | 最後且不在日用主機；VFIO passthrough 需獨立核准 |
+
+原始 Roadmap 的性能數字、啟動時間、FPS、cycles 等均屬目標假設；除非有指定硬體、工作負載、測量方式與可重現結果，不得當成已達成承諾。
+
+---
+
+## 7. design/ 原始卷冊覆蓋索引
+
+每一卷都已映射到主工作包，避免只追蹤新建立的專項計畫而漏掉原始 OS 設計：
+
+| 設計卷 | 主計畫承接位置 | 追蹤重點 |
+|---|---|---|
+| 01 Principles | 全域限制 1.2–1.3、W0–W8 | 不變式、使用者體驗與安全優先權 |
+| 02 Layers | W3、W6、W8 | L1–L5 邊界、VM/guest 與硬體層級 |
+| 03 Mainspace | W1、W3 | Object/Handle/Job/namespace、主空間執行語意 |
+| 04 Resources | W1、W2.18–W2.19、W4 | 容量恆等式、ResMgr、感測與決策記錄 |
+| 05 Storage | W2.1–W2.16 | CAS、分層、快照、GC、遷移、故障域 |
+| 06 Memory | W2.17–W2.20 | 六個池、reserve/commit、reclaim、zram/swap、OOM、VM/GPU memory |
+| 07 Adapter | W6 | HLE、syscall、binary translation、GPU/Audio/Input/Storage adapters |
+| 08 Kernel | W0、W6、W7、W8 | kernel feature boundary、L5、namespace、Landlock、seccomp |
+| 09 Contract | W1、W6 | Gate ABI、method/error/rights compatibility、translation wire contract |
+| 10 Security | W0、W1、W3、W6、W7 | trust、policy、capability、sandbox、fail-closed、audit |
+| 11 Runtime | W3、W4、W7 | supervisor、session、display/input、scheduler、suspend/resume、health |
+| 12 Components | W3、W4、W6 | 元件責任與依賴，不允許跨邊界暗中持有權限 |
+| 13 Roadmap | 本文件第 6 節 | 原始 Phase 0–7 與目前 W0–W8 的對照 |
+| 14 Observability | W3.11、W7 | diagnostics/events/metrics/journal/miss heatmap/trace |
+| 15 Risks | 所有工作包 DoD 與 W7/W8 gates | 風險、回退、失效模式、測試邊界 |
+| 16 Glossary | 文件治理與所有契約 | 統一術語，不另立執行工作 |
+| 17 Agent Surface | W3、W5、W6 | AI advisor、bindings/catalog/manifest/trial/decomposer 的權限邊界 |
+| 18 Hardware | W0、W2.19–W2.20、W6、W8 | hardware ledger、capability inventory、device lifecycle |
+| 19 Runtime Lifecycle | W3.10、W7、W8 | 啟停、復原、版本切換、Early OS lifecycle |
+
+## 8. 不得遺漏的跨系統驗收清單
+
+在 W7 整合前逐項關閉：
+
+- [ ] Boot、shutdown、crash recovery、safe mode、rollback。
+- [ ] Mainspace Object/Handle/Job/Policy/Finalizer ownership 與 cross-job/tenant/persona 隔離。
+- [ ] Gate ABI golden bytes、method IDs、rights bits、error codes、legacy API compatibility。
+- [ ] ResMgr reservation/commit/release/accounting、callback lock boundary、跨程序一致性。
+- [ ] FS RootCapability、stable FileDescription、aggregate quota、path traversal/TOCTOU、finalizer close-once。
+- [ ] CAS durability、atomic metadata publication、root pin/lease/GC、snapshot/COW、schema migration、crash recovery。
+- [ ] Storage placement/failure domain、容量保留、遷移 transaction、驗證/rollback、UNKNOWN telemetry。
+- [ ] Graph dependency closure、version pinning、artifact hash/trust、loader、registry atomic switch、GC roots。
+- [ ] Graph Application Supervisor 與 OS Runtime Supervisor 分離；process isolation 不可由 in-process model 冒充。
+- [ ] OS CPU/RAM/IO/thread budgets、pressure transitions、recovery、OOM/degradation policy。
+- [ ] Memory reserve/commit、overcommit、六個 memory pools、reclaim levels、zram/unified swap、pagefile projection、OOM victim/freeze、latency-critical protection。
+- [ ] Hardware health/telemetry provenance、freshness、confidence、UNKNOWN handling、decision journal、diagnostic/event/metric retention and redaction。
+- [ ] Presentation last-known-good、frame deadline、window/workspace、theme/typography、asset decoder/license、animation。
+- [ ] Input focus/grab/timestamp/hotplug/accessibility semantic tree。
+- [ ] Audio format/clock/latency/buffer/mixer/ducking/device loss。
+- [ ] GPU command validation、capability negotiation、fence/reset/device loss；不宣稱 GPU 支援直到後端驗證。
+- [ ] Unified AI State、neural dynamics、learning update、memory records/retrieval、model adapters、lifecycle cancellation/resource isolation。
+- [ ] Translator ABI、buffer/handle/error/capability mapping、thread/TLS/signal/time semantics、deterministic trace。
+- [ ] HLE/syscall/DBT/GPU/audio/input/storage adapters 的版本與 conformance matrix。
+- [ ] Device Broker grant/revoke、queue/fence/cancel/reset/quiesce/shutdown。
+- [ ] 資安：default-deny、unknown fail-closed、secret handling、provenance、license、audit trace。
+- [ ] 測試分層：pure/mock、synthetic/replay、VM kernel integration、專用硬體，證據不可互相替代。
+- [ ] 視覺美術、音效、動態效果、字型、無障礙與本地化作為正式產品工作流驗收。
+
+---
+
+## 9. 變更控制
+
+1. 每次只推進一個可驗收工作包；同波次平行工作必須先確認沒有共用 mutable owner/lock。
+2. 新增工作包先分配全域 ID、依賴、驗收與主計畫位置，再建立專項文件。
+3. 子計畫不得把自己的「下一步」覆蓋本文件的 NEXT；如有新證據，先提案更新主計畫。
+4. 工作包完成時同步更新本文件、PROJECT_STATUS.md、對應 records/README.md；研究發現同步更新 research index。
+5. 修改契約時同步更新消費者、版本、遷移策略、golden tests 與 dependency map。
+6. 不得未盤點依賴就搬移/刪除/重命名模組。
+7. 不得把 mock/synthetic 結果升格為 kernel/hardware verified。
+8. 不自動 commit/push；不改寫 Git 歷史、不更改 Repository 可見性。
+
+## 10. 本次整併紀錄
+
+本次只統一計畫權威與排序、建立文件登錄表及跨系統驗收清單；不刪除子計畫、不搬移 runtime、不執行測試或硬體操作。既有工作包狀態依截至 2026-12-05 的文件與紀錄整理，遇到舊文件狀態衝突時以本表的明確證據與成熟度標籤為準，後續須逐項核對。

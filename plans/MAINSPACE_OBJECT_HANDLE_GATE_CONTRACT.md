@@ -1,5 +1,8 @@
 # B2 — Mainspace Object / Handle / Gate Contract
 
+
+> **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
+
 **Status:** Design proposal; not yet implemented  
 **Date:** 2026-12-05  
 **Compatibility:** Preserve Gate IDs, Method IDs, rights bit values, GateCall/GateResult wire layout and existing MsError numeric values.

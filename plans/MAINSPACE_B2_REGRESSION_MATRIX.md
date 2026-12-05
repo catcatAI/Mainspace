@@ -1,5 +1,8 @@
 # B2 — Object / Handle / Gate Regression Matrix
 
+
+> **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
+
 **Status:** Required test plan; cases are not yet implemented unless marked existing.  
 **Rule:** Pure in-memory and temporary-directory tests only. No real device, kernel, VM or hardware access.
 

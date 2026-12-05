@@ -1,5 +1,8 @@
 # Unified-AI-Project — Mainspace 原生重建與遷移計畫
 
+
+> **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
+
 - 建立日期：2026-12-05
 - 狀態：架構原則已確立；來源只讀初勘完成；尚未搬入原始碼、權重或執行資料
 - 來源：獨立的 Unified-AI-Project 研究倉庫（唯讀參考）

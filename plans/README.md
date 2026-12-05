@@ -1,28 +1,27 @@
 # 工程計畫（Plans）
 
-本目錄保存工程工作包、執行順序、依賴關係、階段閘門與驗收條件。計畫是未來工作的安排，不是已完成工作的證據。
+本目錄中的計畫文件不再各自構成平行路線。
 
-## 唯一跨子系統路線
+## 唯一權威執行順序
 
-- [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) — 跨子系統主路線、依賴、成熟度、DoD 與近期順序。
-- [IMPLEMENTATION_DEPENDENCY_MAP.md](IMPLEMENTATION_DEPENDENCY_MAP.md) — 模組與工作包依賴地圖。
-- [MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md](MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md) — 舊/新模組邊界、相容入口與分拆順序。
+- [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) — **唯一跨子系統主執行計畫**：全域波次 W0–W8、所有工作包 ID、依賴、成熟度、唯一 NEXT、專項文件登錄表與跨系統驗收清單。所有工作排序以此為準。
+- [IMPLEMENTATION_DEPENDENCY_MAP.md](IMPLEMENTATION_DEPENDENCY_MAP.md) — 六類依賴證據地圖；不自行決定工作順序。
 
-## 子系統與專項計畫
+## 專項技術文件（不得另行排全域順序）
 
-- [HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md](HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md) — A 級硬體安全開發限制。
-- [MAINSPACE_B2_REGRESSION_MATRIX.md](MAINSPACE_B2_REGRESSION_MATRIX.md) — Mainspace B2 工作包回歸矩陣。
-- [MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md](MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md) — RootCapability、FileDescription、Mock/Linux backend 與 quota 路線。
-- [MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md](MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md) — Object、Handle、Gate 的契約工作。
-- [MAINSPACE_STORAGE_FABRIC_PLAN.md](MAINSPACE_STORAGE_FABRIC_PLAN.md) — Storage Fabric SF0–SF8 路線。
-- [UNIFIED_AI_MAINSPACE_MIGRATION.md](UNIFIED_AI_MAINSPACE_MIGRATION.md) — Unified AI clean-room 遷移 U0–U8。
+- [HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md](HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md) — A 級硬體安全政策、E0–E3 分級與安全驗收細節（主計畫 W0/W7/W8）。
+- [MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md](MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md) — B0–B7 模組拆分細節（主計畫 W1.13；未放行前不得 broad extraction）。
+- [MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md](MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md) — Object/Handle/Gate 契約細節（主計畫 W1）。
+- [MAINSPACE_B2_REGRESSION_MATRIX.md](MAINSPACE_B2_REGRESSION_MATRIX.md) — B2 測試案例與 release gate（主計畫 W1）。
+- [MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md](MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md) — FS-C0–C5 技術細節（主計畫 W2）。
+- [MAINSPACE_STORAGE_FABRIC_PLAN.md](MAINSPACE_STORAGE_FABRIC_PLAN.md) — SF0–SF8 技術細節（主計畫 W2）。
+- [UNIFIED_AI_MAINSPACE_MIGRATION.md](UNIFIED_AI_MAINSPACE_MIGRATION.md) — U0–U8 clean-room 遷移細節（主計畫 W5）。
+- [MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md](MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md) — T0–T7 轉譯/裝置/硬體細節（主計畫 W6/W8）。
 
-## 計畫治理
+## 規則
 
-- 每個工作包需列出依賴、非目標、契約、資源上限、測試範圍、驗收結果、風險與回退方式。
-- 狀態只能由程式、測試或可追溯研究更新；計畫中的預期不得冒充完成。
-- 跨計畫衝突由主計畫裁決；子計畫不可自行覆蓋全域安全政策。
-- 已完成工作的證據應移至 [records/README.md](../records/README.md) 所管理的紀錄。
-- 研究觀察應移至 [research/README.md](../research/README.md)，正式架構則更新 docs/ 或 design/。
-
-- [MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md](MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md) — HLE/syscall/DBT、裝置命令適配、Device Backend 與分階段硬體 Bring-up；明確列出 A 級主機邊界。
+1. 專項文件可以描述自己的內部依賴與技術步驟，但不得自行宣告全專案 NEXT。
+2. 任何新增計畫、工作包或里程碑，必須先登錄到主計畫並取得全域 ID。
+3. 專項文件的狀態若與主計畫不同，先核對 records/research 證據，再更新主計畫；不得讓兩套狀態並存。
+4. 已完成工作以 records 為證據；研究觀察以 research 為證據；正式規格以 docs/design 為準。
+5. 主計畫未登錄的文件不得自行成為執行任務。

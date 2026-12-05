@@ -26,3 +26,5 @@
 - `RESMGR_LOCK_ORDER_AUDIT_2026-12-05.md`：ResMgr 全域鎖、子管理器與使用者回呼的鎖序/死鎖風險盤點。
 
 `research/unified_ai/` 保存原版來源 manifest、依 commit 固定的靜態觀察、模組依賴表與遷移證據。
+
+- [MAINSPACE_TRANSLATION_AND_HARDWARE_T0_AUDIT_2026-12-05.md](MAINSPACE_TRANSLATION_AND_HARDWARE_T0_AUDIT_2026-12-05.md) — Adapter/Gate/Graph/Presentation/Audio/Input/Storage/L4/L5 靜態現況盤點與 T1 契約缺口；未執行 runtime 或硬體操作。

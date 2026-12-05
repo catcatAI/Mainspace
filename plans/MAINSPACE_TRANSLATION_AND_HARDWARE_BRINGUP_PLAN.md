@@ -1,5 +1,8 @@
 # Mainspace 轉譯與硬體 Bring-up 計畫
 
+
+> **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
+
 **文件角色：** 長期核心工程子計畫；定義相容轉譯、裝置後端與受控硬體驗證的依賴及安全閘門。  
 **狀態：** SPECIFIED / PLANNED；本文件建立不代表已有轉譯引擎、驅動或硬體驗證。  
 **基準日期：** 2026-12-05  
@@ -35,7 +38,7 @@
 
 ### T0 — 現況盤點與相容目標選定
 
-**狀態：待執行。**
+**狀態：RESEARCH COMPLETE（限定範圍靜態盤點）。** 已檢視 Gate/Mainspace、L5 Translator、Wine wrapper、Decomposer、L4/KVM、Graph Runtime、Presentation/Audio/Input 與 Storage Fabric。發現目前 L5 是有限 syscall mediation/path policy 原型，不是完整 syscall→Gate；Decomposer 尚非 DBT；Wine wrapper 會啟動宿主程序；L4 含直接 KVM open/ioctl 路徑；Presentation/Audio/Input/Storage 主要仍是軟體模型。詳見 [T0 靜態盤點](../research/MAINSPACE_TRANSLATION_AND_HARDWARE_T0_AUDIT_2026-12-05.md)。本輪只讀靜態盤點，未執行 runtime、guest、測試或硬體操作。
 
 產出：
 - 盤點目前 adapter、Gate、Graph Runtime、Registry、Supervisor、Presentation、Storage Fabric 的實際契約與缺口。
@@ -49,7 +52,7 @@
 
 ### T1 — 語意與 ABI 契約
 
-**狀態：待執行；依賴 T0 與 Gate/Object/FS/Memory 契約盤點。**
+**狀態：SPECIFIED（T1-A Draft 0.1 已建立）；待審查與純資料契約實作。**
 
 產出：
 - 版本化 ABI/persona、資料布局、呼叫約定、錯誤模型、時間與同步語意。
@@ -204,8 +207,12 @@ T3 與 T4 可在契約成熟後平行研究，但不得讓任何一方越權操�
 
 截至 2026-12-05：
 - `design/07-adapter.md` 已有 HLE、syscall、二進位翻譯、L4 與 decomposer 的架構構想。
-- 現有 `runtime/l5/translator.py` 是 syscall→Gate 原型，內含 libc/process_vm/seccomp 等真實 OS 邊界；不得在日用主機執行或測試。
+- 現有 `runtime/l5/translator.py` 是有限 Linux syscall mediation/path policy 原型，包含 libc/process_vm/seccomp 等真實 OS 邊界；不是完整 syscall→Gate translator，不得在日用主機執行或測試。
+- `runtime/decomposer.py` 是反組譯/函式分析與 trap 插入原型，尚非可執行 DBT。
+- `runtime/wine.py` 可啟動宿主 Wine 子程序；`runtime/l4.py` 含直接 KVM open/ioctl 路徑；兩者都不在本輪執行範圍。
 - 尚無成熟 DBT 整合、GPU command translator、Audio/Input/Storage device translator 或正式 Device Backend。
 - 尚未完成 kernel integration、VM 驗證或實體硬體 Bring-up。
 
-**下一個實際工作包應是 T0：只讀盤點 adapter/Gate/Graph/Presentation/Storage 的契約與依賴，輸出支援矩陣與缺口；不執行 runtime/l5，不跑 guest，不做硬體探測。**
+**下一個實際工作包是 T1-A：Guest/Host ABI 與 Handle/Buffer Boundary Contract。**
+
+- T1-A Guest/Host ABI 與 Handle/Buffer Boundary Contract 已建立 Draft 0.1：`docs/TRANSLATION_ABI_BOUNDARY_CONTRACT.md`。狀態為 SPECIFIED，尚未實作或凍結 runtime ABI；未決項目明列於文件第 10 節。

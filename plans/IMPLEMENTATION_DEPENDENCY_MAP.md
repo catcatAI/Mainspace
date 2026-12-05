@@ -1,5 +1,10 @@
 # Mainspace 實作依賴地圖
 
+> **治理：** 本文件只記錄依賴證據；全專案排序與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
+
+> **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
+
 本表記錄「誰依賴誰」，不以目錄相鄰或名稱相似推斷依賴。實際依賴分成 Python import、runtime call、資料/schema、生命週期、資源、安全六類。
 
 ## 1. 已確認的主要依賴鏈

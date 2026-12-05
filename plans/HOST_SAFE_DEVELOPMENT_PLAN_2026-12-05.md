@@ -1,5 +1,8 @@
 # Mainspace 主機零實驗風險開發計畫
 
+
+> **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
+
 - 日期：2026-12-05
 - 狀態：計畫（A 級主機保護約束；待執行）
 - 適用範圍：目前日常使用的開發主機

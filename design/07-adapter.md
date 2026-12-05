@@ -332,3 +332,11 @@ KVM
 | 用 stub 假裝成功 | 錯誤延後到無法除錯之處 |
 | 支援 Mach-O | 收益低、格式與執行模型差異大 |
 | 執行期切換人格 | I3 |
+
+## 10. 轉譯與硬體 Bring-up 的工程路線
+
+本卷描述適配技術的架構選型；完整依賴、成熟度與安全閘門以 [轉譯與硬體 Bring-up 計畫](../plans/MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md) 為準。
+
+必須區分 API/ABI HLE、syscall 轉譯、跨 ISA 二進位翻譯、裝置 API/命令流適配、Device Backend 與實體硬體 Bring-up。前四者不應因此取得任意硬體權限；Translator 只負責表示與控制流轉換，主空間服務定義語意，Device Broker/Backend 在明確 capability 與資源政策下執行裝置操作。
+
+目前此卷是架構設計，不代表上述引擎或後端已實作。日用主機維持 A 級硬體保護；任何 VM 或實體硬體驗證均須通過獨立安全閘門。

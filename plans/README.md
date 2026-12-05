@@ -24,3 +24,5 @@
 - 跨計畫衝突由主計畫裁決；子計畫不可自行覆蓋全域安全政策。
 - 已完成工作的證據應移至 [records/README.md](../records/README.md) 所管理的紀錄。
 - 研究觀察應移至 [research/README.md](../research/README.md)，正式架構則更新 docs/ 或 design/。
+
+- [MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md](MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md) — HLE/syscall/DBT、裝置命令適配、Device Backend 與分階段硬體 Bring-up；明確列出 A 級主機邊界。

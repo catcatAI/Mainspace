@@ -108,3 +108,6 @@
 - Mainspace Storage Fabric 架構基線已建立：`docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md`、`plans/MAINSPACE_STORAGE_FABRIC_PLAN.md`。定義虛擬儲存介面、實體裝置/故障域、獨立 pool、可解釋 placement planner、交易式遷移、完整性/復原與一般/專家模式。這是 SPECIFIED/PLANNED，尚無實體裝置整合。以使用者提供的硬體清單為案例：SATA SPCC 碟承載 EFI/root，Crucial NVMe 仍需確認分割區、掛載、swapfile 歸屬及可用容量；不假設其空白或可接管。禁止自動 RAID/條帶化/格式化/重分割/搬移日用主機資料。見 `records/STORAGE_FABRIC_ARCHITECTURE_2026-12-05.md`。
 
 - Storage Fabric SF0 靜態盤點已完成：確認 CAS 是單一 root 的 SHA-256 blob store、dmcache 僅 tier metadata model、Migration 是 in-memory byte-copy simulator、Snapshot/GC 尚未與多裝置 extent/replica/lease 完整整合；另記錄 dmcache promotion/manifest 與 Snapshot accounting callback 等整合風險。未做硬體探測或測試。見 `research/MAINSPACE_STORAGE_FABRIC_SF0_AUDIT_2026-12-05.md`。下一步 SF1 定義純資料契約。
+
+
+- 轉譯與硬體 Bring-up 長期計畫已建立：`plans/MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md`，定義 T0–T7，分開 HLE、syscall、DBT、裝置命令適配、Device Backend、專用設備 Bring-up 與 Early OS Gate。此為 SPECIFIED/PLANNED；目前沒有成熟 DBT 整合、GPU/Audio/Input/Storage translator 或正式 Device Backend，亦未執行 VM/實體硬體驗證。日用主機 A 級限制不變。

@@ -111,6 +111,13 @@
 
 依 `docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md` 與 `plans/MAINSPACE_STORAGE_FABRIC_PLAN.md` 執行 SF0–SF8。目標是使用者面對統一虛擬儲存空間、OS 主動做可解釋的資料配置；底層仍保留實體裝置與故障域邊界。第一階段只做靜態審查、純記憶體 inventory/planner/migration simulation。不得自動接管、格式化、分割、RAID、條帶化或搬移日用主機上的實體磁碟資料。
 
+### F. Translation & Hardware Bring-up
+
+- 長期路線依 `plans/MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md` 的 T0–T7 執行。
+- T0–T5 先以靜態盤點、純軟體契約、fake/synthetic 與虛擬裝置推進；現有 `runtime/l5/translator.py` 不得在日用主機執行。
+- T6 專用實驗設備 Bring-up 尚未核准；T7 Early OS Lifecycle 是遠期驗收，不是當前狀態。
+- Translator 不持有任意硬體權限；裝置操作經 Device Broker/Backend、capability 與資源政策。
+
 ## 7. 工作包完成定義（DoD）
 
 每個工作包必須交付：

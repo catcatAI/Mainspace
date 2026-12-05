@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+import uuid
+import threading
+from functools import wraps
 
 from runtime.contract.errors import MsError
 
@@ -32,6 +35,40 @@ RIGHT_ADMIN = 1 << 8
 RIGHT_PIN = 1 << 9
 
 
+@dataclass(frozen=True)
+class HandleView:
+    index: int
+    generation: int
+    object_ref: str
+    rights: int
+    scope: int
+    flags: int
+    refcount: int
+    state: HandleState
+
+    def encode(self) -> int:
+        return (self.generation << 32) | (self.index & 0xFFFFFFFF)
+
+
+@dataclass(frozen=True)
+class HandleLease:
+    lease_id: str
+    handle: int
+    view: HandleView
+
+    @property
+    def object_ref(self) -> str:
+        return self.view.object_ref
+
+    @property
+    def rights(self) -> int:
+        return self.view.rights
+
+    @property
+    def state(self) -> HandleState:
+        return self.view.state
+
+
 @dataclass
 class HandleEntry:
     index: int
@@ -51,14 +88,25 @@ class HandleEntry:
         return (handle >> 32) & 0xFFFFFFFF, handle & 0xFFFFFFFF
 
 
+def _handle_table_locked(method):
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 class HandleTable:
-    """Per-process handle table."""
+    """Per-process handle table with atomic state/refcount transitions."""
 
     def __init__(self) -> None:
+        self._lock = threading.RLock()
         self._entries: dict[int, HandleEntry] = {}
         self._next_index: int = 1
         self._freelist: list[int] = []
+        self._active_leases: dict[str, int] = {}
 
+    @_handle_table_locked
     def grant(self, object_ref: str, rights: int, scope: int = 0) -> int:
         if self._freelist:
             idx = self._freelist.pop()
@@ -77,15 +125,36 @@ class HandleTable:
             self._entries[idx] = entry
         return entry.encode()
 
+    @_handle_table_locked
     def lookup(self, handle: int) -> HandleEntry | None:
+        """Legacy mutable lookup; new code should use inspect()."""
         gen, idx = HandleEntry.decode(handle)
         entry = self._entries.get(idx)
-        if entry is None:
-            return None
-        if entry.generation != gen:
+        if entry is None or entry.generation != gen:
             return None
         return entry
 
+    @staticmethod
+    def _view(entry: HandleEntry) -> HandleView:
+        return HandleView(
+            index=entry.index, generation=entry.generation,
+            object_ref=entry.object_ref, rights=entry.rights,
+            scope=entry.scope, flags=entry.flags,
+            refcount=entry.refcount, state=entry.state,
+        )
+
+    @_handle_table_locked
+    def inspect(self, handle: int) -> HandleView | None:
+        """Return an immutable snapshot; never expose the mutable table entry."""
+        entry = self.lookup(handle)
+        return self._view(entry) if entry is not None else None
+
+    @_handle_table_locked
+    def snapshot(self) -> tuple[HandleView, ...]:
+        """Immutable snapshot of all slots, including FREED generations."""
+        return tuple(self._view(entry) for entry in self._entries.values())
+
+    @_handle_table_locked
     def close(self, handle: int) -> tuple[bool, MsError | None]:
         """自願釋放。"""
         entry = self.lookup(handle)
@@ -108,6 +177,7 @@ class HandleTable:
         # grace: 等 refcount 歸零
         return True, None
 
+    @_handle_table_locked
     def revoke(self, handle: int) -> tuple[bool, MsError | None]:
         """強制回收。"""
         entry = self.lookup(handle)
@@ -124,8 +194,9 @@ class HandleTable:
             self._freelist.append(entry.index)
         return True, None
 
-    def acquire(self, handle: int) -> tuple[HandleEntry | None, MsError | None]:
-        """呼叫進入：檢查狀態，遞增 refcount。"""
+    @_handle_table_locked
+    def acquire(self, handle: int, required_rights: int = 0) -> tuple[HandleLease | None, MsError | None]:
+        """Admit one operation and return a unique lease token."""
         entry = self.lookup(handle)
         if entry is None:
             gen, idx = HandleEntry.decode(handle)
@@ -137,28 +208,41 @@ class HandleTable:
         if entry.state == HandleState.REVOKING:
             return None, MsError.MS_E_REVOKING
         if entry.state == HandleState.CLOSING:
-            # grace：已進入的呼叫允許完成，但新呼叫拒絕
-            # 這裡簡化：CLOSING 拒絕新 acquire
             return None, MsError.MS_E_STALE_HANDLE
+        if (entry.rights & required_rights) != required_rights:
+            return None, MsError.MS_E_RIGHTS
         entry.refcount += 1
-        return entry, None
+        lease_id = uuid.uuid4().hex
+        self._active_leases[lease_id] = handle
+        return HandleLease(lease_id, handle, self._view(entry)), None
 
-    def release(self, handle: int) -> None:
-        entry = self.lookup(handle)
-        if entry is None:
-            return
-        if entry.refcount > 0:
-            entry.refcount -= 1
+    @_handle_table_locked
+    def release(self, lease: HandleLease) -> bool:
+        """Release exactly the acquired operation token; duplicate release is rejected."""
+        if not isinstance(lease, HandleLease):
+            return False
+        active_handle = self._active_leases.get(lease.lease_id)
+        if active_handle != lease.handle:
+            return False
+        del self._active_leases[lease.lease_id]
+        entry = self.lookup(lease.handle)
+        if entry is None or entry.refcount <= 0:
+            return False
+        entry.refcount -= 1
         if entry.refcount == 0 and entry.state in (HandleState.CLOSING, HandleState.REVOKING):
             entry.state = HandleState.FREED
             if entry.index not in self._freelist:
                 self._freelist.append(entry.index)
+        return True
 
+    @_handle_table_locked
     def check_rights(self, handle: int, required: int) -> bool:
         entry = self.lookup(handle)
-        if entry is None:
+        if entry is None or entry.state != HandleState.VALID:
             return False
         return (entry.rights & required) == required
 
-    def all_entries(self) -> list[HandleEntry]:
-        return list(self._entries.values())
+    @_handle_table_locked
+    def all_entries(self) -> list[HandleView]:
+        """Compatibility enumeration returning immutable copies."""
+        return list(self.snapshot())

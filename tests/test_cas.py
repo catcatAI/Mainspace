@@ -77,3 +77,13 @@ def test_stats(tmp_path):
     assert "blob_count" in s
     assert "manifest_count" in s
     assert "total_bytes" in s
+
+def test_concurrent_root_pins_do_not_lose_updates(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    root = tmp_path / "parallel-root-registry"
+    stores = [CASStore(root), CASStore(root)]
+    digests = [stores[0].put_blob(b"pin-a"), stores[1].put_blob(b"pin-b")]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda pair: pair[0].pin_root(pair[1]), zip(stores, digests)))
+    assert stores[0].list_roots() == set(digests)

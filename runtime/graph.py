@@ -25,6 +25,28 @@ class NodeKind(str, Enum):
     RESOURCE = "resource"
     CAPABILITY = "capability"
     SERVICE = "service"
+    PRESENTATION_APP = "presentation_app"
+    WINDOW = "window"
+    WORKSPACE = "workspace"
+    SCENE = "scene"
+    WIDGET = "widget"
+    SEMANTIC_NODE = "semantic_node"
+    THEME = "theme"
+    DESIGN_TOKEN = "design_token"
+    ART_ASSET = "art_asset"
+    FONT = "font"
+    MATERIAL = "material"
+    MODEL_ASSET = "model_asset"
+    ANIMATION = "animation"
+    TIMELINE = "timeline"
+    AUDIO_ASSET = "audio_asset"
+    AUDIO_SCENE = "audio_scene"
+    AUDIO_POLICY = "audio_policy"
+    INPUT_PROFILE = "input_profile"
+    GESTURE_MAP = "gesture_map"
+    RENDERER = "renderer"
+    AUDIO_BACKEND = "audio_backend"
+    ACCESSIBILITY_PROFILE = "accessibility_profile"
 
 
 class Relation(str, Enum):
@@ -36,6 +58,21 @@ class Relation(str, Enum):
     OWNS = "owns"
     GRANTS = "grants"
     VERSION_OF = "version_of"
+    CONTAINS = "contains"
+    RENDERS = "renders"
+    STYLES = "styles"
+    REFERENCES = "references"
+    ANIMATES = "animates"
+    EMITS = "emits"
+    SPATIALIZES = "spatializes"
+    RECEIVES_INPUT = "receives_input"
+    EXPOSES_SEMANTICS = "exposes_semantics"
+    SUBSTITUTES_FOR = "substitutes_for"
+    LOCALIZED_AS = "localized_as"
+    REQUIRES_CAPABILITY = "requires_capability"
+    USES_BACKEND = "uses_backend"
+    AUTHORED_BY = "authored_by"
+    LICENSED_UNDER = "licensed_under"
 
 
 RESOLUTION_RELATIONS = frozenset({
@@ -122,39 +159,59 @@ class GraphEdge:
 
 
 class ApplicationGraph:
-    """In-memory graph registry. Mutation is explicit; plans are immutable."""
+    """Mutable graph registry publishing shared immutable revision snapshots."""
 
     def __init__(self) -> None:
         self._nodes: dict[str, GraphNode] = {}
         self._edges: set[GraphEdge] = set()
+        self._revision = 0
+        self._snapshot_cache: GraphSnapshot | None = None
+        self._lock = RLock()
 
     @property
     def nodes(self) -> Mapping[str, GraphNode]:
-        return MappingProxyType(self._nodes)
+        with self._lock:
+            return MappingProxyType(dict(self._nodes))
 
     @property
     def edges(self) -> tuple[GraphEdge, ...]:
-        return tuple(sorted(self._edges, key=lambda e: (e.source, e.target, e.relation.value)))
+        with self._lock:
+            return tuple(sorted(self._edges, key=lambda e: (e.source, e.target, e.relation.value)))
+
+    @property
+    def revision(self) -> int:
+        with self._lock:
+            return self._revision
+
+    def _changed(self) -> None:
+        self._revision += 1
+        self._snapshot_cache = None
 
     def add_node(self, node: GraphNode) -> GraphNode:
-        existing = self._nodes.get(node.node_id)
-        if existing is not None and existing != node:
-            raise GraphError(f"node identity collision: {node.node_id}")
-        self._nodes[node.node_id] = node
-        return node
+        with self._lock:
+            existing = self._nodes.get(node.node_id)
+            if existing is not None and existing != node:
+                raise GraphError(f"node identity collision: {node.node_id}")
+            if existing is None:
+                self._nodes[node.node_id] = node
+                self._changed()
+            return node
 
     def add_edge(self, edge: GraphEdge) -> GraphEdge:
-        if edge.source not in self._nodes:
-            raise MissingNodeError(f"edge source missing: {edge.source}")
-        if edge.target not in self._nodes:
-            raise MissingNodeError(f"edge target missing: {edge.target}")
-        target = self._nodes[edge.target]
-        if edge.constraint and target.version != edge.constraint:
-            raise VersionConflictError(
-                f"{target.name}: edge requires {edge.constraint}, graph points to {target.version}"
-            )
-        self._edges.add(edge)
-        return edge
+        with self._lock:
+            if edge.source not in self._nodes:
+                raise MissingNodeError(f"edge source missing: {edge.source}")
+            if edge.target not in self._nodes:
+                raise MissingNodeError(f"edge target missing: {edge.target}")
+            target = self._nodes[edge.target]
+            if edge.constraint and target.version != edge.constraint:
+                raise VersionConflictError(
+                    f"{target.name}: edge requires {edge.constraint}, graph points to {target.version}"
+                )
+            if edge not in self._edges:
+                self._edges.add(edge)
+                self._changed()
+            return edge
 
     def connect(
         self, source: GraphNode, target: GraphNode,
@@ -163,13 +220,44 @@ class ApplicationGraph:
     ) -> GraphEdge:
         return self.add_edge(GraphEdge(source.node_id, target.node_id, Relation(relation), constraint))
 
+    def snapshot(self) -> "GraphSnapshot":
+        with self._lock:
+            if self._snapshot_cache is not None:
+                return self._snapshot_cache
+            nodes = MappingProxyType(dict(self._nodes))
+            edges = tuple(sorted(self._edges, key=lambda e: (e.source, e.target, e.relation.value)))
+            outgoing: dict[str, list[GraphEdge]] = {}
+            for edge in edges:
+                if edge.relation in RESOLUTION_RELATIONS:
+                    outgoing.setdefault(edge.source, []).append(edge)
+            for source, source_edges in outgoing.items():
+                source_edges.sort(key=lambda e: (
+                    nodes[e.target].name, nodes[e.target].version, e.target, e.relation.value
+                ))
+            frozen_outgoing = MappingProxyType({k: tuple(v) for k, v in outgoing.items()})
+            payload = {
+                "revision": self._revision,
+                "nodes": [(n.node_id, n.content_hash, n.version, n.abi, n.trust, n.metadata)
+                          for n in sorted(nodes.values(), key=lambda item: item.node_id)],
+                "edges": [(e.source, e.target, e.relation.value, e.constraint) for e in edges],
+            }
+            digest = hashlib.sha256(_canonical(payload).encode()).hexdigest()
+            self._snapshot_cache = GraphSnapshot(
+                revision=self._revision, snapshot_hash=digest, nodes=nodes,
+                edges=edges, outgoing=frozen_outgoing,
+            )
+            return self._snapshot_cache
+
     def resolve(self, root_id: str) -> "ExecutionPlan":
-        return self._resolve_snapshot(root_id, self._nodes, self.edges)
+        snapshot = self.snapshot()
+        return self._resolve_snapshot(root_id, snapshot.nodes, snapshot.edges,
+                                      snapshot=snapshot, outgoing=snapshot.outgoing)
 
     @staticmethod
     def _resolve_snapshot(
         root_id: str, all_nodes: Mapping[str, GraphNode], all_edges: tuple[GraphEdge, ...],
-        ancestry: tuple[str, ...] = (),
+        ancestry: tuple[str, ...] = (), *, snapshot: "GraphSnapshot | None" = None,
+        outgoing: Mapping[str, tuple[GraphEdge, ...]] | None = None,
     ) -> "ExecutionPlan":
         if root_id not in all_nodes:
             raise MissingNodeError(f"root node missing: {root_id}")
@@ -178,12 +266,16 @@ class ApplicationGraph:
             labels = " -> ".join(all_nodes[x].name for x in cycle)
             raise DependencyCycleError(f"dependency cycle: {labels}")
 
-        outgoing: dict[str, list[GraphEdge]] = {}
-        for edge in all_edges:
-            if edge.relation in RESOLUTION_RELATIONS:
-                outgoing.setdefault(edge.source, []).append(edge)
-        for edges in outgoing.values():
-            edges.sort(key=lambda e: (all_nodes[e.target].name, all_nodes[e.target].version, e.target))
+        if outgoing is None:
+            indexed: dict[str, list[GraphEdge]] = {}
+            for edge in all_edges:
+                if edge.relation in RESOLUTION_RELATIONS:
+                    indexed.setdefault(edge.source, []).append(edge)
+            for source_edges in indexed.values():
+                source_edges.sort(key=lambda e: (
+                    all_nodes[e.target].name, all_nodes[e.target].version, e.target, e.relation.value
+                ))
+            outgoing = {key: tuple(value) for key, value in indexed.items()}
 
         ordered: list[str] = []
         active: list[str] = list(ancestry)
@@ -229,13 +321,17 @@ class ApplicationGraph:
             node_id: tuple(sorted(deps, key=lambda d: (d.edge.source, d.edge.target)))
             for node_id, deps in deferred.items()
         }
+        relevant_edges = tuple(sorted(
+            (edge for source in resolved for edge in outgoing.get(source, ())),
+            key=lambda edge: (edge.source, edge.target, edge.relation.value, edge.constraint or ""),
+        ))
         plan_payload = {
             "root": root_id,
             "nodes": [(n.node_id, n.content_hash, n.version, n.abi, n.trust, n.metadata)
                       for n in (resolved[x] for x in ordered)],
             "edges": [(e.source, e.target, e.relation.value, e.constraint)
-                      for e in all_edges if e.source in resolved and
-                      (e.target in resolved or e.relation == Relation.LOADS)],
+                      for e in relevant_edges
+                      if e.target in resolved or e.relation == Relation.LOADS],
             "deferred_targets": [(node_id, all_nodes[node_id].node_id,
                                   all_nodes[node_id].content_hash,
                                   all_nodes[node_id].version,
@@ -249,8 +345,19 @@ class ApplicationGraph:
             root_id=root_id, ordered_node_ids=tuple(ordered),
             node_index=MappingProxyType(resolved), plan_hash=plan_hash,
             deferred_dependencies=MappingProxyType(deferred_map),
-            graph_nodes=MappingProxyType(dict(all_nodes)), graph_edges=all_edges,
+            graph_nodes=all_nodes, graph_edges=all_edges,
+            graph_snapshot=snapshot,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class GraphSnapshot:
+    """Shared immutable registry revision retained by all plans using it."""
+    revision: int
+    snapshot_hash: str
+    nodes: Mapping[str, GraphNode] = field(repr=False, compare=False)
+    edges: tuple[GraphEdge, ...] = field(repr=False, compare=False)
+    outgoing: Mapping[str, tuple[GraphEdge, ...]] = field(repr=False, compare=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,6 +377,8 @@ class ExecutionPlan:
     )
     graph_nodes: Mapping[str, GraphNode] = field(default_factory=dict, repr=False, compare=False)
     graph_edges: tuple[GraphEdge, ...] = field(default=(), repr=False, compare=False)
+    graph_snapshot: GraphSnapshot | None = field(default=None, repr=False, compare=False)
+    metadata_provider: Any = field(default=None, repr=False, compare=False)
 
     def node(self, node_id: str) -> GraphNode:
         try:
@@ -289,7 +398,9 @@ class ExecutionPlan:
         if not dependencies:
             raise MissingNodeError(f"node is not a deferred dependency: {node_id}")
         plans = [ApplicationGraph._resolve_snapshot(
-            node_id, self.graph_nodes, self.graph_edges, dependency.ancestry
+            node_id, self.graph_nodes, self.graph_edges, dependency.ancestry,
+            snapshot=self.graph_snapshot,
+            outgoing=self.graph_snapshot.outgoing if self.graph_snapshot else None,
         ) for dependency in dependencies]
         first = plans[0]
         selected: dict[tuple[NodeKind, str], GraphNode] = {}
@@ -321,6 +432,12 @@ class GraphRuntime:
 
     def __init__(self, plan: ExecutionPlan) -> None:
         self.plan = plan
+        self._closed = False
+        self._lease = None
+        provider = plan.metadata_provider
+        acquire_lease = getattr(provider, "acquire_lease", None)
+        if callable(acquire_lease):
+            self._lease = acquire_lease()
         self._implementations: dict[str, Callable[..., Any]] = {}
         self._active_nodes: dict[str, GraphNode] = dict(plan.node_index)
         self._deferred_dependencies: dict[str, tuple[DeferredDependency, ...]] = dict(plan.deferred_dependencies)
@@ -330,6 +447,32 @@ class GraphRuntime:
         self._handles: dict[str, NodeHandle] = {}
         self._tokens: dict[str, object] = {}
         self._lock = RLock()
+
+    def _ensure_open(self) -> None:
+        if self._closed:
+            raise GraphError("graph runtime is closed")
+
+    def close(self) -> None:
+        """Release runtime resources and its catalog lease; safe to repeat."""
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            self._implementations.clear()
+            self._lazy_loaders.clear()
+            self._handles.clear()
+            self._tokens.clear()
+            if self._lease is not None:
+                self._lease.close()
+                self._lease = None
+
+    def __enter__(self) -> "GraphRuntime":
+        with self._lock:
+            self._ensure_open()
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
 
     def _issue_handle(self, node_id: str, rights: frozenset[str]) -> NodeHandle:
         token = object()
@@ -352,6 +495,7 @@ class GraphRuntime:
         if not callable(implementation):
             raise TypeError("implementation must be callable")
         with self._lock:
+            self._ensure_open()
             self._lazy_loaders.pop(node_id, None)
             self._load_counts.pop(node_id, None)
             self._implementations[node_id] = implementation
@@ -377,6 +521,7 @@ class GraphRuntime:
         if not callable(factory):
             raise TypeError("factory must be callable")
         with self._lock:
+            self._ensure_open()
             if node_id not in self._active_nodes and node_id not in self._deferred_dependencies:
                 raise MissingNodeError(f"node is not active or declared for lazy expansion: {node_id}")
             self._implementations.pop(node_id, None)
@@ -392,6 +537,19 @@ class GraphRuntime:
         with self._lock:
             return self._load_counts.get(node_id, 0)
 
+    @property
+    def active_node_ids(self) -> tuple[str, ...]:
+        with self._lock:
+            return tuple(sorted(self._active_nodes))
+
+    @property
+    def loaded_node_ids(self) -> tuple[str, ...]:
+        with self._lock:
+            return tuple(sorted(
+                node_id for node_id in self._active_nodes
+                if node_id in self._implementations
+            ))
+
     def _expand_node(self, node_id: str) -> None:
         if node_id in self._active_nodes:
             return
@@ -399,9 +557,14 @@ class GraphRuntime:
         if not dependencies:
             raise MissingNodeError(f"node is not active or declared for lazy expansion: {node_id}")
 
-        expansions = [ApplicationGraph._resolve_snapshot(
-            node_id, self.plan.graph_nodes, self.plan.graph_edges, dependency.ancestry
-        ) for dependency in dependencies]
+        snapshot = self.plan.graph_snapshot
+        if self.plan.metadata_provider is not None:
+            expansions = self.plan.metadata_provider.resolve_deferred(node_id, dependencies)
+        else:
+            expansions = [ApplicationGraph._resolve_snapshot(
+                node_id, self.plan.graph_nodes, self.plan.graph_edges, dependency.ancestry,
+                snapshot=snapshot, outgoing=snapshot.outgoing if snapshot else None,
+            ) for dependency in dependencies]
         additions: dict[str, GraphNode] = {}
         nested: dict[str, list[DeferredDependency]] = {}
         for expansion in expansions:
@@ -457,14 +620,18 @@ class GraphRuntime:
     def call(self, handle: NodeHandle, *args: Any, **kwargs: Any) -> Any:
         if handle.rights.isdisjoint({"call", "execute"}):
             raise CapabilityError("node handle lacks call/execute right")
+        # Keep the lease alive for the full duration of the call. close() takes
+        # this same lock and therefore waits for in-flight calls to finish.
         with self._lock:
+            self._ensure_open()
             if self._tokens.get(handle.node_id) is not handle._token:
                 raise CapabilityError("unknown, stale, or forged node handle")
             implementation = self._resolve_implementation(handle.node_id)
-        return implementation(*args, **kwargs)
+            return implementation(*args, **kwargs)
 
     def handle(self, node_id: str) -> NodeHandle:
         with self._lock:
+            self._ensure_open()
             try:
                 return self._handles[node_id]
             except KeyError as exc:
@@ -474,6 +641,6 @@ class GraphRuntime:
 __all__ = [
     "NodeKind", "Relation", "GraphError", "MissingNodeError",
     "DependencyCycleError", "VersionConflictError", "CapabilityError",
-    "GraphNode", "GraphEdge", "ApplicationGraph", "DeferredDependency", "ExecutionPlan",
+    "GraphNode", "GraphEdge", "GraphSnapshot", "ApplicationGraph", "DeferredDependency", "ExecutionPlan",
     "NodeHandle", "GraphRuntime",
 ]

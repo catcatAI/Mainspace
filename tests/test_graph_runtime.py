@@ -346,3 +346,136 @@ def test_deferred_target_content_and_edges_are_pinned_by_root_plan_hash():
     graph_b = ApplicationGraph(); graph_b.add_node(app); graph_b.add_node(target_b)
     graph_b.connect(app, target_b, Relation.LOADS)
     assert graph_a.resolve(app.node_id).plan_hash != graph_b.resolve(app.node_id).plan_hash
+
+
+def test_execution_plans_share_one_immutable_registry_snapshot():
+    graph = ApplicationGraph()
+    app_a = graph.add_node(GraphNode.create(NodeKind.APPLICATION, "snapshot-app-a", "1"))
+    app_b = graph.add_node(GraphNode.create(NodeKind.APPLICATION, "snapshot-app-b", "1"))
+    shared = node("snapshot-shared")
+    graph.add_node(shared)
+    graph.connect(app_a, shared, Relation.REQUIRES)
+    graph.connect(app_b, shared, Relation.REQUIRES)
+
+    plan_a = graph.resolve(app_a.node_id)
+    plan_b = graph.resolve(app_b.node_id)
+    assert plan_a.graph_snapshot is plan_b.graph_snapshot
+    assert plan_a.graph_nodes is plan_b.graph_nodes
+    assert plan_a.graph_edges is plan_b.graph_edges
+    assert plan_a.graph_snapshot.revision == graph.revision
+    with pytest.raises(TypeError):
+        plan_a.graph_nodes["forged"] = shared
+
+
+def test_registry_mutation_publishes_new_snapshot_without_mutating_old_plans():
+    graph = ApplicationGraph()
+    app = graph.add_node(GraphNode.create(NodeKind.APPLICATION, "snapshot-version-app", "1"))
+    lib_v1 = node("snapshot-lib", "1.0")
+    graph.add_node(lib_v1)
+    graph.connect(app, lib_v1, Relation.REQUIRES)
+    old_plan = graph.resolve(app.node_id)
+    old_snapshot = old_plan.graph_snapshot
+
+    lib_v2 = node("snapshot-lib", "2.0")
+    graph.add_node(lib_v2)
+    graph.connect(app, lib_v2, Relation.LOADS)
+    new_plan = graph.resolve(app.node_id)
+
+    assert new_plan.graph_snapshot is not old_snapshot
+    assert new_plan.graph_snapshot.revision > old_snapshot.revision
+    assert lib_v2.node_id not in old_plan.graph_nodes
+    assert lib_v2.node_id in new_plan.graph_nodes
+    assert old_plan.graph_snapshot.nodes is old_plan.graph_nodes
+
+
+def test_unchanged_registry_reuses_cached_snapshot_and_revision():
+    graph = ApplicationGraph()
+    app = graph.add_node(GraphNode.create(NodeKind.APPLICATION, "stable-snapshot-app", "1"))
+    first = graph.snapshot()
+    second = graph.snapshot()
+    plan = graph.resolve(app.node_id)
+    assert first is second is plan.graph_snapshot
+    revision = graph.revision
+    graph.add_node(app)  # idempotent registration is not a mutation
+    assert graph.revision == revision
+    assert graph.snapshot() is first
+
+
+def test_old_plan_expansion_uses_its_original_registry_snapshot():
+    graph = ApplicationGraph()
+    app = graph.add_node(GraphNode.create(NodeKind.APPLICATION, "pinned-snapshot-app", "1"))
+    feature = node("pinned-feature")
+    later_dependency = node("later-added-dependency")
+    graph.add_node(feature)
+    graph.add_node(later_dependency)
+    graph.connect(app, feature, Relation.LOADS)
+    old_plan = graph.resolve(app.node_id)
+
+    graph.connect(feature, later_dependency, Relation.REQUIRES)
+    new_plan = graph.resolve(app.node_id)
+
+    old_expansion = old_plan.expand(feature.node_id)
+    new_expansion = new_plan.expand(feature.node_id)
+    assert later_dependency.node_id not in old_expansion.node_index
+    assert later_dependency.node_id in new_expansion.node_index
+    assert old_plan.graph_snapshot is not new_plan.graph_snapshot
+
+
+def test_runtime_close_waits_for_inflight_call():
+    import threading
+    from runtime.graph import ApplicationGraph, GraphNode, GraphRuntime, NodeKind
+
+    graph = ApplicationGraph()
+    app = graph.add_node(GraphNode.create(NodeKind.APPLICATION, "close-race-app", "1"))
+    runtime = GraphRuntime(graph.resolve(app.node_id))
+    entered = threading.Event()
+    release = threading.Event()
+    close_started = threading.Event()
+    close_finished = threading.Event()
+
+    def implementation():
+        entered.set()
+        assert release.wait(3)
+        return "finished"
+
+    handle = runtime.bind(app.node_id, implementation)
+    call_thread = threading.Thread(target=lambda: runtime.call(handle))
+    call_thread.start()
+    assert entered.wait(3)
+
+    def close_runtime():
+        close_started.set()
+        runtime.close()
+        close_finished.set()
+
+    close_thread = threading.Thread(target=close_runtime)
+    close_thread.start()
+    assert close_started.wait(3)
+    assert not close_finished.is_set()
+    release.set()
+    call_thread.join(3)
+    close_thread.join(3)
+    assert not call_thread.is_alive()
+    assert not close_thread.is_alive()
+    assert close_finished.is_set()
+
+
+
+def test_presentation_graph_nodes_and_typed_edges_are_not_runtime_dependencies():
+    graph = ApplicationGraph()
+    shell = graph.add_node(GraphNode.create(NodeKind.PRESENTATION_APP, "mainspace.shell", "1"))
+    scene = graph.add_node(GraphNode.create(NodeKind.SCENE, "desktop.scene", "1"))
+    theme = graph.add_node(GraphNode.create(NodeKind.THEME, "theme.midnight", "1"))
+    audio = graph.add_node(GraphNode.create(NodeKind.AUDIO_SCENE, "system.audio", "1"))
+    graph.connect(shell, scene, Relation.CONTAINS)
+    graph.connect(scene, theme, Relation.STYLES)
+    graph.connect(scene, audio, Relation.EMITS)
+
+    snapshot = graph.snapshot()
+    assert {edge.relation for edge in snapshot.edges} == {
+        Relation.CONTAINS, Relation.STYLES, Relation.EMITS,
+    }
+    # Presentation metadata relations are recorded in the graph but do not
+    # implicitly load/render/play anything as executable dependencies.
+    plan = graph.resolve(shell.node_id)
+    assert plan.ordered_node_ids == (shell.node_id,)

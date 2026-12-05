@@ -9,6 +9,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import fcntl
+import tempfile
+from contextlib import contextmanager
+from threading import RLock
 from pathlib import Path
 from typing import Any
 
@@ -28,21 +33,97 @@ class CASStore:
         self.cas_dir.mkdir(parents=True, exist_ok=True)
         self.manifests_dir = self.root / "manifests"
         self.manifests_dir.mkdir(parents=True, exist_ok=True)
+        self.roots_path = self.root / "roots.json"
+        self._roots_lock = RLock()
+        self.leases_dir = self.root / "leases"
+        self.leases_dir.mkdir(parents=True, exist_ok=True)
+        self._gc_lock_path = self.root / "gc.lock"
+
+    @contextmanager
+    def _coordination_lock(self, *, exclusive: bool = False):
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(self._gc_lock_path, flags, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+            yield
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+
+    @contextmanager
+    def write_transaction(self):
+        """Prevent GC from interleaving with a multi-blob publication."""
+        with self._coordination_lock():
+            yield
+
+    def acquire_root_lease(self, digest: str) -> "CASRootLease":
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("root digest must be a lowercase SHA-256 hex string")
+        with self._coordination_lock():
+            if not self.has_blob(digest):
+                raise ValueError("cannot lease a missing CAS root")
+            path = self.leases_dir / (digest + ".lock")
+            flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+            fd = os.open(path, flags, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_SH)
+            except BaseException:
+                os.close(fd)
+                raise
+        return CASRootLease(digest, fd)
+
+    @staticmethod
+    def _fsync_directory(path: Path) -> None:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    @staticmethod
+    def _write_temp_file(directory: Path, prefix: str, payload: bytes) -> Path:
+        fd, name = tempfile.mkstemp(prefix=prefix, suffix=".tmp", dir=directory)
+        path = Path(name)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return path
 
     def _blob_path(self, digest: str) -> Path:
         # sharded: cas/ab/cdef... 
         return self.cas_dir / digest[:2] / digest[2:]
 
-    def put_blob(self, data: bytes) -> str:
-        """Store a blob, return its digest. Deduplicates."""
+    def _put_blob_locked(self, data: bytes) -> str:
         d = sha256(data)
         p = self._blob_path(d)
         if not p.exists():
             p.parent.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_suffix(".tmp")
-            tmp.write_bytes(data)
-            os.replace(tmp, p)
+            tmp = self._write_temp_file(p.parent, f".{d}.", data)
+            try:
+                os.replace(tmp, p)
+                self._fsync_directory(p.parent)
+            finally:
+                tmp.unlink(missing_ok=True)
         return d
+
+    def put_blob(self, data: bytes) -> str:
+        """Store a blob, return its digest. Deduplicates."""
+        with self._coordination_lock():
+            return self._put_blob_locked(data)
+
+    def put_pinned_blob(self, data: bytes) -> str:
+        """Publish a blob and pin it atomically with respect to garbage collection."""
+        with self._coordination_lock(exclusive=True), self._roots_lock:
+            digest = self._put_blob_locked(data)
+            roots = self.list_roots()
+            roots.add(digest)
+            self._write_roots(roots)
+            return digest
 
     def get_blob(self, digest: str) -> bytes | None:
         p = self._blob_path(digest)
@@ -63,26 +144,28 @@ class CASStore:
 
     def put(self, data: bytes, chunk_size: int = CHUNK_SIZE) -> dict[str, Any]:
         """Store data as chunks; return manifest dict."""
-        chunks = self.chunk(data, chunk_size)
-        chunk_digests = []
-        for c in chunks:
-            chunk_digests.append(self.put_blob(c))
-        manifest = {
-            "digest": sha256(data),
-            "size": len(data),
-            "chunk_size": chunk_size,
-            "chunks": chunk_digests,
-            "chunk_count": len(chunk_digests),
-        }
-        # atomic manifest write
-        mpath = self.manifests_dir / (manifest["digest"] + ".json")
-        tmp = mpath.with_suffix(".tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(manifest, f, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, mpath)
-        return manifest
+        with self.write_transaction():
+            chunks = self.chunk(data, chunk_size)
+            chunk_digests = []
+            for c in chunks:
+                chunk_digests.append(self.put_blob(c))
+            manifest = {
+                "digest": sha256(data),
+                "size": len(data),
+                "chunk_size": chunk_size,
+                "chunks": chunk_digests,
+                "chunk_count": len(chunk_digests),
+            }
+            # atomic manifest write
+            mpath = self.manifests_dir / (manifest["digest"] + ".json")
+            payload = json.dumps(manifest, indent=2).encode("utf-8")
+            tmp = self._write_temp_file(self.manifests_dir, f".{manifest['digest']}.", payload)
+            try:
+                os.replace(tmp, mpath)
+                self._fsync_directory(self.manifests_dir)
+            finally:
+                tmp.unlink(missing_ok=True)
+            return manifest
 
     def get(self, digest: str) -> bytes | None:
         """Reassemble data from manifest by digest."""
@@ -112,8 +195,78 @@ class CASStore:
             return True
         return False
 
+    def pin_root(self, digest: str) -> None:
+        """Persistently retain a CAS root until explicitly unpinned."""
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("root digest must be a lowercase SHA-256 hex string")
+        with self._coordination_lock(exclusive=True), self._roots_lock:
+            if not self.has_blob(digest):
+                raise ValueError("cannot pin a missing CAS root")
+            roots = self.list_roots()
+            roots.add(digest)
+            self._write_roots(roots)
+
+    def unpin_root(self, digest: str) -> bool:
+        """Remove one persistent root pin; does not immediately delete blobs."""
+        with self._coordination_lock(exclusive=True), self._roots_lock:
+            roots = self.list_roots()
+            if digest not in roots:
+                return False
+            roots.remove(digest)
+            self._write_roots(roots)
+            return True
+
+    def list_roots(self) -> set[str]:
+        if not self.roots_path.exists():
+            return set()
+        try:
+            data = json.loads(self.roots_path.read_text(encoding="utf-8"))
+            if data.get("format") != "mainspace.cas-roots/1" or not isinstance(data.get("roots"), list):
+                raise ValueError("invalid root registry")
+            roots = data["roots"]
+            if any(not isinstance(item, str) or not re.fullmatch(r"[0-9a-f]{64}", item) for item in roots):
+                raise ValueError("invalid root digest")
+            return set(roots)
+        except (OSError, ValueError, AttributeError, json.JSONDecodeError) as exc:
+            raise ValueError("CAS root registry is corrupt; refusing unsafe collection") from exc
+
+    def _write_roots(self, roots: set[str]) -> None:
+        payload = {"format": "mainspace.cas-roots/1", "roots": sorted(roots)}
+        encoded = json.dumps(payload, sort_keys=True).encode("utf-8")
+        tmp = self._write_temp_file(self.root, ".roots.", encoded)
+        try:
+            os.replace(tmp, self.roots_path)
+            self._fsync_directory(self.root)
+        finally:
+            tmp.unlink(missing_ok=True)
+
     def gc(self) -> dict[str, Any]:
-        """Garbage collect orphan blobs (not referenced by any manifest)."""
+        with self._coordination_lock(exclusive=True):
+            return self._gc_locked()
+
+    def _active_lease_roots(self) -> set[str]:
+        active: set[str] = set()
+        for path in self.leases_dir.glob("*.lock"):
+            digest = path.name[:-5]
+            if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                continue
+            flags = os.O_RDWR | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+            try:
+                fd = os.open(path, flags)
+            except FileNotFoundError:
+                continue
+            try:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    active.add(digest)
+                else:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+        return active
+
+    def _gc_locked(self) -> dict[str, Any]:
         referenced: set[str] = set()
         for mpath in self.manifests_dir.glob("*.json"):
             try:
@@ -124,6 +277,65 @@ class CASStore:
                     referenced.add(m["digest"])
             except (json.JSONDecodeError, OSError):
                 continue
+        # Graph catalog roots recursively retain their shard metadata and every
+        # artifact hash named by their node descriptors. Abort before sweeping
+        # if any pinned graph metadata is corrupt or missing.
+        roots = self.list_roots() | self._active_lease_roots()
+        pending = [(digest, "root") for digest in roots]
+        while pending:
+            digest, expected_kind = pending.pop()
+            if digest in referenced:
+                continue
+            raw = self.get_blob(digest)
+            if raw is None or sha256(raw) != digest:
+                raise ValueError(f"pinned CAS root missing or corrupt: {digest}")
+            referenced.add(digest)
+            try:
+                value = json.loads(raw)
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                if expected_kind == "graph-shard":
+                    raise ValueError("pinned graph shard is not valid JSON") from exc
+                continue  # pinned opaque payload
+            if expected_kind == "graph-shard":
+                if (not isinstance(value, dict) or not isinstance(value.get("nodes"), list)
+                        or not isinstance(value.get("outgoing"), dict)):
+                    raise ValueError("pinned graph shard is malformed")
+                for node in value["nodes"]:
+                    content_hash = node.get("content_hash") if isinstance(node, dict) else None
+                    if not isinstance(content_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", content_hash):
+                        raise ValueError("pinned graph shard contains invalid artifact hash")
+                    referenced.add(content_hash)
+            elif isinstance(value, dict) and value.get("format") == "mainspace.graph-catalog/1":
+                shards = value.get("shards")
+                if not isinstance(shards, dict) or any(
+                    not isinstance(item, str) or not re.fullmatch(r"[0-9a-f]{64}", item)
+                    for item in shards.values()
+                ):
+                    raise ValueError("pinned graph catalog has invalid shard index")
+                pending.extend((item, "graph-shard") for item in shards.values())
+            elif isinstance(value, dict) and value.get("format") in {
+                "mainspace.application-registry/1", "mainspace.application-registry/2"
+            }:
+                applications = value.get("applications")
+                if not isinstance(applications, dict):
+                    raise ValueError("pinned application registry is malformed")
+                for entry in applications.values():
+                    if not isinstance(entry, dict):
+                        raise ValueError("pinned application registry entry is malformed")
+                    if value.get("format") == "mainspace.application-registry/1":
+                        definitions = [entry]
+                    else:
+                        versions = entry.get("versions")
+                        if not isinstance(versions, dict) or not versions:
+                            raise ValueError("pinned application registry has invalid versions")
+                        definitions = list(versions.values())
+                    for definition in definitions:
+                        if not isinstance(definition, dict):
+                            raise ValueError("pinned application registry version is malformed")
+                        catalog_hash = definition.get("catalog_hash")
+                        if not isinstance(catalog_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", catalog_hash):
+                            raise ValueError("pinned application registry has invalid catalog reference")
+                        pending.append((catalog_hash, "root"))
         removed = 0
         freed = 0
         for blob in self.cas_dir.rglob("*"):
@@ -162,4 +374,40 @@ class CASStore:
         }
 
 
-__all__ = ["CASStore", "sha256", "CHUNK_SIZE"]
+class CASRootLease:
+    """Explicit process-lifetime lease; the kernel releases it on process exit."""
+    def __init__(self, digest: str, fd: int) -> None:
+        self.digest = digest
+        self._fd: int | None = fd
+        self._lock = RLock()
+
+    @property
+    def closed(self) -> bool:
+        return self._fd is None
+
+    def close(self) -> None:
+        with self._lock:
+            if self._fd is None:
+                return
+            fd, self._fd = self._fd, None
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
+
+    def __enter__(self) -> "CASRootLease":
+        if self.closed:
+            raise RuntimeError("CAS root lease is closed")
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
+
+__all__ = ["CASStore", "CASRootLease", "sha256", "CHUNK_SIZE"]

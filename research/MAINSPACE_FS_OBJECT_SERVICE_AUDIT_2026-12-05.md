@@ -67,3 +67,15 @@ The broader FS risks above remain unchanged: path-based TOCTOU, unbounded I/O, s
 ## B2.9 follow-up — duplicate path opens
 
 The earlier observation that duplicate opens of the same absolute path collide in the PER_JOB name index is resolved in the current working tree: FsService now assigns a unique open-description name per OPEN while retaining the canonical path in object data. This does not remove pathname TOCTOU risk, and the service-wide lock is conservative rather than path-granular.
+
+
+## B2.12 follow-up — FS resource bounds
+
+The earlier findings that FS reads/writes loaded and rebuilt whole files have been partially corrected:
+
+- READ is now bounded streaming I/O (default 1 MiB per request).
+- WRITE is capped at 1 MiB per request and writes in place; individual file growth is capped at 64 MiB by default.
+- LISTDIR caps entries at 4096 and does not sort/materialize the full directory before applying the cap.
+- Paths are limited to 4096 UTF-8 bytes and 128 components by default; NUL is rejected.
+
+Remaining: aggregate sandbox quota, directory creation quota, path-level/cross-process locking, and path-string TOCTOU. This is still not an L5-safe filesystem boundary.

@@ -114,3 +114,10 @@ Only after these four are complete should B2/B3/B6 package extraction begin.
 - User-supplied migration copier and update verifier execute while ResMgr's global RLock is held; callbacks that synchronously wait for another thread which calls ResMgr can deadlock. Long child ticks also stall unrelated ledger operations.
 - Public child-manager attributes can bypass ResMgr's serialization contract.
 - Before B3 extraction: define two-phase callback execution outside the global lock, explicit state/version validation on commit, and read-only child snapshots. Do not add child locks until a single lock order and callback rule are specified.
+
+
+### B2.11/B2.12 implementation update (2026-12-05)
+
+- ResMgr Update verifier callbacks now use snapshot → callback outside lock → version/state revalidation under lock. ResMgr facade rejects custom migration copier until a two-phase copy protocol exists. Direct public child-manager attributes remain an encapsulation gap.
+- FS now uses bounded streaming READ/WRITE, per-file write cap, directory listing cap and path length/component caps. Aggregate sandbox quota and path-string TOCTOU remain open; this is not equivalent to L5 pinned-dirfd mediation.
+- Focused validation: 100 passed across ResMgr/update/migration and Mainspace FS suites.

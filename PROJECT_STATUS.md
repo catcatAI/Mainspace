@@ -74,3 +74,9 @@
 
 - 最新日用主機安全回歸（`python3 -m pytest -q --ignore=tests/l5`）：**692 passed, 1 warning in 18.99s**；警告為 Python multiprocessing fork deprecation，未執行任何 tests/l5。
 - 最新文件/靜態檢查：`py_compile runtime/services/objects.py`、`git diff --check` 通過；63 個 Markdown 文件，0 broken relative links。
+
+- B2.11 ResMgr callback lock boundary已修正：Update verifier 改為鎖內快照、鎖外執行、鎖內版本狀態再驗證；Migration 自訂 copier 暫時由 ResMgr facade 拒絕，直到兩階段複製協定建立。聚焦測試包含跨執行緒回呼與 stale-result 防護。
+- B2.12 FS 有界 I/O 已實作：READ/WRITE 單次 1 MiB、單檔寫入上限 64 MiB、LISTDIR 4096 項、路徑 4096 bytes/128 components；改用串流讀寫。仍未解決 aggregate quota 與 path TOCTOU。見 records/B2_12_FS_BOUNDED_IO_2026-12-05.md。
+
+- B2.11/B2.12 後最新安全回歸：`python3 -m pytest -q --ignore=tests/l5` **701 passed, 1 warning in 18.49s**。警告仍為 Python multiprocessing fork deprecation；沒有執行 tests/l5。
+- 最新靜態檢查：`py_compile runtime/resmgr.py runtime/services/fs.py`、`git diff --check` 通過；65 個 Markdown 文件，0 broken relative links。

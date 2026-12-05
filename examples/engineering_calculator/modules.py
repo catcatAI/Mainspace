@@ -43,3 +43,18 @@ def safe_sqrt(value: float) -> float:
     if value < 0:
         raise ValueError("sqrt domain must be non-negative")
     return value ** 0.5
+
+
+def ideal_gas_pressure(amount_mol: float, temperature_k: float, volume_m3: float) -> float:
+    """Ideal gas law: P = nRT/V, pressure in pascals."""
+    if amount_mol < 0 or temperature_k <= 0 or volume_m3 <= 0:
+        raise ValueError("amount must be non-negative; temperature and volume must be positive")
+    gas_constant = 8.31446261815324
+    return amount_mol * gas_constant * temperature_k / volume_m3
+
+
+def molarity(amount_mol: float, volume_l: float) -> float:
+    """Molar concentration: c = n/V, in mol/L."""
+    if amount_mol < 0 or volume_l <= 0:
+        raise ValueError("amount must be non-negative and volume must be positive")
+    return amount_mol / volume_l

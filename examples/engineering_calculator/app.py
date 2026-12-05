@@ -53,6 +53,16 @@ class EngineeringCalculator:
     def convert(self, value: float, source: str, target: str) -> float:
         return self.calculate("units.convert", value, source, target)
 
+    def close(self) -> None:
+        self.runtime.close()
+        self._cas_owner.cleanup()
+
+    def __enter__(self) -> "EngineeringCalculator":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
 
 def build_calculator() -> EngineeringCalculator:
     # A disposable software-only CAS workspace; no project or system files touched.
@@ -83,6 +93,8 @@ def build_calculator() -> EngineeringCalculator:
     pressure, pressure_blob = artifact_node("formula.pressure", modules.pressure)
     voltage, voltage_blob = artifact_node("formula.ohms-law", modules.ohms_voltage)
     power, power_blob = artifact_node("formula.electrical-power", modules.electrical_power)
+    gas, gas_blob = artifact_node("formula.ideal-gas", modules.ideal_gas_pressure)
+    molarity, molarity_blob = artifact_node("formula.molarity", modules.molarity)
 
     graph.connect(app, entry, Relation.REQUIRES, constraint="1.0.0")
     graph.connect(app, core, Relation.REQUIRES, constraint="1.0.0")
@@ -91,7 +103,9 @@ def build_calculator() -> EngineeringCalculator:
     graph.connect(app, pressure, Relation.LOADS, constraint="1.0.0")
     graph.connect(app, voltage, Relation.LOADS, constraint="1.0.0")
     graph.connect(app, power, Relation.LOADS, constraint="1.0.0")
-    for formula_node in (force, pressure, voltage, power):
+    graph.connect(app, gas, Relation.LOADS, constraint="1.0.0")
+    graph.connect(app, molarity, Relation.LOADS, constraint="1.0.0")
+    for formula_node in (force, pressure, voltage, power, gas, molarity):
         graph.connect(formula_node, units, Relation.USES)
 
     plan = graph.resolve(app.node_id)
@@ -103,6 +117,8 @@ def build_calculator() -> EngineeringCalculator:
         pressure.node_id: (pressure_blob, modules.pressure),
         voltage.node_id: (voltage_blob, modules.ohms_voltage),
         power.node_id: (power_blob, modules.electrical_power),
+        gas.node_id: (gas_blob, modules.ideal_gas_pressure),
+        molarity.node_id: (molarity_blob, modules.molarity),
     }
     for node_id, (expected_blob, implementation) in implementations.items():
         def factory(payload: bytes, *, expected=expected_blob, fn=implementation):
@@ -114,7 +130,8 @@ def build_calculator() -> EngineeringCalculator:
         graph=graph, plan=plan, runtime=runtime,
         nodes={"application.entry": entry, "units.convert": units, "mechanics.force": force,
                "mechanics.pressure": pressure, "electrical.voltage": voltage,
-               "electrical.power": power}, cas=cas, _cas_owner=cas_owner,
+               "electrical.power": power, "chemistry.ideal_gas": gas,
+               "chemistry.molarity": molarity}, cas=cas, _cas_owner=cas_owner,
     )
 
 
@@ -144,6 +161,13 @@ def main(argv: list[str] | None = None) -> int:
     p_power = sub.add_parser("power", help="P = V × I")
     p_power.add_argument("voltage_v", type=float)
     p_power.add_argument("current_a", type=float)
+    p_gas = sub.add_parser("gas-law", help="P = nRT / V (Pa)")
+    p_gas.add_argument("amount_mol", type=float)
+    p_gas.add_argument("temperature_k", type=float)
+    p_gas.add_argument("volume_m3", type=float)
+    p_molarity = sub.add_parser("molarity", help="c = n / V (mol/L)")
+    p_molarity.add_argument("amount_mol", type=float)
+    p_molarity.add_argument("volume_l", type=float)
     p_convert = sub.add_parser("convert", help="dimension-checked unit conversion")
     p_convert.add_argument("value", type=float)
     p_convert.add_argument("source")
@@ -159,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
         "pressure": lambda: ("mechanics.pressure", (args.force_n, args.area_m2), "Pa"),
         "voltage": lambda: ("electrical.voltage", (args.current_a, args.resistance_ohm), "V"),
         "power": lambda: ("electrical.power", (args.voltage_v, args.current_a), "W"),
+        "gas-law": lambda: ("chemistry.ideal_gas", (args.amount_mol, args.temperature_k, args.volume_m3), "Pa"),
+        "molarity": lambda: ("chemistry.molarity", (args.amount_mol, args.volume_l), "mol/L"),
     }
     if args.command == "convert":
         record = calc.calculate_record("units.convert", args.value, args.source, args.target)

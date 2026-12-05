@@ -95,3 +95,44 @@ def test_calculator_initial_plan_and_first_formula_expansion_are_minimal():
 
     calc.calculate("mechanics.force", 3, 9.81)
     assert calc.runtime.active_plan_hash == expanded_hash
+
+
+def test_chemistry_formulas_execute_through_lazy_graph_nodes():
+    calc = build_calculator()
+    assert calc.calculate("chemistry.ideal_gas", 1, 298.15, 0.024465) == pytest.approx(101326.67, rel=1e-5)
+    assert calc.calculate("chemistry.molarity", 0.5, 2) == pytest.approx(0.25)
+    with pytest.raises(ValueError, match="positive"):
+        calc.calculate("chemistry.ideal_gas", 1, 298.15, 0)
+    with pytest.raises(ValueError, match="positive"):
+        calc.calculate("chemistry.molarity", 0.5, 0)
+
+
+def test_calculator_close_releases_runtime_and_temporary_cas():
+    calc = build_calculator()
+    cas_path = calc.cas.root
+    calc.calculate("mechanics.force", 2, 9.81)
+    calc.close()
+    assert not cas_path.exists()
+    with pytest.raises(Exception, match="runtime is closed"):
+        calc.start()
+
+
+def test_multiple_domain_calculators_run_concurrently_with_monitoring():
+    from examples.engineering_calculator.concurrent import run_concurrent
+
+    report = run_concurrent(max_workers=3)
+    assert report["execution_mode"] == "bounded-thread-pool"
+    assert report["os_processes"] == 1
+    assert report["worker_threads_limit"] == 3
+    assert report["task_count"] == 6
+    assert report["completed"] == 6
+    assert report["failed"] == 0
+    results = {item["task_id"]: item for item in report["tasks"]}
+    assert results["physics-force"]["result"] == pytest.approx(117.72)
+    assert results["chemistry-molarity"]["result"] == pytest.approx(0.25)
+    assert results["electrical-power"]["result"] == pytest.approx(24)
+    assert all(item["duration_ms"] >= 0 for item in results.values())
+    assert all(item["plan_hash"] for item in results.values())
+    assert all(item["process_rss_kb_start"] is not None for item in results.values())
+    assert all(item["process_rss_kb_end"] is not None for item in results.values())
+    assert all(item["process_threads_end"] is not None for item in results.values())

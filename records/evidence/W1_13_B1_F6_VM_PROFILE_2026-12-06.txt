@@ -1,0 +1,50 @@
+Mainspace W1.13-B1-F6 persisted graph-catalog fixture disposable VM profile
+VM ID: mainspace-b1-f6-vm-20261206-r1
+Authorization: explicit user approval in conversation on 2026-12-06 for the ten exact F6 node IDs in records/W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md
+Hypervisor: QEMU emulator 8.2.2, KVM acceleration
+Guest kernel: Linux 6.14.0-37-generic, loaded as guest kernel; host kernel not modified
+Kernel SHA-256: 39cc3d97d415d99523754af0203f3951fa3bfdace5f3387926ccf2a7fd4fc8f0
+Machine: QEMU PC machine (emulated i440FX/PIIX chipset; no guest storage media attached)
+CPU: qemu64 with SVM disabled; 2 vCPUs
+RAM: 2048 MiB
+Display: none; serial console only
+Network: none (-net none; no NIC, bridge, tap, user networking or host network interface)
+Guest storage: none; no disk/block device; initramfs and root filesystem resident in guest RAM
+Host sharing: none; no 9p, virtiofs, shared folder, host filesystem mount or writable host path exposed to Guest
+Physical passthrough: none; no USB, PCI, VFIO, GPU, NVMe, SATA or other physical-device passthrough
+QEMU sandbox: on; obsolete interfaces denied; privilege elevation denied
+Guest /dev: devtmpfs mounted in Guest RAM
+Guest /proc and /sys: read-only mounts
+Guest /tmp: 256 MiB tmpfs
+Guest /dev/shm: 64 MiB tmpfs
+Guest limits: core=0; file_size=8 MiB; processes=64; open_files=128; CPU=150 seconds; virtual_memory=1 GiB
+Host QEMU limits: core=0; file_size=32 MiB; open_files=256; CPU=180 seconds; virtual_memory=3 GiB; wall_timeout=180 seconds
+Guest payload: runtime Python package (109 project Python source files), exact F6 integration test module, exact graph_catalog_v1 fixtures, Python 3.12.3 stdlib/interpreter, pytest 9.2.0, pluggy 1.7.0, iniconfig, py.py shim, packaging and Pygments; no complete repository mount
+Source manifest: records/evidence/W1_13_B1_F6_SOURCE_HASHES_2026-12-06.txt
+Source manifest SHA-256: 4c7e9cea9cf43f8394380b52f57b9defcc57ede0089ceb4e19aff990a5bc8ed3
+Fixture manifest SHA-256: 833cdd9ce4ff117c663c56905ee6b9323e5595c8a6ab75e1bf8a6f519e88eb2a
+Successful initramfs SHA-256: ee63bc49471e7f97dba1ae3d4a68f2c702cb655b598297209cd3f1a285e0e061
+Successful guest console: records/evidence/W1_13_B1_F6_VM_CONSOLE_2026-12-06.txt
+Successful guest console SHA-256: 414dbd0b1dd66c7fc5dc3a0f6bd9db3d2f584dbad7519cf5fa62aabeb0b75a7c
+Exact guest test command:
+  python3 -m pytest -q -p no:cacheprovider --disable-warnings \
+    tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_valid_catalog_v1_golden_fixture_reopens_and_resolves \
+    'tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_malformed_root_fixtures_fail_closed[invalid-json]' \
+    'tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_malformed_root_fixtures_fail_closed[unsupported-format]' \
+    'tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_malformed_root_fixtures_fail_closed[boolean-revision]' \
+    'tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_malformed_root_fixtures_fail_closed[uppercase-graph-hash]' \
+    'tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_malformed_root_fixtures_fail_closed[invalid-shard-key]' \
+    'tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_malformed_shard_fixtures_fail_closed[wrong-shard-owner]' \
+    'tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_malformed_shard_fixtures_fail_closed[unowned-outgoing-source]' \
+    'tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_malformed_shard_fixtures_fail_closed[duplicate-node]' \
+    'tests/integration/test_f6_persisted_catalog_fixtures.py::test_f6_persisted_malformed_shard_fixtures_fail_closed[invalid-edge-relation]'
+Guest result: 10 passed in 0.03s; MAINSPACE_B1_F6_GUEST_EXIT=0; QEMU exit=0
+Successful QEMU process: powered off normally; post-run process inspection found no remaining qemu-system process.
+Preparation attempt 1: initramfs omitted the resolved dynamic-loader target for /lib64/ld-linux-x86-64.so.2. Guest reached /init but Python could not be executed (shell reported not found). Exact pytest command not reached; zero tests collected. Console retained in records/evidence/W1_13_B1_F6_VM_CONSOLE_PREP1_2026-12-06.txt.
+Preparation attempt 2: dynamic loader was present but the libz.so.1 symlink target was absent in the Guest library search path. Python failed before pytest. Exact pytest command not reached; zero tests collected. Console retained in records/evidence/W1_13_B1_F6_VM_CONSOLE_PREP2_2026-12-06.txt.
+Preparation attempt 3: the resolved library target was copied under /usr/lib but the existing /lib symlink still pointed to a missing sibling target, so Python failed before pytest. Exact pytest command not reached; zero tests collected. Console retained in records/evidence/W1_13_B1_F6_VM_CONSOLE_PREP3_2026-12-06.txt.
+All three preparation boots exited QEMU normally and are excluded from the test count. A host-side initramfs packaging attempt also stopped before VM launch when unprivileged mknod was denied; no Host device node was created. The final initramfs relies on Guest devtmpfs for device nodes.
+QEMU command:
+  ulimit -c 0; ulimit -f 65536; ulimit -n 256; ulimit -t 180; ulimit -v 3145728
+  timeout --signal=TERM --kill-after=10s 180s qemu-system-x86_64 -machine pc,accel=kvm -cpu qemu64,-svm -smp 2 -m 2048 -nodefaults -no-user-config -display none -monitor none -serial file:<RAM-only-run-dir>/guest-console-r4.log -net none -no-reboot -sandbox on,obsolete=deny,elevateprivileges=deny -kernel /boot/vmlinuz-6.14.0-37-generic -initrd <RAM-only-run-dir>/initramfs-r4.cpio.gz -append 'console=ttyS0,115200 rdinit=/init panic=-1'
+Final result: Guest powered off; no residual QEMU process. RAM-only build directory was removed after evidence capture.

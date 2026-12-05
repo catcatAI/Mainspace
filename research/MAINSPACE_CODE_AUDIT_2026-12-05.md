@@ -71,5 +71,5 @@
 - `runtime/catalog.py`
 - `tests/l5/test_landlock.py`
 - `tests/l5/test_landlock_integration.py`
-- `docs/gap-report.md`
-- `docs/audit-2026-12-05.md`
+- `research/IMPLEMENTATION_GAP_REPORT.md`
+- `research/MAINSPACE_CODE_AUDIT_2026-12-05.md`

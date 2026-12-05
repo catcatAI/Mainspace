@@ -63,7 +63,7 @@ E1 的虛擬機本身仍會消耗主機資源，因此必須限制 CPU、RAM、�
 
 ### 4.2 產出文件
 
-建立 `docs/HARDWARE_ACCESS_INVENTORY.md`，每個入口必須記錄：
+建立 `research/HARDWARE_ACCESS_INVENTORY.md`，每個入口必須記錄：
 
 | 欄位 | 說明 |
 |---|---|
@@ -198,7 +198,7 @@ E2 不是任意讀取主機，而是明確的資料契約：
 
 | 里程碑 | 交付 | 完成條件 |
 |---|---|---|
-| M0 主機保護基線 | `docs/HARDWARE_ACCESS_INVENTORY.md` | 所有已知入口分類；未知入口封鎖 |
+| M0 主機保護基線 | `research/HARDWARE_ACCESS_INVENTORY.md` | 所有已知入口分類；未知入口封鎖 |
 | M1 政策規格 | HAG policy schema／decision contract | default-deny、fail-closed、無自我升權 |
 | M2 虛擬後端 | virtual device backends | 核心資源可在 mock／VM 中運作 |
 | M3 隔離驗收 | VM profile + negative tests | 無 host device passthrough，資源有上限 |
@@ -224,7 +224,7 @@ E2 不是任意讀取主機，而是明確的資料契約：
 
 ## 13. 執行記錄（2026-12-05）
 
-- [x] M0 第一輪唯讀程式碼盤點已建立：`docs/HARDWARE_ACCESS_INVENTORY.md`。
+- [x] M0 第一輪唯讀程式碼盤點已建立：`research/HARDWARE_ACCESS_INVENTORY.md`。
 - [ ] M0 尚未完成：目前為 `PARTIAL_CODE_REVIEWED`，仍需盤點其餘 shell、測試、外部程序與間接入口。
 - [x] 已確認 `runtime/l4.py` 的 KVM 探測會以 `O_RDWR` 開啟 `/dev/kvm` 並執行 ioctl；`KVMRunner` 會建立並執行 guest。
 - [x] 已確認 `tests/test_l4.py` 會直接使用真實 host KVM；A 級主機上禁止執行此測試模組。
@@ -489,3 +489,124 @@ KVM、namespace、mount、Landlock 核心整合、裝置節點或硬體測試。
 - [x] CLI `force 12 9.81` 回傳 117.72 N，並輸出 expansion-aware plan hash。
 - [x] `git diff --check` 通過。
 - [x] 未執行完整測試套件、L5 guest、KVM、namespace、mount、Landlock 核心整合或任何硬體操作。
+
+
+### 21.6 Phase 6.7：共享 Registry Snapshot
+
+- [x] ApplicationGraph 增加 revision；只有實際新增節點／關係才遞增。
+- [x] 同一 revision 的 resolve() 共用同一份不可變 GraphSnapshot，不再每個
+  ExecutionPlan 複製整份 node map / edge list。
+- [x] Snapshot 預先建立 outgoing-edge index；解析與延遲展開直接查鄰接索引，
+  Plan hash 只處理活動節點來源的相關邊，不再每次掃描整張 edge list。
+- [x] Registry mutation 發布新 snapshot；舊 Plan 持有舊 snapshot，延遲展開不會
+  混入後來新增的節點或邊。
+- [x] 聚焦測試新增 snapshot sharing、mapping immutability、revision reuse、
+  mutation publication 與 old-plan snapshot isolation。
+- [ ] Snapshot 仍保存該 revision 的完整 in-memory graph；尚未做到磁碟分區、
+  遠端索引、CAS metadata paging 或只載入局部 graph segment。
+
+### Phase 6.9C / Multi-domain calculator safety note
+
+- [x] CAS root pin/unpin is serialized cross-process with the exclusive coordination lock.
+- [x] Root registry and CAS blob/manifest publication use unique temporary files, file fsync, atomic replace, and parent-directory fsync.
+- [x] GraphRuntime close waits for in-flight node calls before releasing resources.
+- [x] Multi-domain calculators were run as six bounded thread-pool tasks (three workers) inside one OS process; all completed.
+- [x] Per-task monitor recorded lifecycle, duration, PID, plan hash, loaded nodes, and temporary CAS bytes.
+- [ ] Do not run a multi-OS-process stress test on the daily-use host. Defer it to a disposable VM with hard CPU/RAM/process/time limits.
+- [ ] No L5 guest, KVM, namespace, mount, Landlock kernel integration, device access, or hardware-impacting test was run in this phase.
+
+### Phase 6.10 — Graph Application Supervisor (software-only)
+
+- Added bounded in-process application lifecycle supervision; each instance
+  owns a separate Runtime/Handle/lazy-load state while plans may reference the
+  same immutable Library node.
+- Added fail-isolated invocation, in-flight drain before close, idempotent stop,
+  factory-failure recording, instance caps, and per-instance plan/load snapshots.
+- Process RSS is reported only as a process-global observation, never as
+  per-instance attribution. No OS process spawning or resource-control action.
+- Validation is limited to pure Python tests. Multi-process/resource-limit
+  experiments remain VM-only under the A-level host protection boundary.
+
+### Phase 6.11 — Durable Application Registry (software-only)
+
+- Persist application ID -> immutable CAS catalog hash, root node ID, and
+  resolved Execution Plan hash. Reopen re-resolves the exact catalog and
+  verifies plan identity rather than scanning/reconstructing the whole graph.
+- Registry snapshots are CAS blobs selected by an atomically replaced pointer;
+  advisory file locking serializes cooperating local writers.
+- CAS GC understands registry roots and recursively retains referenced graph
+  catalogs, metadata shards, and artifact hashes. Unregistering the last
+  reference permits collection on the next GC.
+- Supervisor can start a fresh Runtime from a registered catalog/plan through
+  an explicit application factory. Live Runtime/handles are not serialized.
+- Crash-before-pointer-switch may leave an extra pinned snapshot (safe leak).
+  Distributed/multi-host locking and automatic orphan-pin reconciliation are
+  not implemented. All tests remain pure software tests on disposable tmp_path
+  data; no hardware, kernel integration, or OS process experiments.
+
+
+### Phase 6.12 — Versioned Graph Applications (software-only)
+
+- ApplicationRegistry v2 retains multiple immutable named versions per
+  application and atomically switches an active-version pointer.
+- Legacy registry v1 snapshots remain readable; first mutation publishes v2.
+- Supervisor pins the exact selected version in each new instance. Existing
+  instances remain on their original Plan after activation/rollback.
+- CAS GC follows every retained version; Runtime leases preserve a removed
+  version while an old instance is alive.
+- Focused tests: 79 passed (registry, supervisor, graph store, CAS, graph
+  runtime, engineering calculator). No full suite or L5/hardware tests.
+- Unified-AI-Project Mainspace-native clean-room migration plan and ledger
+  created. Original repository was only inspected read-only; no source code,
+  checkpoint, model, memory, or runtime data was copied or executed.
+
+
+### Unified AI Mainspace M1 — State Container Contract (software-only)
+
+- Added applications/unified_ai/contracts.py as a clean-room package; no
+  original Unified-AI-Project source or data was copied.
+- Implemented immutable UnifiedAIState / StateDatum, revision-checked
+  StateDelta, deterministic StateSnapshot hashing, and LearningEvent target
+  types that distinguish model parameters from memory/retrieval/config writes.
+- Unknown values remain absent; no default value is silently promoted to an
+  observation. Package has no I/O, model loading, task/thread creation, device
+  probing, or hardware calls.
+- Focused validation: 89 passed across contracts and the existing graph/CAS/
+  registry/supervisor/calculator suites. No full suite or hardware test.
+
+
+### Presentation System — P0 Contracts (software-only)
+
+- Added `docs/PRESENTATION_SYSTEM_ARCHITECTURE.md` as an OS-level architecture
+  covering display, window/workspace, scene/compositor, art/assets, theme/design
+  system, animation, audio, input, accessibility and policy supervision.
+- Existing DisplayBroker/InputRouter are documented as software skeletons;
+  GuestWindowBridge is not treated as side-effect-free because it shells out to
+  X11 utilities.
+- Added `runtime/presentation.py` typed contracts for asset references, window
+  geometry, theme tokens, semantic accessibility nodes, bounded animation,
+  audio cues/policy and accessibility preferences.
+- No real renderer, GPU, display device, audio device, microphone, subprocess,
+  or original AI process was run. Next: CPU reference scene graph and Mock
+  AudioSink only.
+
+- Presentation graph vocabulary added to Graph NodeKind/Relation. A resolver
+  parity defect was found and fixed: CASGraphCatalog.resolve_metadata now
+  filters descriptive edges through RESOLUTION_RELATIONS, matching the
+  in-memory resolver. Regression tests verify scene->theme/audio references do
+  not pull those nodes into an executable plan.
+- Combined focused validation after this change: 136 passed (presentation,
+  graph runtime/store, registry/supervisor, CAS, Unified AI contracts,
+  calculator, and existing display/input software tests).
+
+### Presentation P1 — CPU Scene Plan and Mock Audio (software-only)
+
+- Added `runtime/scene.py`: bounded SceneGraph -> deterministic DrawCommands,
+  parent-relative bounds, inherited visibility/opacity, asset hash accounting,
+  node/depth limits. It does not rasterize pixels.
+- Added `runtime/audio.py`: AudioMixer + MockAudioSink with mute/master gain,
+  bounded voices, priority preemption and non-compounding speech ducking.
+- No display/audio device, GPU, microphone, X11 subprocess, or real playback was
+  invoked by these new components.
+- Combined focused validation: 148 passed, including existing display/input
+  software suites. Full suite and all hardware integration remain deferred.

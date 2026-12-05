@@ -1,0 +1,22 @@
+# Research — 研究證據區
+
+此目錄只存放觀察、稽核、比較、實驗結果與缺口分析。內容不是正式規格，也不是可直接執行的實作依賴。
+
+## 規則
+
+- 每份研究都必須記錄日期、來源版本/commit、檢視範圍、方法、觀察事實、推論、未知項。
+- OBSERVED 不等於 VERIFIED；沒有檢視的檔案標記 UNREVIEWED。
+- 研究發現要進入正式設計，必須建立 ADR/規格變更；不能直接從研究文件抄成 runtime 行為。
+- 原 Unified-AI-Project 的來源研究集中在此處的 `unified_ai/` 子目錄；不得存放原版資料庫、權重或使用者資料。
+
+## 現有研究文件
+
+- `MAINSPACE_CODE_AUDIT_2026-12-05.md`：Mainspace 程式與安全邊界稽核。
+- `IMPLEMENTATION_GAP_REPORT.md`：原始設計卷冊與既有實作差距。
+- `HARDWARE_ACCESS_INVENTORY.md`：硬體/OS 入口與風險盤點。
+- `MAINSPACE_STATIC_IMPORT_MAP_2026-12-05.md`：runtime/applications import clusters, lifecycle/resource edges, and Supervisor collision correction.
+- `unified_ai/SOURCE_MANIFEST.md`：原 Unified-AI-Project 的凍結來源點與已觀察範圍。
+
+- `MAINSPACE_FS_OBJECT_SERVICE_AUDIT_2026-12-05.md`：FS/Object Service 的物件生命週期、OPEN 回滾、路徑 TOCTOU、資源上限與 rights 契約盤點。
+
+`research/unified_ai/` 保存原版來源 manifest、依 commit 固定的靜態觀察、模組依賴表與遷移證據。

@@ -1,3 +1,32 @@
+# Mainspace 工程入口與文件治理
+
+> 本倉庫的唯一工程路線入口：
+> - **即時狀態**：`PROJECT_STATUS.md`
+> - **主計畫**：`plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`
+> - **依賴地圖**：`plans/IMPLEMENTATION_DEPENDENCY_MAP.md`
+> - **模組拆分計畫**：`plans/MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md`
+> - **Unified AI 遷移**：`plans/UNIFIED_AI_MAINSPACE_MIGRATION.md`
+> - **研究證據**：`research/README.md`
+> - **實作紀錄規則**：`records/README.md`
+> - **子系統規格**：`docs/README.md`
+
+## 工程資料分區（必須遵守）
+
+| 區域 | 定位 | 禁止事項 |
+|---|---|---|
+| `design/` | Mainspace 原始設計基線 | 不以研究假說直接改寫不變式 |
+| `docs/` | 已選定的架構規格 | 不把未實作功能寫成已完成 |
+| `plans/` | 工作包、順序、依賴、驗收 | 不存放研究原始結果或假裝完成的紀錄 |
+| `research/` | 舊專案觀察、稽核、實驗、缺口 | 不被 runtime 直接 import |
+| `records/` | 變更、測試、驗收、決策紀錄 | 不用預期結果冒充實際結果 |
+| `runtime/` | 執行程式 | 不直接依賴 plans/research/records |
+| `applications/` | 由 Mainspace 管理的應用 | 不直接依賴原 Unified AI repo |
+| `examples/` | 驗證樣例 | 不自動視為正式產品功能 |
+
+**遷移原則：** 原 Unified-AI-Project 是參考來源；Mainspace 版本獨立重建。舊版 Mainspace API 與新 Graph-native API 也必須經契約與 adapter 隔離，不得只因名稱相同就視為相容。
+
+---
+
 # 主空間作業系統 — 設計文件堆
 
 **一句話**：一個以「主空間為主、運行庫為輔、適配層導回、內核供能」為骨架，並且**把整台機器的資源治理全部收進系統、只對人露出「容量」與「健康」兩個數字**的作業系統。

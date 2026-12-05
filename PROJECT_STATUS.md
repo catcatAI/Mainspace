@@ -80,3 +80,17 @@
 
 - B2.11/B2.12 後最新安全回歸：`python3 -m pytest -q --ignore=tests/l5` **701 passed, 1 warning in 18.49s**。警告仍為 Python multiprocessing fork deprecation；沒有執行 tests/l5。
 - 最新靜態檢查：`py_compile runtime/resmgr.py runtime/services/fs.py`、`git diff --check` 通過；65 個 Markdown 文件，0 broken relative links。
+
+- FS 下一階段設計計畫已建立：plans/MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md。目標轉為 RootCapability + FileDescription + injected backend，先做純記憶體 MockFsBackend，再抽離 path-based 相容層，最後才在獨立 VM 評估 Linux openat2。規劃 aggregate quota reservation ledger、物件 finalizer close-once 與鎖序；未執行任何真實核心呼叫。
+
+- FS-C1 純記憶體後端已實作：`runtime/services/fs_backend.py` 提供 RootCapability、FileDescription、DirectoryDescription 與 MockFsBackend；以 Python dict/bytearray 模擬檔案樹，不呼叫 OS filesystem。涵蓋獨立 OPEN offset/rights、append、seek、fstat、目錄清單上限、路徑限制與 close-once；聚焦測試 **9 passed**。這是行為模型，不是 Linux openat2 或核心安全性驗證；尚未接入 FsService。見 `records/FS_C1_MOCK_BACKEND_2026-12-05.md`。
+
+- 新增系統資源優先權與顯示自持規格：OS critical path 優先、Presentation continuity 次之且有最低保留預算、一般應用最後；定義壓力狀態機、畫面 last-known-good/fallback、降級順序、優先權反轉防護及驗收條件。這是架構規格，尚未實作 scheduler/compositor/device integration。見 `docs/SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md`，並已納入 Presentation 與 Master Execution Plan。
+
+- P1 Resource Priority Arbiter 已完成：`runtime/resource_priority.py` + `tests/test_resource_priority.py`，聚焦測試 **17 passed**。具 OS_CRITICAL、PRESENTATION_CONTROL、PRESENTATION_QUALITY、APP_INTERACTIVE、APP_BACKGROUND 五類；NORMAL/CONSTRAINED/OS_CRITICAL/RECOVERY 四狀態；升級立即、降級使用較低退出門檻與 dwell；壓力下保留顯示控制預算與 last-known-good 契約旗標，逐步降低動畫／特效／資產解碼。這些 CPU share 是 advisory simulation，不是 kernel quota；未接 host metrics、scheduler、compositor 或裝置。見 `records/RESOURCE_PRIORITY_ARBITER_P1_2026-12-05.md`。P2 已由 `runtime/presentation_supervisor.py` 完成；目前下一步為 P3 合成時間下的 frame lifecycle/deadline 與 priority-inversion 模擬。
+
+- P2 Presentation Supervisor 軟體模型已完成：`runtime/presentation_supervisor.py` + `tests/test_presentation_supervisor.py`。與 P1 合計聚焦測試 **30 passed**。具 system-owned shell、每 App last-known-good SceneFrame、App stall/failure bounded fallback descriptor、resume、每 App coalescing、全域 queue cap、frame generation/command/app limits；STATIC policy 凍結新 App frame 並保留既有畫面。此為單一 owner 序列化的 Python 狀態模型，無像素渲染、無 compositor/GPU/DRM/顯示裝置操作。見 `records/PRESENTATION_SUPERVISOR_P2_2026-12-05.md`。下一步 P3 為合成時間下的 frame lifecycle/deadline 與 priority-inversion 模擬。
+
+- P3 Frame Deadline Scheduler / Priority Inversion model 已完成：新增 `runtime/frame_scheduler.py`，使用合成時間與 bounded in-memory queue，支援 OS→Presentation→App 優先序、expired/deadline-missed/deferred 分類、同 App 最新 frame coalescing、合成 priority inheritance 與 bounded critical-section 分析。P1/P2/P3 聚焦回歸 **42 passed in 0.07s**；py_compile 與 git diff --check 通過。沒有 host scheduler、真實 mutex、display/GPU/device 呼叫。見 `records/PRESENTATION_P3_FRAME_DEADLINE_2026-12-05.md`。下一步 P4 為 injected metrics provider + dry-run decision stream，先只使用 synthetic/replay provider。
+
+- P4a Multi-Resource Budget & Bandwidth Arbitration 已完成純軟體模型：新增 `runtime/resource_budget.py`，依 contention domain 管理 CPU time、memory capacity/bandwidth、storage bandwidth/IOPS/queue slots、network bandwidth；先保留 OS-critical / Presentation-control minimum，最低保留不可行時 fail closed，剩餘容量按優先級分配、同級 water-filling。P1 pressure metrics 增加 storage bandwidth/IOPS/queue/tail-latency、memory bandwidth、network bandwidth。P1–P4a 聚焦測試 **57 passed in 0.07s**；py_compile 與 git diff --check 通過。全部使用 synthetic units，沒有讀取 host metrics 或操作 cgroups/block device/NIC/memory controller。見 `records/PRESENTATION_P4A_MULTI_RESOURCE_BUDGET_2026-12-05.md`。下一步 P4b：injected metrics provider + replayable dry-run decision stream。

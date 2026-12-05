@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import errno
 import os
+import platform
 import signal
 import socket
+import stat
 import struct
 import sys
 import time
@@ -26,6 +29,7 @@ SECCOMP_SET_MODE_FILTER = 1
 SECCOMP_FILTER_FLAG_NEW_LISTENER = 1 << 3
 SECCOMP_RET_ALLOW = 0x7fff0000
 SECCOMP_RET_USER_NOTIF = 0x7fc00000
+SECCOMP_RET_ERRNO = 0x00050000
 SECCOMP_USER_NOTIF_FLAG_CONTINUE = 1
 PR_SET_NO_NEW_PRIVS = 38
 PR_SET_PDEATHSIG = 1
@@ -34,6 +38,9 @@ BPF_LD = 0x00
 BPF_W = 0x00
 BPF_ABS = 0x20
 BPF_JEQ = 0x15
+BPF_JSET = 0x45
+AUDIT_ARCH_X86_64 = 0xC000003E
+X32_SYSCALL_BIT = 0x40000000
 BPF_RET = 0x06
 BPF_K = 0x00
 
@@ -66,6 +73,8 @@ FCHMODAT_NR = 268
 FCHMODAT2_NR = 452
 CONNECT_NR = 42
 IOCTL_NR = 16
+CLOSE_RANGE_NR = 436  # Linux close_range(2), supported on current Linux ABIs
+CLOSE_RANGE_MAX = 0xFFFFFFFF
 
 SECCOMP_NOTIF_SIZE = 80
 SECCOMP_NOTIF_RESP_SIZE = 24
@@ -115,31 +124,169 @@ class SeccompNotifAddfd(ctypes.Structure):
                 ("newfd_flags", ctypes.c_uint)]
 
 
-def build_filter() -> SockFprog:
+HARDWARE_SAFE_DENY_SYSCALLS = {
+    16,    # ioctl: no device control from guest, including inherited stdio FDs
+    101,   # ptrace
+    165,   # mount
+    166,   # umount2
+    175,   # init_module
+    176,   # delete_module
+    298,   # perf_event_open
+    313,   # finit_module
+    321,   # bpf
+    323,   # userfaultfd
+    133,   # mknod
+    259,   # mknodat
+    80,    # chdir: keep cwd pinned to the initial sandbox root
+    81,    # fchdir: prevent cwd escape through inherited/open directory FDs
+    155,   # pivot_root
+    161,   # chroot
+    272,   # unshare
+    303,   # name_to_handle_at
+    304,   # open_by_handle_at
+    308,   # setns
+    425,   # io_uring_setup
+    62,    # kill: no signalling host processes from a shared PID namespace
+    129,   # rt_sigqueueinfo
+    200,   # tkill
+    234,   # tgkill
+    297,   # rt_tgsigqueueinfo
+    424,   # pidfd_send_signal
+    434,   # pidfd_open
+    438,   # pidfd_getfd
+    310,   # process_vm_readv
+    311,   # process_vm_writev
+    312,   # kcmp
+    132,   # utime
+    235,   # utimes
+    261,   # futimesat
+    280,   # utimensat
+    188,   # setxattr
+    189,   # lsetxattr
+    190,   # fsetxattr
+    197,   # removexattr
+    198,   # lremovexattr
+    199,   # fremovexattr
+    163,   # acct
+    169,   # reboot
+    172,   # iopl
+    173,   # ioperm
+    179,   # quotactl
+    246,   # kexec_load
+    320,   # kexec_file_load
+    167,   # swapon
+    168,   # swapoff
+    428,   # open_tree
+    429,   # move_mount
+    430,   # fsopen
+    431,   # fsconfig
+    432,   # fsmount
+    433,   # fspick
+    442,   # mount_setattr
+    437,   # openat2: guest must use the supervised open/openat path
+    85,    # creat: force file creation through supervised open/openat
+    41,    # socket
+    42,    # connect
+    43,    # accept
+    44,    # sendto
+    45,    # recvfrom
+    # sendmsg remains available only because the child must transfer the
+    # seccomp listener over its pre-created control socket before exec; socket
+    # creation is denied and inherited socket stdio is rejected.
+    47,    # recvmsg
+    48,    # shutdown
+    49,    # bind
+    50,    # listen
+    51,    # getsockname
+    52,    # getpeername
+    53,    # socketpair
+    54,    # setsockopt
+    55,    # getsockopt
+    288,   # accept4
+}
+
+
+def build_filter(profile: str = "legacy") -> SockFprog:
+    """Build seccomp filter; hardware_safe additionally denies device/control syscalls."""
     target_nrs = [OPEN_NR, OPENAT_NR, NEWFSTATAT_NR, EXECVE_NR, EXECVEAT_NR,
                   UNLINK_NR, UNLINKAT_NR, RENAME_NR, RENAMEAT_NR, RENAMEAT2_NR,
                   MKDIR_NR, MKDIRAT_NR, RMDIR_NR,
                   CHMOD_NR, FCHMOD_NR, CHOWN_NR, FCHOWN_NR, LCHOWN_NR,
                   FCHOWNAT_NR, FCHMODAT_NR, FCHMODAT2_NR]
-    filters = []
-    filters.append((BPF_LD | BPF_W | BPF_ABS, 0, 0, 0))
+    deny_nrs = sorted(HARDWARE_SAFE_DENY_SYSCALLS) if profile == "hardware_safe" else []
+    if profile not in ("legacy", "hardware_safe"):
+        raise ValueError(f"unknown seccomp profile: {profile}")
+
+    # Each JEQ jumps directly to its action. Unmatched syscalls fall through to ALLOW.
+    action_slots = []
+    if profile == "hardware_safe":
+        # Reject non-x86_64 audit architectures and the x32 syscall ABI before
+        # interpreting the x86_64 syscall-number table.
+        instructions = [
+            (BPF_LD | BPF_W | BPF_ABS, 0, 0, 4),  # seccomp_data.arch
+            (BPF_JEQ | BPF_K, 1, 0, AUDIT_ARCH_X86_64),
+            (BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | errno.EPERM),
+            (BPF_LD | BPF_W | BPF_ABS, 0, 0, 0),  # seccomp_data.nr
+            (BPF_JSET | BPF_K, 0, 1, X32_SYSCALL_BIT),
+            (BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | errno.EPERM),
+            (BPF_LD | BPF_W | BPF_ABS, 0, 0, 0),  # reload syscall number
+        ]
+    else:
+        instructions = [(BPF_LD | BPF_W | BPF_ABS, 0, 0, 0)]
     for nr in target_nrs:
-        filters.append((BPF_JEQ | BPF_K, 0, 0, nr))  # placeholder jt
-    filters.append((BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ALLOW))
-    filters.append((BPF_RET | BPF_K, 0, 0, SECCOMP_RET_USER_NOTIF))
+        action_slots.append((len(instructions), nr, "notify"))
+        instructions.append((BPF_JEQ | BPF_K, 0, 0, nr))
+    for nr in deny_nrs:
+        action_slots.append((len(instructions), nr, "deny"))
+        instructions.append((BPF_JEQ | BPF_K, 0, 0, nr))
+    instructions.append((BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ALLOW))
+    notify_index = len(instructions)
+    instructions.append((BPF_RET | BPF_K, 0, 0, SECCOMP_RET_USER_NOTIF))
+    deny_index = len(instructions)
+    instructions.append((BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | errno.EPERM))
 
-    n = len(target_nrs)
-    notif_index = len(filters) - 1
-    for i in range(n):
-        jeq_idx = 1 + i
-        jt = notif_index - (jeq_idx + 1)
-        filters[1 + i] = (BPF_JEQ | BPF_K, jt, 0, target_nrs[i])
+    for index, _nr, action in action_slots:
+        destination = notify_index if action == "notify" else deny_index
+        jump = destination - (index + 1)
+        if not 0 <= jump <= 255:
+            raise ValueError("seccomp BPF jump exceeds classic BPF range")
+        code, _jt, jf, k = instructions[index]
+        instructions[index] = (code, jump, jf, k)
 
-    arr = (SockFilter * len(filters))()
-    for i, f in enumerate(filters):
-        arr[i].code, arr[i].jt, arr[i].jf, arr[i].k = f
-    prog = SockFprog(len(filters), arr)
-    return prog
+    arr = (SockFilter * len(instructions))()
+    for i, instruction in enumerate(instructions):
+        arr[i].code, arr[i].jt, arr[i].jf, arr[i].k = instruction
+    return SockFprog(len(instructions), arr)
+
+
+def _close_inherited_fds() -> None:
+    """Close every non-stdio descriptor before guest exec; fail closed on errors.
+
+    The seccomp listener and control socket are closed by the caller first. This
+    prevents the guest from inheriting host device, file, or directory handles
+    that bypass pathname-based Landlock and translator policy.
+    """
+    ctypes.set_errno(0)
+    result = libc.syscall(CLOSE_RANGE_NR, 3, CLOSE_RANGE_MAX, 0)
+    if result == 0:
+        return
+    err = ctypes.get_errno()
+    if err not in (errno.ENOSYS, errno.EINVAL):
+        raise OSError(err, os.strerror(err))
+
+    # Compatibility fallback: enumerate the actual open descriptor table.
+    # If procfs enumeration or any non-EBADF close fails, abort guest startup.
+    try:
+        inherited = [int(name) for name in os.listdir("/proc/self/fd")
+                     if name.isdigit() and int(name) >= 3]
+    except OSError as exc:
+        raise OSError(exc.errno, "cannot enumerate inherited descriptors") from exc
+    for fd in inherited:
+        try:
+            os.close(fd)
+        except OSError as exc:
+            if exc.errno != errno.EBADF:
+                raise
 
 
 def _send_fd(sock, fd):
@@ -159,9 +306,121 @@ def _recv_fd(sock):
     raise RuntimeError("no fd received")
 
 
+def _stdio_fds_safe() -> bool:
+    """Allow pipes and PTYs plus /dev/null; reject files, sockets and other devices."""
+    import stat
+    for fd in (0, 1, 2):
+        try:
+            mode = os.fstat(fd).st_mode
+        except OSError:
+            continue  # a closed standard descriptor conveys no open capability
+        if stat.S_ISFIFO(mode):
+            continue
+        if stat.S_ISCHR(mode):
+            try:
+                target = os.readlink(f"/proc/self/fd/{fd}")
+            except OSError:
+                return False
+            if target == "/dev/null" or target.startswith("/dev/pts/"):
+                continue
+        return False
+    return True
+
+
+def _hardware_safe_platform_supported(machine: str | None = None) -> bool:
+    """The current syscall-number table and seccomp ABI target Linux x86_64."""
+    return sys.platform == "linux" and (machine or platform.machine()).lower() in ("x86_64", "amd64")
+
+
+def _namespace_setup_ok(result) -> bool:
+    """Only an explicit successful namespace result permits guest execution."""
+    return isinstance(result, dict) and result.get("ok") is True
+
+
+class _OpenHow(ctypes.Structure):
+    _fields_ = [("flags", ctypes.c_uint64), ("mode", ctypes.c_uint64),
+                ("resolve", ctypes.c_uint64)]
+
+
+def _open_pinned_sandbox(path: str) -> int:
+    """Open the canonical workspace without following any path symlink."""
+    if not _hardware_safe_platform_supported():
+        raise OSError(errno.ENOTSUP, "pinned openat2 requires Linux x86_64")
+    how = _OpenHow(
+        flags=os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC,
+        mode=0,
+        resolve=0x02 | 0x04 | 0x08,  # NO_MAGICLINKS | NO_SYMLINKS | BENEATH
+    )
+    # RESOLVE_BENEATH requires a directory anchor for a relative pathname.
+    # Use an O_PATH FD for /, not AT_FDCWD (which would resolve from the
+    # supervisor's current working directory).
+    anchor_fd = os.open("/", os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        ctypes.set_errno(0)
+        fd = libc.syscall(437, anchor_fd, path.lstrip("/").encode("utf-8"),
+                          ctypes.byref(how), ctypes.sizeof(how))
+        if fd < 0:
+            err = ctypes.get_errno() or errno.EIO
+            raise OSError(err, os.strerror(err), path)
+    finally:
+        os.close(anchor_fd)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISDIR(st.st_mode):
+            raise NotADirectoryError(errno.ENOTDIR, "sandbox root is not a directory")
+        if st.st_uid != os.getuid() or (st.st_mode & 0o022):
+            raise PermissionError(errno.EPERM, "workspace must be owned by the current user and not group/world writable")
+        if not os.access(".", os.R_OK | os.W_OK | os.X_OK, dir_fd=fd, effective_ids=True):
+            raise PermissionError(errno.EACCES, "sandbox root must be readable, writable and searchable")
+        return int(fd)
+    except Exception:
+        os.close(fd)
+        raise
+
+
+def _validate_sandbox_root(path: str | None, profile: str = "legacy") -> str | None:
+    """Return a canonical existing directory; never create or follow a missing root.
+
+    This is a read-only validation. The caller remains responsible for ensuring
+    the selected directory is a dedicated disposable workspace.
+    """
+    if path is None:
+        return None
+    if not isinstance(path, str) or not path or not os.path.isabs(path):
+        raise ValueError("sandbox_root must be a non-empty absolute path")
+    canonical = os.path.realpath(path)
+    if profile == "hardware_safe":
+        if canonical == "/":
+            raise ValueError("filesystem root cannot be used as a hardware-safe workspace")
+        protected_roots = ("/dev", "/proc", "/sys", "/etc", "/usr", "/var",
+                           "/run", "/boot", "/bin", "/lib", "/lib64", "/sbin",
+                           "/opt", "/home", "/root", "/tmp")
+        if canonical in protected_roots:
+            raise ValueError("a shared/system directory cannot be used as the workspace")
+    st = os.stat(canonical, follow_symlinks=False)
+    if not stat.S_ISDIR(st.st_mode):
+        raise ValueError("sandbox_root must resolve to an existing directory")
+    # Hardware-safe access checks are performed against the pinned directory FD,
+    # not this pathname, to avoid checking one object and later opening another.
+    if profile != "hardware_safe" and not os.access(canonical, os.R_OK | os.W_OK | os.X_OK):
+        raise PermissionError("sandbox_root must be readable, writable, and searchable")
+    return canonical
+
+
 class L5Supervisor:
     def __init__(self, handler=None, translator=None, landlock=None,
-                 namespace=None) -> None:
+                 namespace=None, profile: str = "legacy") -> None:
+        if profile not in ("legacy", "hardware_safe"):
+            raise ValueError(f"unknown L5 profile: {profile}")
+        if profile == "hardware_safe":
+            if landlock is False or isinstance(landlock, dict) or namespace is False:
+                raise ValueError("hardware_safe profile cannot disable or override mandatory isolation")
+            if translator is None or not getattr(translator, "sandbox_root", None):
+                raise ValueError("hardware_safe profile requires a dedicated sandbox_root")
+            translator.profile = "hardware_safe"
+            landlock = True
+            namespace = True
+        self.profile = profile
         self.handler = handler or (lambda nr, pid, args: True)
         self.translator = translator
         self.landlock = landlock  # None/False disabled; True default policy; dict with allowed_read/allowed_write
@@ -173,63 +432,130 @@ class L5Supervisor:
         self.listener_fd = -1
         self.log: list[dict] = []
         self._stop = False
+        self.sandbox_fd = -1
 
     def _landlock_policy(self):
-        """Resolve landlock allowed paths. Returns (read_list, write_list) or None if disabled."""
+        """Resolve Landlock policy; True selects the hardware-safe default profile."""
         if not self.landlock:
             return None
         if isinstance(self.landlock, dict):
             return (list(self.landlock.get("allowed_read", [])),
                     list(self.landlock.get("allowed_write", [])))
-        # default policy
-        reads = ["/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/proc",
-                 "/dev", "/tmp", "/home", "/root", "/opt", "/var", "/run", "/sys"]
-        writes = ["/tmp", "/dev"]
-        if self.translator is not None and getattr(self.translator, "sandbox_root", None):
-            reads.append(self.translator.sandbox_root)
-            writes.append(self.translator.sandbox_root)
-        return (reads, writes)
+        # Default Landlock profile avoids blanket device/proc access. Only the
+        # exact /dev/null node and this process's /proc subtree are exposed.
+        from runtime.l5.landlock import (
+            LANDLOCK_ACCESS_FS_READ_DIR, LANDLOCK_ACCESS_FS_READ_FILE,
+            LANDLOCK_ACCESS_FS_WRITE_FILE, LANDLOCK_FS_ALL_ABI5,
+            HARDWARE_SAFE_WORKSPACE,
+        )
+        # /proc is visible only after a successful private namespace setup.
+        reads = ["/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc"]
+        path_rules = [
+            ("/dev/null", LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_WRITE_FILE),
+            # The proc mount shares the host PID namespace; expose only this
+            # process subtree, not other host processes or their environments.
+            ("/proc/self", LANDLOCK_ACCESS_FS_READ_DIR | LANDLOCK_ACCESS_FS_READ_FILE),
+        ]
+        if self.profile == "hardware_safe":
+            if self.sandbox_fd < 0:
+                raise RuntimeError("hardware_safe requires a pinned sandbox directory FD")
+            path_rules.append((self.sandbox_fd, HARDWARE_SAFE_WORKSPACE))
+        elif self.translator is not None and getattr(self.translator, "sandbox_root", None):
+            path_rules.append((self.translator.sandbox_root, HARDWARE_SAFE_WORKSPACE))
+        return {
+            "allowed_read": reads,
+            "allowed_write": [],
+            # Handle all ABI-v5 filesystem rights. Device-node creation and ioctl
+            # are handled but never granted to the workspace or /dev.
+            "handled_access": LANDLOCK_FS_ALL_ABI5,
+            "path_rules": path_rules,
+            "required_abi": 5,
+        }
 
     def run(self, argv: list[str]) -> int:
-        sockpair = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
-        parent_sock, child_sock = sockpair
-
-        pid = os.fork()
+        if self.translator is not None and getattr(self.translator, "sandbox_root", None):
+            try:
+                self.translator.sandbox_root = _validate_sandbox_root(
+                    self.translator.sandbox_root, profile=self.profile)
+            except (OSError, ValueError):
+                return 125
+        if self.profile == "hardware_safe":
+            if not _hardware_safe_platform_supported() or not _stdio_fds_safe():
+                return 125
+            try:
+                self.sandbox_fd = _open_pinned_sandbox(self.translator.sandbox_root)
+            except OSError:
+                return 125
+            self.translator.sandbox_fd = self.sandbox_fd
+        parent_sock = child_sock = None
+        try:
+            parent_sock, child_sock = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+            pid = os.fork()
+        except OSError:
+            if parent_sock is not None:
+                parent_sock.close()
+            if child_sock is not None:
+                child_sock.close()
+            if self.sandbox_fd >= 0:
+                os.close(self.sandbox_fd)
+                self.sandbox_fd = -1
+                self.translator.sandbox_fd = -1
+            return 125
         if pid == 0:
             # child
             parent_sock.close()
             try:
                 libc.prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
                 libc.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)
-                # pop LD_LIBRARY_PATH to avoid Freebuff mount libs
-                os.environ.pop("LD_LIBRARY_PATH", None)
+                if self.profile == "hardware_safe":
+                    # Do not leak the invoking user's tokens, credentials or
+                    # runtime settings through argv helpers or /proc/self/environ.
+                    os.environ.clear()
+                    os.environ.update({
+                        "PATH": "/usr/bin:/bin",
+                        "HOME": self.translator.sandbox_root,
+                        "LANG": "C.UTF-8",
+                        "LC_ALL": "C.UTF-8",
+                    })
+                else:
+                    os.environ.pop("LD_LIBRARY_PATH", None)
                 # chdir to sandbox root if translator provides it
-                if self.translator is not None and getattr(self.translator, "sandbox_root", None):
+                if self.profile == "hardware_safe":
                     try:
-                        os.makedirs(self.translator.sandbox_root, exist_ok=True)
+                        os.fchdir(self.sandbox_fd)
+                    except OSError:
+                        os._exit(125)
+                elif self.translator is not None and getattr(self.translator, "sandbox_root", None):
+                    try:
                         os.chdir(self.translator.sandbox_root)
                     except OSError:
-                        pass
-                # Minimal namespace (graceful degradation) — before Landlock
-                try:
-                    if self.namespace:
+                        os._exit(125)
+                # Explicitly requested namespace is mandatory; never silently degrade.
+                if self.namespace:
+                    try:
                         from runtime.l5.namespace import apply_minimal_namespace as _apply_ns
-                        _apply_ns(sandbox_root=getattr(self.translator, "sandbox_root", None))
-                except Exception:
-                    pass
+                        namespace_result = _apply_ns(
+                            sandbox_root=getattr(self.translator, "sandbox_root", None))
+                    except Exception:
+                        os._exit(125)
+                    if not _namespace_setup_ok(namespace_result):
+                        os._exit(125)
                 # An explicitly requested Landlock policy is mandatory: never
                 # execute the guest after a partial or failed sandbox setup.
                 pol = self._landlock_policy()
                 if pol is not None:
                     try:
                         from runtime.l5.landlock import apply_sandbox as _apply_ll
-                        r, w = pol
-                        landlock_result = _apply_ll(allowed_read=r, allowed_write=w)
+                        if isinstance(pol, dict):
+                            landlock_result = _apply_ll(**pol)
+                        else:  # compatibility for older internal policy tuple
+                            r, w = pol
+                            landlock_result = _apply_ll(allowed_read=r, allowed_write=w)
                     except Exception:
                         os._exit(125)
                     if not landlock_result.get("ok", False):
                         os._exit(125)
-                prog = build_filter()
+                prog = build_filter(self.profile)
                 fd = libc.syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER,
                                   SECCOMP_FILTER_FLAG_NEW_LISTENER, ctypes.byref(prog))
                 if fd < 0:
@@ -237,6 +563,8 @@ class L5Supervisor:
                 _send_fd(child_sock, fd)
                 os.close(fd)
                 child_sock.close()
+                # Do not let arbitrary supervisor FDs cross the guest boundary.
+                _close_inherited_fds()
                 os.execvp(argv[0], argv)
                 os._exit(127)
             except Exception:
@@ -246,13 +574,17 @@ class L5Supervisor:
         self.child_pid = pid
         try:
             self.listener_fd = _recv_fd(parent_sock)
-        except EOFError:
+        except Exception:
             parent_sock.close()
             try:
                 _, status = os.waitpid(pid, 0)
             except ChildProcessError:
                 status = -1
-            return status
+            if self.sandbox_fd >= 0:
+                os.close(self.sandbox_fd)
+                self.sandbox_fd = -1
+                self.translator.sandbox_fd = -1
+            return 125 if status == -1 else status
         parent_sock.close()
         if self.translator is not None:
             self.translator.listener_fd = self.listener_fd
@@ -386,6 +718,11 @@ class L5Supervisor:
             _, status = os.waitpid(self.child_pid, 0)
         except ChildProcessError:
             status = -1
+        if self.sandbox_fd >= 0:
+            os.close(self.sandbox_fd)
+            self.sandbox_fd = -1
+            if self.translator is not None:
+                self.translator.sandbox_fd = -1
         return status
 
     def stop(self) -> None:

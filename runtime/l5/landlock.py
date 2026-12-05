@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
-import errno
 import os
 from typing import Any
 
@@ -49,6 +48,20 @@ READ_WRITE = (READ_ONLY | LANDLOCK_ACCESS_FS_WRITE_FILE |
               LANDLOCK_ACCESS_FS_MAKE_REG | LANDLOCK_ACCESS_FS_MAKE_DIR |
               LANDLOCK_ACCESS_FS_TRUNCATE | LANDLOCK_ACCESS_FS_REFER)
 
+# ABI v5 filesystem rights. Hardware-safe profiles handle every known right so
+# omitted rights are denied by default rather than inherited from the host.
+LANDLOCK_FS_ALL_ABI5 = (
+    READ_WRITE | LANDLOCK_ACCESS_FS_MAKE_CHAR | LANDLOCK_ACCESS_FS_MAKE_BLOCK |
+    LANDLOCK_ACCESS_FS_MAKE_SOCK | LANDLOCK_ACCESS_FS_MAKE_FIFO |
+    LANDLOCK_ACCESS_FS_MAKE_SYM | LANDLOCK_ACCESS_FS_IOCTL_DEV
+)
+
+# Writable disposable workspace, but never permit creating device nodes or ioctl.
+HARDWARE_SAFE_WORKSPACE = (
+    READ_WRITE | LANDLOCK_ACCESS_FS_MAKE_SOCK | LANDLOCK_ACCESS_FS_MAKE_FIFO |
+    LANDLOCK_ACCESS_FS_MAKE_SYM
+)
+
 
 class landlock_ruleset_attr(ctypes.Structure):
     _fields_ = [("handled_access_fs", ctypes.c_uint64)]
@@ -66,13 +79,20 @@ def _syscall(nr, *args):
     return r, err
 
 
+LANDLOCK_CREATE_RULESET_VERSION = 1
+
+
+def landlock_abi_version() -> int:
+    """回報核心支援的 Landlock ABI 版本；不可用時回傳 0。"""
+    r, err = _syscall(__NR_landlock_create_ruleset, None, 0,
+                      LANDLOCK_CREATE_RULESET_VERSION)
+    if r < 0:
+        return 0
+    return int(r)
+
+
 def landlock_available() -> bool:
-    # create_ruleset with NULL attr/size 0 → EINVAL if supported, ENOSYS if not.
-    r, err = _syscall(__NR_landlock_create_ruleset, None, 0, 0)
-    if err == errno.ENOSYS:
-        return False
-    # EINVAL is expected for invalid args; any non-ENOSYS means supported.
-    return True
+    return landlock_abi_version() > 0
 
 
 def create_ruleset(handled_access: int) -> int:
@@ -84,8 +104,10 @@ def create_ruleset(handled_access: int) -> int:
     return r
 
 
-def add_path_rule(ruleset_fd: int, path: str, allowed_access: int) -> None:
-    fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+def add_path_rule(ruleset_fd: int, path: str | int, allowed_access: int) -> None:
+    """Add a path-beneath rule using a path or an already pinned O_PATH FD."""
+    owned = not isinstance(path, int)
+    fd = os.open(path, os.O_PATH | os.O_CLOEXEC) if owned else path
     try:
         rule_attr = landlock_path_beneath_attr(allowed_access=allowed_access,
                                                parent_fd=fd)
@@ -94,7 +116,8 @@ def add_path_rule(ruleset_fd: int, path: str, allowed_access: int) -> None:
         if r < 0:
             raise OSError(err, os.strerror(err))
     finally:
-        os.close(fd)
+        if owned:
+            os.close(fd)
 
 
 def set_no_new_privs() -> None:
@@ -113,28 +136,38 @@ def restrict_self(ruleset_fd: int) -> None:
 
 def apply_sandbox(allowed_read: list[str] | None = None,
                   allowed_write: list[str] | None = None,
-                  handled_access: int = READ_WRITE) -> dict[str, Any]:
-    """套用 Landlock 規則到當前進程。失敗回報，不拋例外。"""
-    if not landlock_available():
-        return {"ok": False, "available": False, "reason": "landlock not available"}
+                  handled_access: int = READ_WRITE,
+                  path_rules: list[tuple[str | int, int]] | None = None,
+                  required_abi: int = 0) -> dict[str, Any]:
+    """套用 Landlock 規則到當前進程。失敗回報，不拋例外。
+
+    path_rules 可提供精確權限，適合 /dev 這類不能套用整棵目錄寬權限的路徑。
+    required_abi 用於要求特定核心能力；不足時在建立 ruleset 前 fail closed。
+    """
+    abi = landlock_abi_version()
+    if abi <= 0:
+        return {"ok": False, "available": False, "abi": abi,
+                "reason": "landlock not available"}
+    if abi < required_abi:
+        return {"ok": False, "available": True, "abi": abi,
+                "reason": f"Landlock ABI {required_abi} required; kernel provides {abi}"}
     try:
         rfd = create_ruleset(handled_access)
     except OSError as e:
         return {"ok": False, "available": True, "reason": f"create_ruleset failed: {e}"}
     failed_rules: list[dict[str, str]] = []
-    for access, paths, rights in (
-        ("read", allowed_read or [], READ_ONLY),
-        ("write", allowed_write or [], READ_WRITE),
-    ):
-        for path in paths:
-            try:
-                add_path_rule(rfd, path, rights)
-            except OSError as e:
-                failed_rules.append({
-                    "path": path,
-                    "access": access,
-                    "error": f"{type(e).__name__}: {e}",
-                })
+    rules = [("read", path, READ_ONLY) for path in (allowed_read or [])]
+    rules += [("write", path, READ_WRITE) for path in (allowed_write or [])]
+    rules += [("custom", path, rights) for path, rights in (path_rules or [])]
+    for access, path, rights in rules:
+        try:
+            add_path_rule(rfd, path, rights)
+        except OSError as e:
+            failed_rules.append({
+                "path": path,
+                "access": access,
+                "error": f"{type(e).__name__}: {e}",
+            })
 
     if failed_rules:
         os.close(rfd)
@@ -157,6 +190,7 @@ def apply_sandbox(allowed_read: list[str] | None = None,
 def landlock_status() -> dict[str, Any]:
     return {
         "available": landlock_available(),
+        "abi": landlock_abi_version(),
         "syscalls": {
             "create_ruleset": __NR_landlock_create_ruleset,
             "add_rule": __NR_landlock_add_rule,
@@ -167,4 +201,10 @@ def landlock_status() -> dict[str, Any]:
 
 __all__ = ["landlock_available", "create_ruleset", "add_path_rule",
            "set_no_new_privs", "restrict_self", "apply_sandbox",
-           "landlock_status", "READ_ONLY", "READ_WRITE"]
+           "landlock_status", "landlock_abi_version", "READ_ONLY", "READ_WRITE",
+           "LANDLOCK_ACCESS_FS_READ_FILE", "LANDLOCK_ACCESS_FS_READ_DIR",
+           "LANDLOCK_ACCESS_FS_WRITE_FILE", "LANDLOCK_ACCESS_FS_IOCTL_DEV",
+           "LANDLOCK_ACCESS_FS_MAKE_CHAR", "LANDLOCK_ACCESS_FS_MAKE_BLOCK",
+           "LANDLOCK_ACCESS_FS_MAKE_SOCK", "LANDLOCK_ACCESS_FS_MAKE_FIFO",
+           "LANDLOCK_ACCESS_FS_MAKE_SYM", "LANDLOCK_FS_ALL_ABI5",
+           "HARDWARE_SAFE_WORKSPACE"]

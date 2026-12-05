@@ -2,11 +2,13 @@
 
 L5 監督進程以最小 namespace 啟動殘餘映像：
 - unshare(CLONE_NEWUSER | CLONE_NEWNS) 建立獨立的 user/mount namespace
-- 寫入 uid/gid map（best effort，失敗不致命）
-- 掛載獨立的 /proc（best effort）
+- 寫入 uid/gid map（失敗即拒絕啟動）
+- 將 root mount propagation 設為 private（失敗即拒絕啟動）
+- 掛載獨立的 /proc（要求時失敗即拒絕啟動）
 - 與 Landlock 併用：namespace 收斂「視野」，Landlock 收斂「路徑」
 
-Graceful degradation：namespace 不可用時回報 unavailable，不影響核心功能。
+Strict mode：呼叫端明確要求 namespace 時，任何 setup 階段失敗都回報 ok=False；
+呼叫端必須 fail closed，不得靜默降級執行 guest。
 不碰硬體、不寫內核模組。
 """
 
@@ -103,22 +105,37 @@ def apply_minimal_namespace(sandbox_root: str | None = None,
         return {"ok": False, "available": True, "reason": f"unshare exception: {e}"}
 
     maps_ok = _write_id_maps()
+    if not maps_ok:
+        return {"ok": False, "available": True, "maps_ok": False,
+                "reason": "uid/gid map setup failed"}
 
-    # make root mount private (best effort) so propagation doesn't leak
+    # Mount propagation must be private before any mount operation.
     try:
-        libc.mount(b"none", b"/", None, MS_REC | MS_PRIVATE, None)
-    except Exception:  # noqa: BLE001
-        pass
+        r = libc.mount(b"none", b"/", None, MS_REC | MS_PRIVATE, None)
+        if r != 0:
+            err = ctypes.get_errno()
+            return {"ok": False, "available": True,
+                    "reason": f"private mount propagation failed: {os.strerror(err)}"}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "available": True,
+                "reason": f"private mount propagation exception: {e}"}
 
     proc_mounted = False
     if make_proc:
         try:
-            # ensure /proc exists
-            os.makedirs("/proc", exist_ok=True)
+            # Do not create or replace host paths implicitly; /proc must exist.
+            if not os.path.isdir("/proc"):
+                return {"ok": False, "available": True,
+                        "reason": "/proc mountpoint missing"}
             r = libc.mount(b"proc", b"/proc", b"proc", 0, None)
             proc_mounted = (r == 0)
-        except Exception:  # noqa: BLE001
-            proc_mounted = False
+            if not proc_mounted:
+                err = ctypes.get_errno()
+                return {"ok": False, "available": True,
+                        "reason": f"proc mount failed: {os.strerror(err)}"}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "available": True,
+                    "reason": f"proc mount exception: {e}"}
 
     return {
         "ok": True,

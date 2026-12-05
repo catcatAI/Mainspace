@@ -124,15 +124,25 @@ def cmd_run(args) -> int:
     from runtime.l5.supervisor import L5Supervisor
 
     sandbox = _Path(args.sandbox).resolve()
-    sandbox.mkdir(parents=True, exist_ok=True)
+    profile = getattr(args, "profile", "legacy")
+    if profile == "hardware_safe":
+        if not sandbox.is_dir():
+            _print({"ok": False, "reason": "hardware-safe sandbox must already exist"})
+            return 2
+    else:
+        sandbox.mkdir(parents=True, exist_ok=True)
     ms = Mainspace()
     fs = FsService(sandbox)
     ms.register_service(GATE_FS, fs.make_handler(ms))
     job = "run"
     ms.create_job(job)
     trans = Translator(ms, job_id=job, sandbox_root=str(sandbox))
-    sup = L5Supervisor(translator=trans, landlock=getattr(args, "landlock", False),
-                       namespace=getattr(args, "namespace", False))
+    sup = L5Supervisor(
+        translator=trans,
+        landlock=(None if profile == "hardware_safe" else getattr(args, "landlock", False)),
+        namespace=(None if profile == "hardware_safe" else getattr(args, "namespace", False)),
+        profile=profile,
+    )
     argv = list(args.program)
     if argv and argv[0] == "--":
         argv = argv[1:]
@@ -495,9 +505,11 @@ def main(argv=None) -> int:
     p.add_argument("--sandbox", default=".runtime-state/l5-sandbox",
                    help="sandbox root directory")
     p.add_argument("--landlock", action="store_true",
-                   help="enable Landlock sandbox (graceful degradation if unavailable)")
+                   help="enable Landlock sandbox in legacy profile")
     p.add_argument("--namespace", action="store_true",
-                   help="enable minimal mount/user namespace (graceful degradation if unavailable)")
+                   help="enable minimal mount/user namespace in legacy profile")
+    p.add_argument("--profile", choices=("legacy", "hardware_safe"), default="legacy",
+                   help="hardware_safe requires existing sandbox, namespace, Landlock ABI >= 5, and safe stdio")
     p.add_argument("program", nargs=argparse.REMAINDER, help="program and args")
     p.set_defaults(func=cmd_run)
 

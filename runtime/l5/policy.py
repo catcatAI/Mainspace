@@ -44,21 +44,49 @@ def _norm(p: str) -> str:
     return os.path.normpath(p)
 
 
-def classify_path(path: str, sandbox_root: str | None = None) -> PathVerdict:
+def classify_path(path: str, sandbox_root: str | None = None,
+                  profile: str = "legacy") -> PathVerdict:
     """分類一個 tracee 路徑。
 
     規則（依序）：
     1. 空/非字串 → PASSTHROUGH（交由核心，避免誤拒）。
-    2. 相對路徑：
-       - 無 sandbox → PASSTHROUGH。
-       - 有 sandbox → confinement 檢查；在 sandbox 內 → REMAP，否則 DENY。
-    3. 絕對路徑：
-       - 命中系統前綴（含 dot 後綴）→ PASSTHROUGH。
-       - 有 sandbox → remap 進 sandbox；逃逸 → DENY。
-       - 無 sandbox → REMAP 到原路徑（保持既有寬鬆行為，由 os.open 直開）。
+    2. hardware_safe：只允許唯讀系統前綴與 /dev/null，其餘路徑（含相對路徑）
+       一律收斂到 sandbox_root；正規化後仍不能落在 sandbox 的路徑拒絕。
+    3. legacy：保留既有 passthrough 與 remap 行為。
     """
+    if profile not in ("legacy", "hardware_safe"):
+        raise ValueError(f"unknown path profile: {profile}")
     if not isinstance(path, str) or path == "":
         return PathVerdict(PathDecision.PASSTHROUGH, None, "empty/invalid -> kernel decides")
+
+    if profile == "hardware_safe":
+        if not sandbox_root:
+            return PathVerdict(PathDecision.DENY, None, "hardware_safe requires sandbox_root")
+        # The caller pins/canonicalizes the root once. Do not re-resolve it per
+        # syscall: a renamed/replaced pathname must not retarget the FD anchor.
+        root = os.path.normpath(os.path.abspath(sandbox_root))
+        # Normalize before classifying prefixes so /tmp/../etc cannot inherit
+        # the permissions of its unnormalized leading component.
+        normalized = os.path.normpath(path) if path.startswith("/") else path
+        if normalized == "/dev/null":
+            return PathVerdict(PathDecision.PASSTHROUGH, None, "hardware_safe pseudo-device allowlist")
+        readonly_prefixes = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/proc")
+        if normalized.startswith("/") and any(
+            normalized == prefix or normalized.startswith(prefix + "/")
+            or normalized.startswith(prefix + ".") for prefix in readonly_prefixes
+        ):
+            return PathVerdict(PathDecision.PASSTHROUGH, None, "hardware_safe readonly system prefix")
+        if normalized.startswith("/"):
+            if normalized == root or normalized.startswith(root + os.sep):
+                candidate = normalized
+            else:
+                candidate = os.path.join(root, normalized.lstrip("/"))
+        else:
+            candidate = os.path.join(root, normalized)
+        resolved = os.path.normpath(candidate)
+        if resolved == root or resolved.startswith(root + os.sep):
+            return PathVerdict(PathDecision.REMAP, resolved, "hardware_safe confined to sandbox")
+        return PathVerdict(PathDecision.DENY, None, "hardware_safe path escapes sandbox")
 
     if not path.startswith("/"):
         if not sandbox_root:
@@ -88,7 +116,8 @@ def classify_path(path: str, sandbox_root: str | None = None) -> PathVerdict:
     return PathVerdict(PathDecision.REMAP, path, "no sandbox -> open directly")
 
 
-def classify_exec(path: str | None, sandbox_root: str | None = None) -> tuple[bool, str]:
+def classify_exec(path: str | None, sandbox_root: str | None = None,
+                  profile: str = "legacy") -> tuple[bool, str]:
     """execve/execveat 的路徑邊界決策（純函式）。
 
     回傳 `(allow, reason)`：`allow=False` 時監督者以 EACCES 拒絕，不讓
@@ -108,7 +137,7 @@ def classify_exec(path: str | None, sandbox_root: str | None = None) -> tuple[bo
         return (True, "empty/invalid -> kernel decides")
     if not path.startswith("/"):
         return (True, "relative -> kernel cwd")
-    v = classify_path(path, sandbox_root)
+    v = classify_path(path, sandbox_root, profile=profile)
     if v.decision == PathDecision.PASSTHROUGH:
         return (True, v.reason)
     if v.decision == PathDecision.DENY:

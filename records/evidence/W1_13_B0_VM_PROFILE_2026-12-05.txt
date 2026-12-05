@@ -1,0 +1,27 @@
+QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)
+kernel_sha256=39cc3d97d415d99523754af0203f3951fa3bfdace5f3387926ccf2a7fd4fc8f0
+initramfs_sha256=1efcf467d03d185cd6efa9f959de90f62d8908c612fec87308a60dd5b62b7534
+qemu_args=machine=pc,accel=kvm;cpu=qemu64,-svm;smp=2;ram=2048MiB;nodefaults;no-user-config;no-network;no-disk;serial-only;sandbox=on
+vm_id=mainspace-b0-vm-20261205-r6
+guest_kernel_release=6.14.0-37-generic
+guest_kernel_source=/boot/vmlinuz-6.14.0-37-generic (booted as a QEMU guest kernel; no host kernel modification)
+guest_test_command=python3 -m pytest -q -p no:cacheprovider --disable-warnings tests/test_entrypoint_import_contract.py tests/test_supervisor_compat.py tests/test_supervisor_lock_process.py tests/wire/test_host_socket_lifecycle.py tests/wire/test_reconnect.py tests/wire/test_wire.py
+guest_test_result=15 passed in 3.59s
+guest_test_exit=0
+qemu_process_exit=0
+qemu_lifetime=5.14s (Remote Desktop Commander process runtime)
+host_limits=core=0;file_size=64MiB;open_files=256;cpu_seconds=180;virtual_memory=3GiB;wall_timeout=180s
+guest_limits=core=0;file_size=32MiB;processes=64;open_files=128;cpu_seconds=150;virtual_memory=1GiB
+guest_tmpfs=/tmp:256MiB;/dev/shm:64MiB
+guest_proc_sys=read-only procfs and sysfs; devtmpfs for guest virtual devices
+network=none (-net none; no NIC)
+storage=none (no guest disk or block device attached; initramfs and test roots in guest RAM)
+shared_host_filesystem=none
+physical_device_passthrough=none (no USB/PCI/VFIO/GPU/storage passthrough)
+display=none;serial_console_only
+qemu_sandbox=on;obsolete=deny;elevateprivileges=deny
+machine=pc (QEMU emulates chipset/ACPI/legacy controller functions; no physical device was passed through and no storage media or network adapter was attached)
+host_wall_clock_timestamps=not captured separately; orchestration-reported QEMU elapsed time=5.14s; guest console records boot and poweroff markers
+boot_attempts_before_pass=4 (all powered off before test execution: missing ELF loader path, missing libz SONAME path, missing Pygments package, missing py compatibility module; none counted as test runs)
+cleanup=guest powered off; QEMU process exited; no surviving qemu-system-x86_64 process observed
+qemu_full_command=ulimit -c 0; ulimit -f 131072; ulimit -n 256; ulimit -t 180; ulimit -v 3145728; timeout --signal=TERM --kill-after=10s 180s qemu-system-x86_64 -machine pc,accel=kvm -cpu qemu64,-svm -smp 2 -m 2048 -nodefaults -no-user-config -display none -monitor none -serial file:/tmp/mainspace-b0-vm-20261205-r6/guest-console.log -net none -no-reboot -sandbox on,obsolete=deny,elevateprivileges=deny -kernel /boot/vmlinuz-6.14.0-37-generic -initrd /tmp/mainspace-b0-vm-20261205-r6/initramfs.cpio.gz -append 'console=ttyS0,115200 rdinit=/init panic=-1'

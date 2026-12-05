@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import socket
+import stat
 import threading
 
 from runtime.contract.gate import GateCall, GateResult
@@ -18,22 +19,63 @@ class WireHost:
         self._sock = None
         self._thread = None
         self._stop = threading.Event()
+        self._socket_identity: tuple[int, int] | None = None
         # 活動連線：stop 時必須一併關閉，否則 stop 返回後仍可能回應一次
         # （daemon 連線執行緒不在 stop 的等待範圍內）。
         self._conns: set[socket.socket] = set()
         self._conns_lock = threading.Lock()
 
     def start(self) -> None:
+        if self._sock is not None:
+            raise RuntimeError("WireHost is already started")
+        # Never unlink an existing path: it may belong to another live host or
+        # be a stale endpoint requiring an explicit owner-controlled cleanup.
         try:
-            os.unlink(self.socket_path)
+            os.lstat(self.socket_path)
         except FileNotFoundError:
             pass
-        self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._sock.bind(self.socket_path)
-        self._sock.listen(8)
-        self._sock.settimeout(0.5)
+        else:
+            raise FileExistsError(f"refusing to replace existing socket path: {self.socket_path}")
+
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            sock.bind(self.socket_path)
+            path_stat = os.lstat(self.socket_path)
+            if not stat.S_ISSOCK(path_stat.st_mode):
+                raise RuntimeError("bound WireHost path is not a socket")
+            self._socket_identity = (path_stat.st_dev, path_stat.st_ino)
+            sock.listen(8)
+            sock.settimeout(0.5)
+        except Exception:
+            sock.close()
+            self._unlink_owned_socket_path()
+            raise
+        self._sock = sock
+        self._stop.clear()
         self._thread = threading.Thread(target=self._serve, daemon=True)
         self._thread.start()
+
+    def _unlink_owned_socket_path(self) -> bool:
+        identity = self._socket_identity
+        if identity is None:
+            return False
+        try:
+            path_stat = os.lstat(self.socket_path)
+        except FileNotFoundError:
+            self._socket_identity = None
+            return False
+        except OSError:
+            return False
+        if (not stat.S_ISSOCK(path_stat.st_mode)
+                or (path_stat.st_dev, path_stat.st_ino) != identity):
+            self._socket_identity = None
+            return False
+        try:
+            os.unlink(self.socket_path)
+        except OSError:
+            return False
+        self._socket_identity = None
+        return True
 
     def stop(self) -> None:
         self._stop.set()
@@ -57,10 +99,7 @@ class WireHost:
                 conn.close()
             except OSError:
                 pass
-        try:
-            os.unlink(self.socket_path)
-        except FileNotFoundError:
-            pass
+        self._unlink_owned_socket_path()
 
     def _serve(self) -> None:
         while not self._stop.is_set():

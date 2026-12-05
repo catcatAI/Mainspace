@@ -49,12 +49,18 @@ def unframe_gate_call(data: bytes) -> GateCall:
     (total,) = struct.unpack("<I", data[:4])
     if len(data) < 4 + total:
         raise ValueError("incomplete frame")
+    if len(data) != 4 + total:
+        raise ValueError("frame length mismatch")
     fixed_size = len(pack_gate_call(GateCall()))
+    if total < fixed_size + 4:
+        raise ValueError("frame body too short")
     off = 4
     fixed = data[off:off + fixed_size]
     off += fixed_size
     (plen,) = struct.unpack("<I", data[off:off + 4])
     off += 4
+    if plen != total - fixed_size - 4:
+        raise ValueError("payload length mismatch")
     payload = data[off:off + plen]
     gc = unpack_gate_call(fixed)
     gc.payload = payload
@@ -72,12 +78,20 @@ def unframe_gate_result(data: bytes) -> GateResult:
     if len(data) < 4:
         raise ValueError("frame too short")
     (total,) = struct.unpack("<I", data[:4])
+    if len(data) < 4 + total:
+        raise ValueError("incomplete frame")
+    if len(data) != 4 + total:
+        raise ValueError("frame length mismatch")
     fixed_size = len(pack_gate_result(GateResult()))
+    if total < fixed_size + 4:
+        raise ValueError("frame body too short")
     off = 4
     fixed = data[off:off + fixed_size]
     off += fixed_size
     (plen,) = struct.unpack("<I", data[off:off + 4])
     off += 4
+    if plen != total - fixed_size - 4:
+        raise ValueError("payload length mismatch")
     payload = data[off:off + plen]
     gr = unpack_gate_result(fixed)
     gr.payload = payload

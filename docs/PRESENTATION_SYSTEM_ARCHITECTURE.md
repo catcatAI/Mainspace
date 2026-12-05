@@ -53,6 +53,11 @@ Unified AI 是 Presentation System 的使用者之一；它可以提出畫面、
 - Art Direction：整體視覺語言、角色／吉祥物、環境插畫、空間氛圍、桌面主題。
 - Asset Pipeline：向量、點陣、字型、材質、模型、動畫、音效與音樂資產。
 - Asset provenance：創作者、授權、版本、hash、生成／編輯來源、替代文字與使用範圍。
+- Art Direction 必須先定義 OS 整體視覺語言與元件語彙，再延伸至圖示、字體、材質、插畫、角色／吉祥物、桌面環境與主題；不可把單張概念圖直接當作完整 Art Direction。
+- UI 美術須與互動狀態綁定：default/hover/focus/pressed/disabled/loading/error/selected、系統警告與資源降級狀態均需有一致視覺語意；狀態不可只靠顏色表達。
+- 空間式桌面包含 Conversation Timeline 的時間標記軌與 viewport fade boundary，以及 Spatial Start 的 X 字符雙斜軸、四分支指標命中、作用軸前景浮起／另一軸景深下沉、交叉中心中性狀態。景深是互動焦點的視覺表達，不是第三條 Z 軸。
+- Motion Direction 必須定義轉場節奏、景深層級、easing、取消／中斷／Reduced Motion 替代；動畫不得改變命中幾何或邏輯座標。
+- Sound Direction 須區分系統提示、操作回饋、環境氛圍、角色／語音與媒體；聲音不可成為唯一狀態訊號，也不可蓋過 OS critical alert。
 - 使用者可選主題、動態桌布、桌面空間、角色外觀與聲音包；不可把個人化偏好硬編碼成系統核心。
 
 ### 音訊與語音
@@ -123,6 +128,7 @@ P5 軟體參考已新增 runtime/assets.py：
 - InputRouter 尚未定義完整鍵盤／觸控／手寫／語音語意模型。
 - 尚無 Audio Engine / Audio Scene / Audio Policy 實作。
 - Art Asset manifest/CAS raw-blob loader/license provenance 已有純軟體參考；尚無 streaming chunk loader、解碼器、Design System、字型 shaping、圖示／角色資產完整管線。
+- Art Direction / UI visual language / component-state art / motion direction / sound identity 尚未形成完整可執行的專項製作計畫；細節與交付 gate 登錄於 `plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md`（W4.17）。
 - 無障礙語意樹與 UI 元件契約尚未落地。
 
 ## 7. 第一階段實作順序
@@ -226,3 +232,24 @@ Presentation 優先級低於 OS，但必須具有不可任意剝奪的最低自�
 - Asset-backed SceneFrame commands fail explicitly until a decoder exists; the rasterizer never silently substitutes or pretends to render image bytes.
 - No antialiasing, text shaping, font rasterization, image decoding, gradients, shadows, color management, HDR, display/GPU backend or physical output.
 - Focused Presentation/Graph/P1–P6a regression: 157 passed. This proves deterministic Python pixel-buffer behavior only, not visual quality or hardware display continuity.
+
+## 15. Spatial Desktop — persistent workspace shell (SPECIFIED)
+
+docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md defines a Mainspace OS spatial desktop based on the user's sketch: workspace canvas, conversation history/input, contextual fading, minimizable application work nodes, Start/workspace entry and persistent system state.
+
+The design is decomposed into WorkspaceCanvas, SystemRail, ContextDock, ConversationHistory, ConversationComposer, ApplicationSurface, AppCapsule, FocusAttentionController, WorkspaceNavigator, AccessibilityInputAdapter, Spatial Start and Theme/Art/Motion/Sound. These are logical components and ownership boundaries, not yet separate packages or processes.
+
+Conversation Timeline uses a vertical chronological history, a semantic Timeline Rail and a viewport-only fade boundary; the composer remains a separate stable input surface. Spatial Start uses the two diagonal strokes of an X as two application navigation axes. Each axis has upper/lower pointer hit branches; hovering any branch raises its entire axis and recesses the other. The crossing center and pointer positions outside both hit regions are neutral/equal-depth states. The wheel scrolls along the pointer-selected axis. The four arms are hit regions for two axes, not four axes; depth is a focus cue, not a third Z axis. Hit geometry and logical application positions remain stable during the visual depth transition.
+
+Normative boundaries:
+- OS-owned SystemRail/SystemOverlay cannot be covered or impersonated by ordinary apps.
+- Focus/opacity is presentation state only; it never changes process priority, trust or capability.
+- Minimize/hide/suspend/terminate are distinct lifecycle states.
+- History and Composer are separate surfaces; AI context access requires explicit policy.
+- Conversation Timeline fade changes viewport presentation only; it never deletes/reorders history or hides focus/selection/editing state.
+- Spatial Start pointer hit regions choose the active X-stroke axis; crossing center is neutral, hit geometry is stable, and the non-active axis remains visible and available.
+- Reduced motion, high contrast, reduced transparency, semantic navigation and keyboard access are first-class.
+- Under pressure, degrade decorative motion/blur/high-resolution assets before system state, input recovery or last-known-good presentation.
+- Generated concept art is not a production wallpaper, asset, pixel spec or implementation shortcut.
+
+W4.10a defines this cross-component shell contract after W4.9 P6b and W4.10 Theme tokens, before W4.11 WindowManager implementation. Conversation Timeline and Spatial Start interaction visuals are inputs to W4.17 Art Direction/Motion work, not generated assets. See plans/MAINSPACE_SPATIAL_DESKTOP_PLAN.md and plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md. No complete desktop shell or device backend is claimed.

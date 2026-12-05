@@ -118,8 +118,10 @@ larger explicit ceiling); raw blobs and legacy chunk-manifest v0 content are
 hash-verified, and manifest metadata is capped at 1 MiB. A lock ensures
 concurrent first calls share one load. The engineering calculator stores Python source descriptors in CAS;
 its factory maps verified descriptors to already-imported functions. It does
-not execute source bytes from CAS. This validates demand loading and content
-integrity, not arbitrary binary loading or code sandboxing.
+not execute source bytes from CAS. The bounded reader has pure contract tests,
+but its real filesystem/no-follow path tests remain pending a separately approved
+disposable target. This validates demand loading and content integrity, not arbitrary
+binary loading or code sandboxing.
 
 This is only an in-process policy demonstration. It is not a security boundary:
 Python objects and callables are not isolated from hostile code. Production

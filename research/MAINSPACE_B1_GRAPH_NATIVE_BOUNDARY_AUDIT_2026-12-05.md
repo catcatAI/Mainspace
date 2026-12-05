@@ -7,24 +7,25 @@
 
 ## 1. Executive result
 
-The current implementation is a working software-level graph/CAS/registry prototype, but it is not yet a clean package boundary. Public APIs remain spread across five legacy modules. The metadata-provider contract is now explicit, but catalog retention, bounded artifact loading, raw-read safety, chunk-manifest/GC semantics and production wiring still need explicit treatment before package extraction.
+The current implementation is a working software-level graph/CAS/registry prototype, but it is not yet a clean package boundary. Public APIs remain spread across five legacy modules. Metadata-provider, catalog validation, canonical codec and bounded artifact-read contracts now have explicit software-level implementations; catalog retention, legacy raw-read safety, chunk-manifest/GC semantics, filesystem verification and production wiring remain open.
 
 B1 must not merge GraphApplicationSupervisor with the legacy OS Supervisor. The former is an **in-process application lifecycle manager**, not an OS process manager, sandbox, or isolation boundary.
 
-No package/module import paths were moved. A separate B1 contract slice has since added GraphMetadataProvider/GraphRootLease Protocols, the shared runtime.graph_codec serializer, and pure catalog validators; see records/W1_13_B1_RISK_DISPOSITION_2026-12-05.md. The direct provider/catalog contract tests passed 6 tests in 0.03s; the full selected B1 contract/in-memory suite passed 27 tests in 0.14s. Filesystem integration remains untested.
+No package/module import paths were moved. B1 contract slices added GraphMetadataProvider/GraphRootLease Protocols, the shared runtime.graph_codec serializer, pure catalog validators, BoundedBlobReader and GraphRuntime bounded artifact activation; see records/W1_13_B1_RISK_DISPOSITION_2026-12-05.md. The direct provider/catalog tests passed 6 tests in 0.03s; the F1/F6/F10 suite passed 27 tests in 0.14s; the expanded F3 pure contract/in-memory suite passed 49 tests in 0.18s; the public API/plan/catalog/Registry golden suite passed 4 tests in 0.05s (53 selected tests in the combined regression). The six real CAS filesystem tests remain unrun.
 
 ## 2. Source and importer inventory
 
-The initial AST scan covered 221 Python files; a follow-up scan after the B1 contract slice covered 224 Python files across runtime, applications, ui, examples and tests. The six target modules expose the following direct importers:
+The initial AST scan covered 221 Python files; follow-up scans after the B1 contract, F3 and public-golden slices covered 224, 228 and then 229 Python files across runtime, applications, ui, examples and tests. The seven target modules expose the following direct importers:
 
 | Module | Direct importers |
 |---|---|
-| runtime.graph | examples/engineering_calculator/app.py; runtime/application_registry.py; runtime/assets.py; runtime/graph_store.py; tests/test_application_registry.py; tests/test_assets.py; tests/test_graph_catalog_contract.py; tests/test_graph_provider_contract.py; tests/test_graph_runtime.py; tests/test_graph_store.py; tests/test_supervisor.py |
-| runtime.graph_store | runtime/application_registry.py; tests/test_application_registry.py; tests/test_graph_catalog_contract.py; tests/test_graph_provider_contract.py; tests/test_graph_store.py |
-| runtime.cas | examples/engineering_calculator/app.py; runtime/application_registry.py; runtime/cli.py; runtime/graph_store.py; tests/test_application_registry.py; tests/test_cas.py; tests/test_cas_bounded_blob.py; tests/test_graph_runtime.py; tests/test_graph_store.py |
-| runtime.application_registry | tests/test_application_registry.py only |
-| runtime.graph_supervisor | tests/test_application_registry.py; tests/test_entrypoint_import_contract.py; tests/test_supervisor.py; tests/test_supervisor_compat.py |
-| runtime.graph_codec | runtime.graph.py; runtime.graph_store.py; tests/test_graph_catalog_contract.py |
+| runtime.graph | examples/engineering_calculator/app.py; runtime/application_registry.py; runtime/assets.py; runtime/graph_store.py; tests/test_application_registry.py; tests/test_assets.py; tests/test_graph_artifact_contract.py; tests/test_graph_catalog_contract.py; tests/test_graph_provider_contract.py; tests/test_graph_public_api_golden.py; tests/test_graph_runtime.py; tests/test_graph_store.py; tests/test_supervisor.py |
+| runtime.graph_store | runtime/application_registry.py; tests/test_application_registry.py; tests/test_graph_catalog_contract.py; tests/test_graph_provider_contract.py; tests/test_graph_public_api_golden.py; tests/test_graph_store.py |
+| runtime.cas | examples/engineering_calculator/app.py; runtime/application_registry.py; runtime/cli.py; runtime/graph_store.py; tests/test_application_registry.py; tests/test_cas.py; tests/test_cas_bounded_blob.py; tests/test_cas_bounded_read.py; tests/test_cas_manifest_contract.py; tests/test_graph_runtime.py; tests/test_graph_store.py |
+| runtime.application_registry | tests/test_application_registry.py; tests/test_graph_public_api_golden.py |
+| runtime.graph_supervisor | tests/test_application_registry.py; tests/test_entrypoint_import_contract.py; tests/test_graph_public_api_golden.py; tests/test_supervisor.py; tests/test_supervisor_compat.py |
+| runtime.graph_codec | runtime/application_registry.py; runtime.graph.py; runtime.graph_store.py; tests/test_graph_catalog_contract.py |
+| runtime.storage_contracts | runtime.graph.py |
 
 Important consequences:
 
@@ -34,7 +35,7 @@ Important consequences:
 - runtime.assets imports GraphNode/NodeKind, so Graph model extraction must preserve this consumer and avoid pulling presentation/device backends into the Graph package.
 - runtime.supervisor remains a separate OS lifecycle entrypoint and must not be aliased to GraphApplicationSupervisor.
 
-Dynamic-import scan found no dynamic module loader in the six Graph/CAS/Registry/GraphSupervisor/codec modules. Other runtime dynamic-loading sites exist in runtime/catalog.py (importlib.import_module), runtime/bindings.py (importlib.util.spec_from_file_location), and runtime/contracttests.py (generated importlib loader code); these belong to other boundaries and still need their own importer inventory before those modules move.
+Dynamic-import scan found no dynamic module loader in the seven Graph/CAS/Registry/GraphSupervisor/codec/storage-contract modules. Other runtime dynamic-loading sites exist in runtime/catalog.py (importlib.import_module), runtime/bindings.py (importlib.util.spec_from_file_location), and runtime/contracttests.py (generated importlib loader code); these belong to other boundaries and still need their own importer inventory before those modules move.
 
 ## 3. Public API inventory
 
@@ -42,13 +43,13 @@ The following module-level public exports are current compatibility surface:
 
 | Existing import path | Public exports |
 |---|---|
-| runtime.graph | NodeKind, Relation, GraphError, MissingNodeError, DependencyCycleError, VersionConflictError, CapabilityError, GraphNode, GraphEdge, GraphSnapshot, ApplicationGraph, DeferredDependency, ExecutionPlan, NodeHandle, GraphRuntime, GraphRootLease, GraphMetadataProvider |
+| runtime.graph | NodeKind, Relation, GraphError, MissingNodeError, DependencyCycleError, VersionConflictError, CapabilityError, GraphNode, GraphEdge, GraphSnapshot, ApplicationGraph, DeferredDependency, ExecutionPlan, NodeHandle, GraphRuntime, GraphRootLease, GraphMetadataProvider, DEFAULT_MAX_ARTIFACT_BYTES |
 | runtime.graph_store | CASGraphCatalog |
 | runtime.cas | CASStore, CASRootLease, sha256, CHUNK_SIZE |
 | runtime.application_registry | ApplicationRegistry, ApplicationRegistryError |
 | runtime.graph_supervisor | InstanceState, SupervisorError, InstanceNotFoundError, InstanceUnavailableError, GraphApplicationSupervisor |
 
-Internal helper note: runtime.graph_codec.canonical_json is a new shared implementation helper, not a legacy compatibility entrypoint. graph.py and graph_store.py depend on it internally.
+Internal helper note: runtime.graph_codec.canonical_json is a new shared implementation helper, not a legacy compatibility entrypoint. runtime.storage_contracts defines BoundedBlobReader and legacy manifest-v0 validation contracts; neither new helper module is a legacy import facade.
 
 Preserve the legacy names and import paths through compatibility facades until all supported consumers have migrated. In particular, do not let a new package shadow runtime.graph without an explicit runtime/graph/__init__.py facade that exports the full existing surface.
 
@@ -105,11 +106,11 @@ RESOLVED IN CONTRACT SURFACE: `GraphMetadataProvider` and `GraphRootLease` Proto
 
 ### B1-F2 — Graph catalog publication is not itself a persistent root pin
 
-CASGraphCatalog.publish() writes the root and shard blobs under a write transaction, then returns an unpinned catalog. ApplicationRegistry later pins its own registry snapshot, whose GC traversal retains the catalog. A caller that publishes a catalog and does not promptly register/pin it can lose it to GC. The publication-to-registration interval also needs a clear ownership contract or an explicit publish-and-pin API.
+CASGraphCatalog.publish() writes the root and shard blobs under a shared write transaction, then returns an unpinned catalog. ApplicationRegistry later pins its own registry snapshot, whose GC traversal retains the catalog. A concurrent GC in the publication-to-registration interval can collect the root/shards. The two-stage temporary lease handoff design is in `research/MAINSPACE_B1_CATALOG_PUBLICATION_OWNERSHIP_AUDIT_2026-12-05.md`; normative pass/fail rules are in `records/W1_13_B1_F2_CATALOG_LEASE_ACCEPTANCE_STANDARD_2026-12-05.md`. Implementation is pending.
 
-### B1-F3 — Lazy artifact loading is unbounded
+### B1-F3 — Bounded artifact loading (PURE CONTRACT ACCEPTED; FILESYSTEM OPEN)
 
-RESOLVED AT API/CONTRACT LEVEL; FILESYSTEM VERIFICATION OPEN: GraphRuntime now requires the `BoundedBlobReader.get_bounded(digest,max_bytes)` contract, defaults to a 64 MiB artifact-content ceiling, and refuses a get()-only provider. CASStore.get_bounded() validates legacy manifest v0 fields, caps manifest metadata at 1 MiB, reads raw/chunk files through no-follow bounded readers, verifies each chunk digest/length and the final artifact digest/size. Pure contract/memory tests pass. Real CAS path/symlink/tamper tests are authored but not run; a separate disposable-target approval is required.
+PURE CONTRACT SLICE ACCEPTED; FILESYSTEM VERIFICATION OPEN: GraphRuntime now requires BoundedBlobReader.get_bounded(digest,max_bytes), defaults to a 64 MiB artifact-content ceiling, and refuses a get()-only provider. CASStore.get_bounded() validates legacy manifest v0 fields, caps manifest metadata at 1 MiB, reads raw/chunk files through no-follow bounded readers, verifies each chunk digest/length and the final artifact digest/size. The pure contract/in-memory suite passed 49 tests. Six real CAS path/symlink/tamper tests are authored and compiled but not run; a separate disposable-target approval is required. GraphRuntime's catalog-root lease protects referenced artifacts from GC during its lazy read; direct CASStore callers without a root lease do not receive that lifecycle guarantee.
 
 ### B1-F4 — Raw CAS reads do not consistently enforce the safer path contract
 
@@ -151,11 +152,12 @@ RESOLVED: canonical JSON encoding now lives in `runtime.graph_codec.canonical_js
 | tests/test_supervisor.py | 8 | 0 | In-process GraphApplicationSupervisor lifecycle; pure in-memory |
 | tests/test_graph_provider_contract.py | 3 | 0 | GraphMetadataProvider / GraphRootLease Protocol contract; pure import/type checks |
 | tests/test_graph_catalog_contract.py | 3 | 0 | Canonical codec golden vector and pure catalog/shard validators; no CASStore or filesystem |
+| tests/test_graph_public_api_golden.py | 4 | 0 | Public exports, Supervisor distinction, node/plan/catalog/Registry golden fixtures; pure in-memory |
 | tests/test_cas_manifest_contract.py | 9 | 0 | Pure legacy manifest v0 validator tests |
 | tests/test_graph_artifact_contract.py | 7 | 0 | In-memory bounded-reader contract and GraphRuntime size-cap behavior |
-| tests/test_cas_bounded_read.py | 6 | 1+ | Real CAS raw/chunk/symlink/tamper tests; filesystem-backed, authored but NOT RUN |
+| tests/test_cas_bounded_read.py | 6 | 13 | Real CAS raw/chunk/symlink/tamper tests; filesystem-backed, authored/compiled but NOT RUN |
 
-The F1/F6/F10 contract suite passed 27 tests; the expanded F3 pure contract/in-memory suite passed 49 tests. The real CAS filesystem tests in tests/test_cas_bounded_read.py were compiled but NOT executed. B0's one-shot VM authorization was limited to B0 and does not authorize B1 filesystem integration. Any B1 test that creates CAS roots, lock files, registry pointers, temp files or exercises flock/fsync/rename/GC must run only on a separately approved disposable isolated target. Pure in-memory Graph/Supervisor tests may be selected separately, but a partial pure-memory pass cannot close B1.
+The F1/F6/F10 contract suite passed 27 tests; the expanded F3 pure contract/in-memory suite passed 49 tests in 0.18s; the public API/plan/catalog/Registry golden fixture suite passed 4 tests in 0.05s. The combined selected pure regression passed 53 tests in 0.21s. The real CAS filesystem tests in tests/test_cas_bounded_read.py (6 test functions, 13 tmp_path references) were compiled but NOT executed. B0's one-shot VM authorization was limited to B0 and does not authorize B1 filesystem integration. Any B1 test that creates CAS roots, lock files, registry pointers, temp files or exercises flock/fsync/rename/GC must run only on a separately approved disposable isolated target. Pure in-memory Graph/Supervisor tests may be selected separately, but a partial pure-memory pass cannot close B1.
 
 ## 8. Extraction strategy and compatibility rules
 
@@ -165,7 +167,7 @@ The F1/F6/F10 contract suite passed 27 tests; the expanded F3 pure contract/in-m
 4. Keep runtime.cas as the storage boundary until a separately audited storage package batch is authorized.
 5. Keep runtime.supervisor.Supervisor unchanged and distinct from GraphApplicationSupervisor.
 6. Freeze the exact serialized formats above before moving modules. Any schema change requires a new version and migration tests.
-7. GraphMetadataProvider/lease protocol is now explicit. Artifact read bounds, catalog publication ownership and GC manifest semantics remain open and must be closed or formally deferred before extraction.
+7. GraphMetadataProvider/lease protocol and bounded artifact-read contract are explicit. Catalog publication ownership and GC manifest semantics remain open; F3 filesystem verification is required before B1 acceptance.
 8. Add import/public-symbol/plan-hash/serialized-format/lease-GC tests before changing paths.
 9. Do not run B1 filesystem tests on the daily host. B0 VM approval does not carry forward.
 
@@ -182,4 +184,4 @@ B1 remains OPEN until:
 - Required filesystem integration tests have been run on a separately approved disposable isolated target.
 - Diff review and git diff --check pass.
 
-**Current B1 state:** static audit complete; F1/F6/F10 contract slices ACCEPTED; F3 pure bounded-reader contract slice ACCEPTED with filesystem verification OPEN; 49 expanded pure contract/in-memory tests passed; no source movement; B1 filesystem integration remains unverified; exit gate open.
+**Current B1 state:** static audit complete; F1/F6/F10 contract slices ACCEPTED; F3 pure bounded-reader contract slice ACCEPTED with filesystem verification OPEN; public API/plan/catalog/Registry golden fixtures ACCEPTED; combined selected pure regression 53 passed; F2 lease-handoff design specified but implementation pending; no package/import-path movement; B1 filesystem integration remains unverified; exit gate open.

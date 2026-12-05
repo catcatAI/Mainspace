@@ -6,6 +6,7 @@
 
 - [GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md](GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md) — Graph-native Application、typed relations、ExecutionPlan、CAS catalog、lazy loading、Registry、Runtime lease 與 Supervisor。
 - [PRESENTATION_SYSTEM_ARCHITECTURE.md](PRESENTATION_SYSTEM_ARCHITECTURE.md) — Display、Window、Workspace、Scene Graph、Compositor、Art/Asset、Theme、Animation、Audio、Input、Accessibility 與 Presentation Supervisor。
+- [MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md](MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md) — 空間式 OS 桌面、Conversation Timeline、X 雙軸 Spatial Start、透明度／焦點規則、無障礙、風險與可重用概念圖提示詞。
 - [SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md](SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md) — OS critical path 優先、Presentation continuity 保底、一般應用最低；壓力狀態、降級策略與 last-known-good 畫面。
 - [MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md](MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md) — 虛擬儲存命名空間、裝置/故障域、pool、placement、遷移、完整性與一般/專家介面。
 - [PROJECT_DOCUMENTATION_GOVERNANCE.md](PROJECT_DOCUMENTATION_GOVERNANCE.md) — 文件分區、權威來源、成熟度與公開版本紀律。

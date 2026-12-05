@@ -101,21 +101,13 @@ This is a target map, not an immediate directory move. Existing public import pa
 
 ## 5. Next batch
 
-The unique master plan now declares W1.13-B1 as NEXT. The static audit and F1–F10 risk dispositions are recorded in `research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md` and `records/W1_13_B1_RISK_DISPOSITION_2026-12-05.md`. The F1/F6/F10 contract slice is ACCEPTED with 27 pure-memory/import/contract tests; see its separate standard and execution record.
+The unique master plan now declares W1.13-B1 F2 lease-handoff implementation as NEXT. F1/F6/F10 contract tests, F3 pure bounded-reader tests, public API/plan/catalog/Registry golden fixtures, and the separately approved six-test F3 filesystem batch have separate acceptance standards and execution records. Direct raw/chunk blob symlink and non-regular-file coverage remains open under F3-C6.
 
-1. Complete F3 bounded artifact reads for raw and chunk-manifest content, including aggregate limits and digest/size/chunk validation.
-2. Add broader GraphSnapshot, ExecutionPlan, catalog and registry golden compatibility fixtures; the canonical JSON byte/hash vector is already frozen.
-3. Author and review filesystem integration tests for catalog publication/pinning, Registry handoff, CAS leases, flock/fsync/rename and GC reachability.
-4. Obtain separate approval for a disposable isolated target before executing B1 filesystem integration tests. The B0 VM approval is not reusable for B1.
+1. The six approved real CAS bounded-reader filesystem tests in tests/test_cas_bounded_read.py have passed in a disposable isolated VM; direct raw/chunk blob symlink and non-regular-file coverage remains a follow-up gate. B0 VM approval was not reused.
+2. F2 catalog publication → Registry durable-retention handoff has been audited in research/MAINSPACE_B1_CATALOG_PUBLICATION_OWNERSHIP_AUDIT_2026-12-05.md; its normative criteria are in records/W1_13_B1_F2_CATALOG_LEASE_ACCEPTANCE_STANDARD_2026-12-05.md.
+3. After F3 filesystem verification, implement the F2 publication-owned lease and Registry-owned temporary lease handoff, then author and run its full GC/lease/pointer/failure matrix on a separately approved disposable target.
+4. F4 legacy raw-read safety and F5 chunk-manifest/GC reachability remain explicit dispositions; F7 remains software-only; F8 remains opt-in; F9 package split waits for compatibility gates.
 5. Only after these gates pass, extract one bounded Graph-native submodule while preserving old import facades and the distinct OS Supervisor entrypoint.
-
-The following G0 items remain prerequisites for later B2/B3/B6 extraction; they do not supersede the current B1 NEXT:
-
-- Complete AccountingPort design and test callback failure / concurrent reservation behavior.
-- Continue B2.8 synchronization and race/fault tests; contract and matrix are in plans/MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md and plans/MAINSPACE_B2_REGRESSION_MATRIX.md.
-- Retain the UI endpoint and CLI command-to-service map, including read-only endpoint side effects.
-- Define RuntimeLifecycle + versioned persistence/recovery contract before OS Supervisor package extraction.
-
 
 ### G0-B follow-up — ResMgr lock-order audit (2026-12-05)
 

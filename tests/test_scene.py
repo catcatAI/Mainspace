@@ -61,3 +61,16 @@ def test_scene_depth_budget_prevents_pathological_recursive_trees():
     scene.add(SceneNode("child", Rect(0, 0, 50, 50), parent_id="root"))
     with pytest.raises(SceneError, match="depth budget"):
         scene.add(SceneNode("grandchild", Rect(0, 0, 10, 10), parent_id="child"))
+
+
+def test_scene_carries_optional_solid_fill_style_to_draw_commands():
+    scene = SceneGraph("styled")
+    scene.add(SceneNode("panel", Rect(0, 0, 20, 10),
+                        fill_color=(12, 34, 56, 255)))
+    command = scene.compile().commands[0]
+    assert command.fill_color == (12, 34, 56, 255)
+
+
+def test_scene_rejects_invalid_fill_color():
+    with pytest.raises(SceneError, match="fill_color"):
+        SceneNode("bad", Rect(0, 0, 1, 1), fill_color=(0, 0, 0, 300))

@@ -92,6 +92,19 @@ Typed relations：
 
 每個資產以 CAS hash 保存，Scene/Theme/Audio Scene 只引用 immutable asset identity。可用版本切換主題或整套桌面體驗；舊執行個體仍 pin 原版資產。
 
+### Asset manifest / CAS / license provenance
+
+P5 軟體參考已新增 runtime/assets.py：
+
+- AssetManifest schema version 1：asset identity/version、SHA-256、MIME type、byte length、尺寸/時長/色彩空間、locale/variant/alt text、bounded metadata。
+- Manifest 使用 canonical UTF-8 JSON bytes，可放入 CAS；parser 嚴格檢查 schema version、欄位集合、重複 JSON key 與 64 KiB 上限。
+- LicenseProvenance 保存 license ID/name/status、creator、source URI、attribution、attribution requirement 與 review record。預設 Loader 只接受 APPROVED；這是 Mainspace 內部審查狀態，不自動構成法律判斷。
+- AssetManifest.to_graph_node() 產生 descriptive ART_ASSET node，將完整 manifest JSON 保存在 graph metadata，payload SHA-256 留在 node content_hash；from_graph_node() 會驗證 identity/hash 一致。
+- AssetLoader 透過 injected bounded blob-reader 載入 raw CAS blob，先檢查 license、media type、單資產/總記憶體/資產數上限，再驗證長度與 SHA-256；回傳的 LoadedAsset 可轉成現有 AssetRef。
+- CASStore.get_blob_bounded() 只讀 raw blob，先檢查 regular-file/size，再最多讀取 max_bytes+1，以避免不受控完整讀取。Chunk-manifest streaming 尚未實作；大型資產需先受 16 MiB 預設單資產上限或未來 bounded streaming adapter 管理。
+- Loader 是單一 owner 的記憶體快取模型，尚未提供跨執行緒鎖、解碼器、GPU upload、音訊播放或顯示後端。
+
+
 ## 6. 和現有 Mainspace 元件的關係
 
 目前已有純軟體顯示骨架：
@@ -109,7 +122,7 @@ Typed relations：
 - Surface frame bytes 沒有完整記憶體預算與資產生命週期契約。
 - InputRouter 尚未定義完整鍵盤／觸控／手寫／語音語意模型。
 - 尚無 Audio Engine / Audio Scene / Audio Policy 實作。
-- 尚無 Art Asset Catalog、Design System、字型／圖示／角色資產管線。
+- Art Asset manifest/CAS raw-blob loader/license provenance 已有純軟體參考；尚無 streaming chunk loader、解碼器、Design System、字型 shaping、圖示／角色資產完整管線。
 - 無障礙語意樹與 UI 元件契約尚未落地。
 
 ## 7. 第一階段實作順序
@@ -202,3 +215,14 @@ Presentation 優先級低於 OS，但必須具有不可任意剝奪的最低自�
 - `runtime/frame_scheduler.py` schedules synthetic work by OS-critical → presentation-control → app priority, deadline and stable tie-breakers. It classifies expired, missed and deferred work, coalesces pending app frames by generation, and models priority inheritance for bounded lock critical sections.
 - Focused regression across P1/P2/P3: 42 passed. These tests do not validate a real scheduler, mutex implementation, compositor, display driver, GPU or monitor.
 - Next: P4 injected metrics-provider and dry-run decision stream, initially using synthetic/replay samples only.
+
+
+## 14. P6a — CPU-only geometry rasterizer
+
+- runtime/rasterizer.py adds a bounded in-memory RGBA8 premultiplied surface and solid-color rectangle rasterizer.
+- Supports stable z-order, source alpha/opacity compositing, per-command clip rectangles, affine translation/scale/rotation through inverse mapping, and pixel-center coverage.
+- SceneNode/DrawCommand now optionally carry solid fill colors; render_scene() connects SceneFrame to the rasterizer.
+- Explicit limits cover surface width/height/pixels/output bytes/peak working bytes, command count and estimated pixel operations; peak memory accounts for the mutable render buffer plus immutable output copy. Work is preflighted before output buffer allocation.
+- Asset-backed SceneFrame commands fail explicitly until a decoder exists; the rasterizer never silently substitutes or pretends to render image bytes.
+- No antialiasing, text shaping, font rasterization, image decoding, gradients, shadows, color management, HDR, display/GPU backend or physical output.
+- Focused Presentation/Graph/P1–P6a regression: 157 passed. This proves deterministic Python pixel-buffer behavior only, not visual quality or hardware display continuity.

@@ -27,6 +27,7 @@ class SceneNode:
     visible: bool = True
     asset: AssetRef | None = None
     semantics: SemanticNode | None = None
+    fill_color: tuple[int, int, int, int] | None = None
 
     def __post_init__(self) -> None:
         if not self.node_id.strip():
@@ -39,6 +40,12 @@ class SceneNode:
             raise SceneError("scene asset must be an AssetRef")
         if self.semantics is not None and not isinstance(self.semantics, SemanticNode):
             raise SceneError("scene semantics must be a SemanticNode")
+        if self.fill_color is not None and (
+            not isinstance(self.fill_color, tuple) or len(self.fill_color) != 4
+            or any(isinstance(value, bool) or not isinstance(value, int)
+                   or not 0 <= value <= 255 for value in self.fill_color)
+        ):
+            raise SceneError("fill_color must be an RGBA tuple of bytes")
 
 
 @dataclass(frozen=True)
@@ -48,6 +55,7 @@ class DrawCommand:
     z_index: int
     opacity: float
     asset: AssetRef | None
+    fill_color: tuple[int, int, int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -132,7 +140,7 @@ class SceneGraph:
             if visible and opacity > 0:
                 absolute = Rect(x, y, node.bounds.width, node.bounds.height)
                 command = DrawCommand(node.node_id, absolute, node.z_index,
-                                      opacity, node.asset)
+                                      opacity, node.asset, node.fill_color)
                 commands.append((depth, self._order[node.node_id], command))
             children = sorted(
                 (self._nodes[child_id] for child_id in self._children[node.node_id]),

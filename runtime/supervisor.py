@@ -43,6 +43,15 @@ class Supervisor:
         self._lock_identity: tuple[int, int] | None = None
         self._boot_started: float | None = None
 
+    def _reset_runtime_generation(self) -> None:
+        """Create fresh in-process Mainspace/Policy/Metrics ownership after clean drain."""
+        self.policy = PolicyModule(self.paths["decisions"])
+        self.mainspace = Mainspace(policy=self.policy)
+        self.metrics = MetricsCollector(sticky_cache=self.mainspace.sticky)
+        self.mainspace.metrics = self.metrics
+        self.session_mgr = SessionManager()
+        self.wire_host = None
+
     # ---- locking (software-level, single instance) ----
     def _acquire_lock(self) -> bool:
         lock_path = self.paths["lock"]
@@ -112,7 +121,13 @@ class Supervisor:
 
     # ---- boot ----
     def start(self, *, mode: str = "software") -> dict[str, Any]:
-        if self.state not in (RuntimeState.OFFLINE, RuntimeState.STOPPED, RuntimeState.STOPPED_UNCLEAN, RuntimeState.FAILED):
+        if self.state == RuntimeState.STOPPED_UNCLEAN:
+            return {"ok": False, "state": self.state.value,
+                    "reason": "unclean previous generation requires recovery; restart refused"}
+        if self.state in (RuntimeState.STOPPED, RuntimeState.FAILED):
+            self._reset_runtime_generation()
+            self.state = RuntimeState.OFFLINE
+        if self.state != RuntimeState.OFFLINE:
             return {"ok": False, "state": self.state.value, "reason": "already running or booting"}
 
         if not self._acquire_lock():
@@ -183,66 +198,142 @@ class Supervisor:
 
     # ---- shutdown ----
     def stop(self, *, mode: str = "drain", timeout_ms: int = 5000, reason: str = "") -> dict[str, Any]:
-        if self.state in (RuntimeState.OFFLINE, RuntimeState.STOPPED, RuntimeState.STOPPED_UNCLEAN):
-            return {"ok": True, "state": self.state.value, "reason": "already stopped"}
-
+        if self.state == RuntimeState.STOPPED:
+            return {"ok": True, "state": self.state.value, "clean": True,
+                    "reason": "already stopped"}
         if mode not in ("soft", "drain", "force"):
-            return {"ok": False, "state": self.state.value, "reason": f"unknown mode: {mode}"}
+            return {"ok": False, "state": self.state.value, "clean": False,
+                    "reason": f"unknown mode: {mode}"}
+        if (not isinstance(timeout_ms, int) or isinstance(timeout_ms, bool)
+                or timeout_ms < 0 or timeout_ms > 30000):
+            return {"ok": False, "state": self.state.value, "clean": False,
+                    "reason": "timeout_ms must be an integer in [0, 30000]"}
+        if self.state not in (RuntimeState.READY, RuntimeState.DEGRADED,
+                              RuntimeState.STOPPED_UNCLEAN, RuntimeState.DRAINING):
+            return {"ok": False, "state": self.state.value, "clean": False,
+                    "reason": "runtime is not in a stoppable state"}
 
-        # D0: request recorded
-        decision_record(
-            self.paths["decisions"], actor="runtime.supervisor", rule="lifecycle.shutdown",
-            trigger="stop", from_state=self.state.value, to_state="DRAINING",
-            inputs={"mode": mode, "timeout_ms": timeout_ms, "reason": reason},
-            result="draining", reversible=False, policy_id="PO_LIFECYCLE",
-        )
+        deadline = time.monotonic() + timeout_ms / 1000.0
 
-        self._transition(RuntimeState.DRAINING, trigger="stop", inputs={"mode": mode},
-                         result="draining", reversible=False, rule="lifecycle.drain")
+        # Close Gate admission before touching external ingress. This is an
+        # in-process supervisor barrier; it is not a kernel/process boundary.
+        admission_closed = self.mainspace.begin_job_drain("boot")
+        draining_transition_ok = True
+        if self.state != RuntimeState.DRAINING:
+            try:
+                draining_transition_ok = bool(self._transition(
+                    RuntimeState.DRAINING, trigger="stop",
+                    inputs={"mode": mode, "timeout_ms": timeout_ms},
+                    result="gate admission closed; draining", reversible=False,
+                    rule="lifecycle.drain"))
+            except Exception:  # noqa: BLE001
+                # State may already be DRAINING even if its status/journal write failed.
+                draining_transition_ok = False
 
-        # D2: drain (bounded, simulated)
-        drained_ok = True
-        if mode == "force":
-            drained_ok = False  # forced: skip graceful drain
+        wire_stopped = True
+        if self.wire_host is not None:
+            try:
+                wire_stopped = bool(self.wire_host.stop(
+                    timeout_s=max(0.0, deadline - time.monotonic())))
+            except Exception:  # noqa: BLE001
+                wire_stopped = False
+            if wire_stopped:
+                self.wire_host = None
 
-        # D3: revoke & flush
+        # soft performs a non-waiting drain attempt; drain spends the remaining
+        # shared deadline waiting for leases; force is always classified unclean.
+        drain_timeout_s = (max(0.0, deadline - time.monotonic())
+                           if mode == "drain" else 0.0)
+        try:
+            job_drained = bool(self.mainspace.destroy_job("boot", timeout_s=drain_timeout_s))
+        except Exception:  # noqa: BLE001
+            job_drained = False
+
         self.session_mgr.close("boot")
-        # close any remaining sessions
         for sid in list(self.session_mgr.list_ids()):
             self.session_mgr.close(sid)
 
-        # flush a final checkpoint marking stopped
-        cp = read_checkpoint(self.paths["checkpoint"]) or {}
-        cp_state = cp.get("state", {})
-        cp_state["stopped_at"] = time.time()
-        write_checkpoint(self.paths["checkpoint"], {"state": cp_state})
+        drain_candidate = (admission_closed and wire_stopped and job_drained
+                           and mode != "force" and draining_transition_ok)
+        persistence_ok = True
+        # These are outcome records, not a claim of durable transactionality.
+        try:
+            cp = read_checkpoint(self.paths["checkpoint"]) or {}
+            cp_state = cp.get("state", {})
+            if not isinstance(cp_state, dict):
+                cp_state = {}
+            cp_state.update({"stopped_at": time.time(),
+                             "shutdown_candidate_clean": drain_candidate,
+                             "shutdown_mode": mode,
+                             "wire_stopped": wire_stopped,
+                             "job_drained": job_drained})
+            write_checkpoint(self.paths["checkpoint"], {"state": cp_state})
+        except Exception:  # noqa: BLE001
+            persistence_ok = False
+        try:
+            append(self.paths["journal"], {"kind": "runtime_stop", "mode": mode,
+                                          "reason": reason,
+                                          "candidate_clean": drain_candidate,
+                                          "wire_stopped": wire_stopped,
+                                          "job_drained": job_drained})
+        except Exception:  # noqa: BLE001
+            persistence_ok = False
 
-        append(self.paths["journal"], {"kind": "runtime_stop", "mode": mode, "reason": reason})
-
-        # D4: determine clean vs unclean
-        clean = drained_ok and (mode != "force")
+        clean = drain_candidate and persistence_ok
         final = RuntimeState.STOPPED if clean else RuntimeState.STOPPED_UNCLEAN
-        self._transition(final, trigger="stop_complete", inputs={"mode": mode},
-                         result=f"stopped: {final.value}", reversible=False)
-
-        event(self.paths["events"], event_id="runtime.stop",
-              summary=f"runtime stopped in state {self.state.value}",
-              severity="info", details={"mode": mode, "reason": reason})
-
-        if self.wire_host is not None:
+        final_transition_ok = False
+        try:
+            final_transition_ok = bool(self._transition(
+                final, trigger="stop_complete",
+                inputs={"mode": mode, "wire_stopped": wire_stopped,
+                        "job_drained": job_drained, "persistence_ok": persistence_ok},
+                result=f"stopped: {final.value}", reversible=False))
+        except Exception:  # noqa: BLE001
+            final_transition_ok = False
+        if not final_transition_ok:
+            clean = False
+            self.state = RuntimeState.STOPPED_UNCLEAN
             try:
-                self.wire_host.stop()
-            except Exception:
+                self._persist_status()
+            except Exception:  # noqa: BLE001
                 pass
-            self.wire_host = None
-        self._release_lock()
-        return {"ok": True, "state": self.state.value, "clean": clean, "mode": mode}
 
-    def restart(self, *, mode: str = "soft") -> dict[str, Any]:
-        r1 = self.stop(mode=mode, reason="restart")
-        # reset in-memory state for a fresh boot
+        try:
+            event(self.paths["events"], event_id="runtime.stop",
+                  summary=f"runtime stopped in state {self.state.value}",
+                  severity="info", details={"mode": mode, "reason": reason,
+                                             "clean": clean, "wire_stopped": wire_stopped,
+                                             "job_drained": job_drained})
+        except Exception:  # noqa: BLE001
+            # Event telemetry is best-effort and does not change the drain result.
+            pass
+
+        # Retain the exclusive runtime lock after an unclean stop: another
+        # generation must not boot while old workers/leases may still exist.
+        if clean:
+            try:
+                lock_released = bool(self._release_lock())
+            except Exception:  # noqa: BLE001
+                lock_released = False
+            if not lock_released:
+                clean = False
+                self.state = RuntimeState.STOPPED_UNCLEAN
+                try:
+                    self._persist_status()
+                except Exception:  # noqa: BLE001
+                    pass
+        return {"ok": True, "state": self.state.value, "clean": clean,
+                "mode": mode, "wire_stopped": wire_stopped,
+                "job_drained": job_drained, "persistence_ok": persistence_ok}
+
+    def restart(self, *, mode: str = "drain", timeout_ms: int = 5000) -> dict[str, Any]:
+        r1 = self.stop(mode=mode, timeout_ms=timeout_ms, reason="restart")
+        if not r1.get("clean", False):
+            return {"stop": r1,
+                    "start": {"ok": False, "reason": "restart refused: previous generation did not drain cleanly"},
+                    "state": self.state.value}
+        self._reset_runtime_generation()
         self.state = RuntimeState.OFFLINE
-        self.session_mgr = SessionManager()
         r2 = self.start(mode="software")
         return {"stop": r1, "start": r2, "state": self.state.value}
 

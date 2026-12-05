@@ -23,7 +23,7 @@ TRANSITIONS: dict[RuntimeState, set[RuntimeState]] = {
     RuntimeState.FAILED: {RuntimeState.BOOTING, RuntimeState.OFFLINE},
     RuntimeState.DRAINING: {RuntimeState.STOPPED, RuntimeState.STOPPED_UNCLEAN},
     RuntimeState.STOPPED: {RuntimeState.BOOTING, RuntimeState.OFFLINE},
-    RuntimeState.STOPPED_UNCLEAN: {RuntimeState.BOOTING, RuntimeState.OFFLINE},
+    RuntimeState.STOPPED_UNCLEAN: {RuntimeState.BOOTING, RuntimeState.OFFLINE, RuntimeState.DRAINING},
 }
 
 

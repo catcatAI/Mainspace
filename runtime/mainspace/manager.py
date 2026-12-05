@@ -53,6 +53,10 @@ class Mainspace:
         self.draining_jobs: set[str] = set()
         self.job_states: dict[str, str] = {}
         self._job_drain_events: dict[str, threading.Event] = {}
+        # Counts every Gate dispatch, including methods without a HandleLease.
+        self.active_gate_calls: dict[str, int] = {}
+        self.job_pending_finalizers: dict[str, set[str]] = {}
+        self.reaping_jobs: set[str] = set()
         # handle tables：job_id -> HandleTable
         self.handle_tables: dict[str, HandleTable] = {}
         # 服務註冊：gate_id -> handler(call, ctx) -> GateResult
@@ -81,6 +85,8 @@ class Mainspace:
                    tenant_id: str | None = None,
                    persona_id: str | None = None) -> str:
         jid = job_id or str(uuid.uuid4())
+        if jid in self.draining_jobs:
+            raise ValueError("job is draining and cannot be reactivated")
         context = {
             "tenant_id": tenant_id or "",
             "persona_id": persona_id or "",
@@ -96,8 +102,23 @@ class Mainspace:
         self.jobs.add(jid)
         self.job_states[jid] = "ACTIVE"
         self._job_drain_events.setdefault(jid, threading.Event())
+        self.active_gate_calls.setdefault(jid, 0)
         self.handle_tables.setdefault(jid, HandleTable())
         return jid
+
+    @_mainspace_locked
+    def begin_job_drain(self, job_id: str) -> bool:
+        """Close Gate admission for a job before external ingress is stopped.
+
+        This is a supervisor lifecycle barrier, not a substitute for
+        ``destroy_job``: handles and references are revoked/finalized only by
+        the latter after its policy and drain protocol runs.
+        """
+        if job_id not in self.jobs and job_id not in self.draining_jobs:
+            return True
+        self.draining_jobs.add(job_id)
+        self.job_states[job_id] = "DRAINING"
+        return True
 
     def destroy_job(self, job_id: str, timeout_s: float = 0.0) -> bool:
         """Revoke a job and optionally wait up to timeout_s for active leases."""
@@ -120,25 +141,16 @@ class Mainspace:
             if job_id not in self.jobs and job_id not in self.draining_jobs:
                 return True
             ht = self.handle_tables.get(job_id)
-            if ht is None:
-                self.job_context.pop(job_id, None)
-                self.jobs.discard(job_id)
-                self.draining_jobs.discard(job_id)
-                self.job_states[job_id] = "DESTROYED"
-                return True
             self.draining_jobs.add(job_id)
             self.job_states[job_id] = "DRAINING"
             event = self._job_drain_events.setdefault(job_id, threading.Event())
             event.clear()
-            entries = ht.all_entries()
+            entries = ht.all_entries() if ht is not None else []
             for entry in entries:
                 self.sticky.invalidate(handle_generation=entry.generation)
                 ht.revoke(entry.encode())
-        # Detach references outside the metadata lock; finalizers also run outside it.
-        for entry in entries:
-            current = ht.inspect(entry.encode())
-            if current is not None and current.state == HandleState.FREED:
-                self._detach_handle_reference(job_id, entry.encode(), entry.object_ref)
+        # Reap owns reference detachment and finalizer completion. Do not mark
+        # the job destroyed before callbacks have actually succeeded.
         if self.reap_job(job_id):
             return True
         if timeout_s <= 0:
@@ -151,37 +163,71 @@ class Mainspace:
             event.wait(remaining)
             event.clear()
             with self._lock:
-                if self.job_states.get(job_id) == "DESTROYED":
+                state = self.job_states.get(job_id)
+                if state == "DESTROYED":
                     return True
+                if state == "FINALIZATION_FAILED":
+                    return False
             if self.reap_job(job_id):
                 return True
 
     def reap_job(self, job_id: str) -> bool:
-        """Finalize a draining job only after every handle has reached FREED."""
-        finalizable: set[str] = set()
+        """Reap only after Gate calls, handles and object finalizers all finish."""
         with self._lock:
             if self.job_states.get(job_id) == "DESTROYED":
                 return True
             if job_id not in self.draining_jobs:
                 return False
+            if self.active_gate_calls.get(job_id, 0) > 0 or job_id in self.reaping_jobs:
+                return False
             ht = self.handle_tables.get(job_id)
-            if ht is None:
-                return True
-            entries = ht.all_entries()
+            entries = ht.all_entries() if ht is not None else []
             if any(entry.state != HandleState.FREED for entry in entries):
                 return False
-            for entry in entries:
-                if self._detach_handle_reference_locked(job_id, entry.encode(), entry.object_ref):
-                    finalizable.add(entry.object_ref)
+
+            pending = self.job_pending_finalizers.get(job_id)
+            if pending is None:
+                finalizable: set[str] = set()
+                for entry in entries:
+                    if self._detach_handle_reference_locked(job_id, entry.encode(), entry.object_ref):
+                        finalizable.add(entry.object_ref)
+                # A PER_JOB object can be created before a handle is granted.
+                # It is still owned by this job and must not escape job teardown.
+                for obj in self.objects.values():
+                    if (obj.namespace == Namespace.PER_JOB and obj.owner_id == job_id
+                            and not self.object_refs.get(obj.obj_id)):
+                        finalizable.add(obj.obj_id)
+                self.job_pending_finalizers[job_id] = set(finalizable)
+            else:
+                finalizable = set(pending)
+            self.reaping_jobs.add(job_id)
+
+        failed: set[str] = set()
+        for object_id in finalizable:
+            with self._lock:
+                still_present = object_id in self.objects
+            if still_present and not self._finalize_object(object_id):
+                with self._lock:
+                    if object_id in self.objects:
+                        failed.add(object_id)
+
+        with self._lock:
+            self.reaping_jobs.discard(job_id)
+            event = self._job_drain_events.setdefault(job_id, threading.Event())
+            if failed:
+                self.job_pending_finalizers[job_id] = failed
+                self.job_states[job_id] = "FINALIZATION_FAILED"
+                event.set()
+                return False
+
+            self.job_pending_finalizers.pop(job_id, None)
             self.handle_tables.pop(job_id, None)
             self.job_context.pop(job_id, None)
             self.jobs.discard(job_id)
             self.draining_jobs.discard(job_id)
+            self.active_gate_calls.pop(job_id, None)
             self.job_states[job_id] = "DESTROYED"
-            event = self._job_drain_events.setdefault(job_id, threading.Event())
             event.set()
-        for object_id in finalizable:
-            self._finalize_object(object_id)
         return True
 
     def _detach_handle_reference_locked(self, job_id: str, handle: int, object_ref: str) -> bool:
@@ -263,12 +309,15 @@ class Mainspace:
             self.jobs.add(job_id)
             self.job_states.setdefault(job_id, "ACTIVE")
             self._job_drain_events.setdefault(job_id, threading.Event())
+            self.active_gate_calls.setdefault(job_id, 0)
         return self.handle_tables[job_id]
 
     @_mainspace_locked
     def _ownership_key(self, namespace: Namespace, *, job_id: str = "",
                        tenant_id: str = "", persona_id: str = "") -> str:
         context = self.job_context.get(job_id, {})
+        if job_id and job_id in self.draining_jobs:
+            raise ValueError("owner job is draining")
         if namespace == Namespace.PER_JOB:
             if not job_id or job_id not in self.jobs:
                 raise ValueError("PER_JOB object requires an existing owner job")
@@ -423,11 +472,20 @@ class Mainspace:
         return entry.generation if entry is not None else 0
 
     def gate(self, call: GateCall, job_id: str = "", persona: str = "") -> GateResult:
+        """Dispatch one Gate call under a per-job in-flight lifecycle lease."""
         with self._lock:
             if job_id not in self.jobs:
                 return GateResult(status=_err(MsError.MS_E_JOB_GONE))
             if job_id in self.draining_jobs:
                 return GateResult(status=_err(MsError.MS_E_BUSY))
+            self.active_gate_calls[job_id] = self.active_gate_calls.get(job_id, 0) + 1
+        try:
+            return self._dispatch_gate(call, job_id, persona)
+        finally:
+            self._release_gate_call(job_id)
+
+    def _dispatch_gate(self, call: GateCall, job_id: str, persona: str) -> GateResult:
+        with self._lock:
             handler = self.services.get(call.gate_id)
             if handler is None:
                 return GateResult(status=_err(MsError.MS_E_NOTSUP))
@@ -485,14 +543,16 @@ class Mainspace:
                 self._release_gate_lease(job_id, lease)
             return GateResult(status=_err(MsError.MS_E_POLICY))
         t0 = time.perf_counter_ns() if self.metrics is not None else 0
-        if object_lock is not None:
-            object_lock.acquire()
+        acquired_object_lock = False
         try:
+            if object_lock is not None:
+                object_lock.acquire()
+                acquired_object_lock = True
             result = handler(call, ctx)
         except Exception:  # noqa: BLE001
             result = GateResult(status=_err(MsError.MS_E_IO), aux=0)
         finally:
-            if object_lock is not None:
+            if acquired_object_lock:
                 object_lock.release()
             if lease is not None:
                 self._release_gate_lease(job_id, lease)
@@ -510,6 +570,21 @@ class Mainspace:
                     self.sticky.bind(call.cookie, hg, call.gate_id, call.method)
         return result
 
+    def _release_gate_call(self, job_id: str) -> None:
+        should_reap = False
+        with self._lock:
+            active = self.active_gate_calls.get(job_id, 0)
+            if active <= 0:
+                return
+            active -= 1
+            self.active_gate_calls[job_id] = active
+            if active == 0 and job_id in self.draining_jobs:
+                event = self._job_drain_events.setdefault(job_id, threading.Event())
+                event.set()
+                should_reap = True
+        if should_reap:
+            self.reap_job(job_id)
+
     def _release_gate_lease(self, job_id: str, lease: HandleLease) -> None:
         with self._lock:
             ht = self.handle_tables.get(job_id)
@@ -517,11 +592,11 @@ class Mainspace:
                 return
             current = ht.inspect(lease.handle)
             should_finalize = False
-            if current is not None and current.state == HandleState.FREED:
+            draining = job_id in self.draining_jobs
+            if current is not None and current.state == HandleState.FREED and not draining:
                 should_finalize = self._detach_handle_reference_locked(
                     job_id, lease.handle, lease.object_ref
                 )
-            draining = job_id in self.draining_jobs
         if should_finalize:
             self._finalize_object(lease.object_ref)
         if draining:
@@ -568,14 +643,14 @@ class Mainspace:
                 return GateResult(status=_err(MsError.MS_E_STALE_HANDLE))
             ok, err = ht.close(handle)
             should_finalize = False
-            if ok and current.state == HandleState.VALID:
+            draining = job_id in self.draining_jobs
+            if ok and current.state == HandleState.VALID and not draining:
                 after = ht.inspect(handle)
                 if after is not None and after.state == HandleState.FREED:
                     should_finalize = self._detach_handle_reference_locked(
                         job_id, handle, object_ref
                     )
             self.sticky.invalidate(handle_generation=current.generation)
-            draining = job_id in self.draining_jobs
         if should_finalize:
             self._finalize_object(object_ref)
         if draining:

@@ -349,3 +349,31 @@ def test_destroy_job_can_wait_for_lease_with_bounded_deadline():
     assert not worker.is_alive() and not destroyer.is_alive()
     assert destroy_result == [True]
     assert ms.job_states[job] == "DESTROYED"
+
+
+def test_unbound_job_cannot_assert_tenant_namespace_identity():
+    import pytest
+
+    ms = Mainspace()
+    job = ms.create_job("unbound-tenant")
+    with pytest.raises(ValueError, match="requires tenant_id"):
+        ms.create_object(ObjectType.FILE, Namespace.PER_TENANT, "squatted",
+                         job_id=job, tenant_id="caller-selected-tenant")
+    assert ms.find_object(Namespace.PER_TENANT, "squatted", job_id=job,
+                          tenant_id="caller-selected-tenant") is None
+    assert ms.objects == {}
+    assert ms.name_index == {}
+
+
+def test_unbound_job_cannot_assert_persona_private_namespace_identity():
+    import pytest
+
+    ms = Mainspace()
+    job = ms.create_job("unbound-persona")
+    with pytest.raises(ValueError, match="requires persona_id"):
+        ms.create_object(ObjectType.FILE, Namespace.PERSONA_PRIVATE, "squatted",
+                         job_id=job, persona_id="caller-selected-persona")
+    assert ms.find_object(Namespace.PERSONA_PRIVATE, "squatted", job_id=job,
+                          persona_id="caller-selected-persona") is None
+    assert ms.objects == {}
+    assert ms.name_index == {}

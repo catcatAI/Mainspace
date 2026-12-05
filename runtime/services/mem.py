@@ -158,6 +158,9 @@ class MemService:
             if call.method == WRITE:
                 handle = call.args[0]
                 offset = call.args[1]
+                if (not isinstance(offset, int) or isinstance(offset, bool)
+                        or offset < 0):
+                    return GateResult(status=code_of(MsError.MS_E_NOSPACE))
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
                 entry = ht.inspect(handle)
@@ -173,7 +176,7 @@ class MemService:
                 if buf is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 data = call.payload
-                if offset + len(data) > len(buf):
+                if offset > len(buf) or len(data) > len(buf) - offset:
                     return GateResult(status=code_of(MsError.MS_E_NOSPACE))
                 buf[offset:offset + len(data)] = data
                 return GateResult(status=0, aux=len(data))
@@ -181,7 +184,15 @@ class MemService:
             if call.method == READ:
                 handle = call.args[0]
                 offset = call.args[1]
-                max_len = call.args[2] or 65536
+                requested_max_len = call.args[2]
+                if (not isinstance(offset, int) or isinstance(offset, bool)
+                        or offset < 0):
+                    return GateResult(status=code_of(MsError.MS_E_NOSPACE))
+                if (not isinstance(requested_max_len, int)
+                        or isinstance(requested_max_len, bool)
+                        or requested_max_len < 0):
+                    return GateResult(status=code_of(MsError.MS_E_NOSPACE))
+                max_len = requested_max_len or 65536
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
                 entry = ht.inspect(handle)

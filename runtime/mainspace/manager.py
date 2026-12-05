@@ -324,20 +324,22 @@ class Mainspace:
             return job_id
         if namespace == Namespace.PER_TENANT:
             trusted_owner = context.get("tenant_id", "")
-            if tenant_id and trusted_owner and tenant_id != trusted_owner:
+            if not trusted_owner:
+                raise ValueError("PER_TENANT object requires tenant_id bound to trusted job identity")
+            if not job_id or job_id not in self.jobs:
+                raise ValueError("PER_TENANT object requires an existing owner job")
+            if tenant_id and tenant_id != trusted_owner:
                 raise ValueError("tenant_id does not match trusted job identity")
-            owner = trusted_owner or tenant_id
-            if not owner:
-                raise ValueError("PER_TENANT object requires tenant_id")
-            return owner
+            return trusted_owner
         if namespace == Namespace.PERSONA_PRIVATE:
             trusted_owner = context.get("persona_id", "")
-            if persona_id and trusted_owner and persona_id != trusted_owner:
+            if not trusted_owner:
+                raise ValueError("PERSONA_PRIVATE object requires persona_id bound to trusted job identity")
+            if not job_id or job_id not in self.jobs:
+                raise ValueError("PERSONA_PRIVATE object requires an existing owner job")
+            if persona_id and persona_id != trusted_owner:
                 raise ValueError("persona_id does not match trusted job identity")
-            owner = trusted_owner or persona_id
-            if not owner:
-                raise ValueError("PERSONA_PRIVATE object requires persona_id")
-            return owner
+            return trusted_owner
         if namespace == Namespace.GLOBAL_RO:
             return "global"
         raise ValueError(f"unsupported namespace: {namespace}")

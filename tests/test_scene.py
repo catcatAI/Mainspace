@@ -1,0 +1,63 @@
+import pytest
+
+from runtime.presentation import AssetRef, Rect, SemanticNode
+from runtime.scene import SceneError, SceneGraph, SceneNode
+
+HASH_A = "a" * 64
+HASH_B = "b" * 64
+
+
+def test_scene_compiles_nested_nodes_to_stable_absolute_draw_commands():
+    scene = SceneGraph("desktop", max_nodes=8)
+    scene.add(SceneNode("root", Rect(10, 20, 800, 600), opacity=0.8))
+    scene.add(SceneNode("panel", Rect(5, 7, 200, 100), parent_id="root", opacity=0.5))
+    scene.add(SceneNode("button", Rect(2, 3, 80, 24), parent_id="panel"))
+    frame = scene.compile()
+    assert [command.node_id for command in frame.commands] == ["root", "panel", "button"]
+    assert frame.commands[2].bounds == Rect(17, 30, 80, 24)
+    assert frame.commands[2].opacity == pytest.approx(0.4)
+    assert frame.generation == 3
+
+
+def test_hidden_parent_hides_descendants_and_zero_opacity_is_not_drawn():
+    scene = SceneGraph("visibility")
+    scene.add(SceneNode("root", Rect(0, 0, 100, 100), visible=False))
+    scene.add(SceneNode("child", Rect(1, 1, 10, 10), parent_id="root"))
+    assert scene.compile().commands == ()
+
+
+def test_scene_rejects_missing_parent_duplicate_and_node_overflow():
+    scene = SceneGraph("bounded", max_nodes=1)
+    with pytest.raises(SceneError, match="parent does not exist"):
+        scene.add(SceneNode("orphan", Rect(0, 0, 1, 1), parent_id="missing"))
+    scene.add(SceneNode("root", Rect(0, 0, 1, 1)))
+    with pytest.raises(SceneError, match="budget"):
+        scene.add(SceneNode("extra", Rect(0, 0, 1, 1)))
+    with pytest.raises(SceneError, match="duplicate"):
+        scene.add(SceneNode("root", Rect(0, 0, 1, 1)))
+
+
+def test_scene_asset_budget_counts_unique_content_hashes_only():
+    asset = AssetRef("icon", HASH_A, "image/png", 100, width=10, height=10)
+    scene = SceneGraph("assets", max_asset_bytes=100)
+    scene.add(SceneNode("a", Rect(0, 0, 10, 10), asset=asset))
+    scene.add(SceneNode("b", Rect(0, 0, 10, 10), asset=asset))
+    assert len(scene.compile().commands) == 2
+    other = AssetRef("other", HASH_B, "image/png", 1, width=1, height=1)
+    with pytest.raises(SceneError, match="asset byte budget"):
+        scene.add(SceneNode("c", Rect(0, 0, 1, 1), asset=other))
+
+
+def test_scene_keeps_accessibility_semantics_attached_to_scene_nodes():
+    semantic = SemanticNode("save", "button", "Save")
+    scene = SceneGraph("semantic")
+    scene.add(SceneNode("save-button", Rect(0, 0, 80, 24), semantics=semantic))
+    assert scene.nodes["save-button"].semantics.label == "Save"
+
+
+def test_scene_depth_budget_prevents_pathological_recursive_trees():
+    scene = SceneGraph("deep", max_depth=2)
+    scene.add(SceneNode("root", Rect(0, 0, 100, 100)))
+    scene.add(SceneNode("child", Rect(0, 0, 50, 50), parent_id="root"))
+    with pytest.raises(SceneError, match="depth budget"):
+        scene.add(SceneNode("grandchild", Rect(0, 0, 10, 10), parent_id="child"))

@@ -38,6 +38,8 @@ class StagedVersion:
     status: str = "staged"          # staged/verified/committed/failed/rolled_back
     committed_at: Optional[float] = None
     generation: Optional[int] = None
+    reservation_released: bool = False
+    committed_accounted: bool = False
 
 
 class UpdateManager:
@@ -46,11 +48,13 @@ class UpdateManager:
                  reserve_fn: Optional[Callable[[int], None]] = None,
                  release_fn: Optional[Callable[[int], None]] = None,
                  commit_fn: Optional[Callable[[int], None]] = None,
+                 rollback_commit_fn: Optional[Callable[[int], None]] = None,
                  retain_generations: int = 3) -> None:
         self.decisions_path = decisions_path
         self.reserve_fn = reserve_fn
         self.release_fn = release_fn
         self.commit_fn = commit_fn
+        self.rollback_commit_fn = rollback_commit_fn
         self.retain_generations = retain_generations
         if current_root is None:
             current_root = RootRecord(generation=0, roots={}, prev=None,
@@ -101,7 +105,7 @@ class UpdateManager:
             v.verified = False
             v.verify_error = "hash mismatch"
             v.status = "failed"
-            self._release(v.size)
+            self._release_version_reservation(v)
             self._record("update.verify", trigger="verify", inputs={
                 "version_id": version_id, "expected": v.stage_hash, "actual": actual,
             }, from_state="staged", to_state="failed", result="hash_mismatch",
@@ -119,7 +123,7 @@ class UpdateManager:
                 v.status = "failed"
                 if v.verify_error is None:
                     v.verify_error = "verifier rejected"
-                self._release(v.size)
+                self._release_version_reservation(v)
                 self._record("update.verify", trigger="verify", inputs={
                     "version_id": version_id, "verifier": "rejected",
                     "error": v.verify_error,
@@ -163,13 +167,20 @@ class UpdateManager:
             # space accounting: committed bytes now in U, release reservation
             if self.commit_fn is not None:
                 self.commit_fn(v.size)
-            self._release(v.size)
+                v.committed_accounted = True
+            self._release_version_reservation(v)
         except Exception as e:  # noqa: BLE001
-            # rollback root pointer
+            # rollback root pointer and any accounting callback already applied
             self.current = self.generations[-2] if len(self.generations) >= 2 else self.generations[0]
+            if v.committed_accounted and self.rollback_commit_fn is not None:
+                try:
+                    self.rollback_commit_fn(v.size)
+                    v.committed_accounted = False
+                except Exception:  # noqa: BLE001
+                    pass
             v.status = "failed"
             v.verify_error = str(e)
-            self._release(v.size)
+            self._release_version_reservation(v)
             self._record("update.commit", trigger="commit", inputs={
                 "version_id": version_id, "error": str(e),
             }, from_state=f"gen{old_gen}", to_state=f"gen{old_gen}", result="commit_failed",
@@ -202,15 +213,16 @@ class UpdateManager:
                         break
                 if prev_root is None:
                     return {"ok": False, "reason": "prev generation not retained"}
+                if v.committed_accounted:
+                    if self.rollback_commit_fn is None:
+                        return {"ok": False, "reason": "committed accounting rollback unavailable"}
+                    try:
+                        self.rollback_commit_fn(v.size)
+                    except Exception as e:  # noqa: BLE001
+                        return {"ok": False, "reason": f"accounting rollback failed: {e}"}
+                    v.committed_accounted = False
                 self.current = prev_root
                 v.status = "rolled_back"
-                self._release(v.size) if False else None
-                # release committed bytes
-                if self.release_fn is not None:
-                    try:
-                        self.release_fn(v.size)
-                    except Exception:  # noqa: BLE001
-                        pass
                 self._record("update.rollback", trigger="rollback", inputs={
                     "version_id": version_id, "to_gen": prev_gen_num,
                 }, from_state=f"gen{v.generation}", to_state=f"gen{prev_gen_num}",
@@ -218,11 +230,12 @@ class UpdateManager:
                 return {"ok": True, "version_id": version_id, "generation": prev_gen_num}
             # non-committed: release reservation
             if v.status in ("staged", "verified", "failed"):
-                self._release(v.size)
+                previous_status = v.status
+                self._release_version_reservation(v)
                 v.status = "rolled_back"
                 self._record("update.rollback", trigger="rollback", inputs={
                     "version_id": version_id,
-                }, from_state=v.status, to_state="rolled_back", result="rolled_back",
+                }, from_state=previous_status, to_state="rolled_back", result="rolled_back",
                     reversible=True)
                 return {"ok": True, "version_id": version_id}
             return {"ok": False, "reason": f"cannot rollback in state {v.status}"}
@@ -237,12 +250,21 @@ class UpdateManager:
             to_state=f"gen{prev.generation}", result="rolled_back", reversible=True)
         return {"ok": True, "generation": prev.generation}
 
-    def _release(self, size: int) -> None:
-        if self.release_fn is not None:
-            try:
-                self.release_fn(size)
-            except Exception:  # noqa: BLE001
-                pass
+    def _release_version_reservation(self, version: StagedVersion) -> None:
+        if version.reservation_released:
+            return
+        if not self._release(version.size):
+            raise RuntimeError("reservation release failed")
+        version.reservation_released = True
+
+    def _release(self, size: int) -> bool:
+        if self.release_fn is None:
+            return True
+        try:
+            self.release_fn(size)
+            return True
+        except Exception:  # noqa: BLE001
+            return False
 
     # ---- boot check ----
     def boot_check(self) -> dict[str, Any]:

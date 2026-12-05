@@ -7,12 +7,23 @@
 from __future__ import annotations
 
 import time
+import threading
+from functools import wraps
 from collections import defaultdict, deque
 from typing import Any, Deque
 
 
+def _metrics_locked(method):
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 class MetricsCollector:
     def __init__(self, *, sticky_cache: Any = None, latency_window: int = 1024) -> None:
+        self._lock = threading.RLock()
         self.sticky_cache = sticky_cache
         self.latency_window = latency_window
         # per-gate counters
@@ -27,6 +38,7 @@ class MetricsCollector:
         self.total_calls: int = 0
         self.total_errors: int = 0
 
+    @_metrics_locked
     def record_gate_call(self, gate_id: int, method: int, status: int,
                          duration_ns: int = 0, error_name: str | None = None) -> None:
         self.gate_calls[gate_id] += 1
@@ -40,16 +52,21 @@ class MetricsCollector:
         if duration_ns and duration_ns > 0:
             self._latency[gate_id].append(duration_ns)
 
+    @_metrics_locked
     def record_sticky(self, kind: str) -> None:
         # sticky stats are read from sticky_cache at snapshot; this is a no-op hook
         # kept for explicit callers.
         pass
 
+    @_metrics_locked
     def sticky_stats(self) -> dict[str, int]:
+        if self.sticky_cache is not None and hasattr(self.sticky_cache, "snapshot_stats"):
+            return self.sticky_cache.snapshot_stats()
         if self.sticky_cache is not None and hasattr(self.sticky_cache, "stats"):
             return dict(self.sticky_cache.stats)
         return {"hit": 0, "miss": 0, "evict": 0}
 
+    @_metrics_locked
     def sticky_size(self) -> int:
         if self.sticky_cache is not None and hasattr(self.sticky_cache, "size"):
             try:
@@ -58,6 +75,7 @@ class MetricsCollector:
                 return 0
         return 0
 
+    @_metrics_locked
     def latency_percentile(self, gate_id: int, q: float) -> float:
         samples = sorted(self._latency.get(gate_id, ()))
         if not samples:
@@ -65,6 +83,7 @@ class MetricsCollector:
         idx = min(len(samples) - 1, max(0, int(round(q * (len(samples) - 1)))))
         return samples[idx] / 1000.0  # ns -> us
 
+    @_metrics_locked
     def snapshot(self) -> dict[str, Any]:
         gates = {}
         for gid in sorted(self.gate_calls.keys()):
@@ -87,6 +106,7 @@ class MetricsCollector:
             "error_distribution": dict(self.error_distribution),
         }
 
+    @_metrics_locked
     def reset(self) -> None:
         self.gate_calls.clear()
         self.gate_errors.clear()
@@ -99,6 +119,7 @@ class MetricsCollector:
         self.total_errors = 0
         self.started_at = time.time()
 
+    @_metrics_locked
     def to_dict(self) -> dict[str, Any]:
         return self.snapshot()
 

@@ -49,10 +49,17 @@ class MsObject:
     name: str
     traits: ObjectTraits = field(default_factory=ObjectTraits)
     data: dict = field(default_factory=dict)  # 服務私有資料（最小版）
+    _owner_id: str = ""  # private namespace ownership key
+
+    @property
+    def owner_id(self) -> str:
+        """Immutable namespace owner key assigned before publication."""
+        return self._owner_id
 
     @staticmethod
     def create(obj_type: ObjectType, namespace: Namespace, name: str,
-               traits: ObjectTraits | None = None, data: dict | None = None) -> "MsObject":
+               traits: ObjectTraits | None = None, data: dict | None = None,
+               owner_id: str = "") -> "MsObject":
         return MsObject(
             obj_id=str(uuid.uuid4()),
             obj_type=obj_type,
@@ -60,4 +67,5 @@ class MsObject:
             name=name,
             traits=traits or ObjectTraits(),
             data=data or {},
+            _owner_id=owner_id,
         )

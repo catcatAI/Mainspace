@@ -139,3 +139,115 @@ def test_large_capacity_r_floor(tmp_path: Path) -> None:
     # R >= 8 GiB
     assert r.reserved_bytes() >= EIGHT_GIB
     assert r.verify_conservation()
+
+
+def test_release_reservation_rejects_underflow_without_consuming_other_reservations(tmp_path: Path) -> None:
+    r = ResMgr(tmp_path, raw_capacity_bytes=10000)
+    assert r.reserve(100)["ok"] is True
+    assert r.reserve(200)["ok"] is True
+    result = r.release_reservation(301)
+    assert result["ok"] is False
+    assert result["reason"] == "MS_E_RESERVATION_UNDERFLOW"
+    assert r.inflight_bytes() == 300
+
+
+def test_update_rollback_removes_committed_capacity(tmp_path: Path) -> None:
+    r = ResMgr(tmp_path, raw_capacity_bytes=10000)
+    staged = r.stage_update(roots={"system": "new"}, data=b"x" * 100)
+    version_id = staged["version_id"]
+    assert r.verify_update(version_id)["ok"] is True
+    assert r.commit_update(version_id)["ok"] is True
+    assert r.used_bytes() == 100
+    assert r.inflight_bytes() == 0
+
+    rolled_back = r.rollback_update(version_id)
+    assert rolled_back["ok"] is True
+    assert r.used_bytes() == 0
+    assert r.inflight_bytes() == 0
+    assert r.verify_conservation() is True
+
+
+def test_failed_update_rollback_does_not_release_another_versions_reservation(tmp_path: Path) -> None:
+    r = ResMgr(tmp_path, raw_capacity_bytes=10000)
+    first = r.stage_update(roots={"system": "first"}, data=b"a" * 100)
+    second = r.stage_update(roots={"system": "second"}, data=b"b" * 200)
+    first_id = first["version_id"]
+    second_id = second["version_id"]
+    assert r.inflight_bytes() == 300
+
+    rejected = r.verify_update(first_id, verifier=lambda _version: False)
+    assert rejected["ok"] is False
+    assert r.inflight_bytes() == 200
+
+    rolled_back = r.rollback_update(first_id)
+    assert rolled_back["ok"] is True
+    assert r.inflight_bytes() == 200
+    assert r.update_status(second_id)["status"] == "staged"
+    assert r.verify_conservation() is True
+
+
+def test_resmgr_verifier_runs_outside_global_lock(tmp_path):
+    import threading
+
+    r = ResMgr(tmp_path, raw_capacity_bytes=10000)
+    staged = r.stage_update(roots={"system": "snapshot"}, data=b"payload")
+    version_id = staged["version_id"]
+    worker_results = []
+
+    def verifier(snapshot):
+        assert snapshot.version_id == version_id
+        worker = threading.Thread(target=lambda: worker_results.append(r.raw_capacity()))
+        worker.start()
+        worker.join(timeout=1.0)
+        assert not worker.is_alive(), "ResMgr lock was held while verifier ran"
+        return True
+
+    result = r.verify_update(version_id, verifier=verifier)
+    assert result["ok"] is True
+    assert worker_results == [10000]
+    assert r.update_status(version_id)["status"] == "verified"
+
+
+def test_resmgr_verifier_receives_detached_snapshot(tmp_path):
+    r = ResMgr(tmp_path, raw_capacity_bytes=10000)
+    staged = r.stage_update(roots={"system": "original"}, data=b"payload")
+    version_id = staged["version_id"]
+
+    def verifier(snapshot):
+        snapshot.roots["system"] = "tampered"
+        snapshot.data = b"changed"
+        return True
+
+    result = r.verify_update(version_id, verifier=verifier)
+    assert result["ok"] is True
+    live = r.update_manager.versions[version_id]
+    assert live.roots == {"system": "original"}
+    assert live.data == b"payload"
+
+
+def test_resmgr_verifier_rejects_stale_result_after_concurrent_rollback(tmp_path):
+    r = ResMgr(tmp_path, raw_capacity_bytes=10000)
+    staged = r.stage_update(roots={"system": "stale"}, data=b"payload")
+    version_id = staged["version_id"]
+
+    def verifier(_snapshot):
+        rollback = r.rollback_update(version_id)
+        assert rollback["ok"] is True
+        return True
+
+    result = r.verify_update(version_id, verifier=verifier)
+    assert result["ok"] is False
+    assert "changed while verifier" in result["reason"]
+    assert r.update_status(version_id)["status"] == "rolled_back"
+
+
+def test_resmgr_migration_rejects_custom_copier_until_two_phase_protocol(tmp_path):
+    r = ResMgr(tmp_path, raw_capacity_bytes=10000)
+    r.place("copier-object", "DURABLE", 10)
+    result = r.schedule_migration(
+        "copier-object", "capacity", b"payload",
+        copier=lambda _job, chunk: chunk,
+    )
+    assert result["ok"] is False
+    assert "custom copier is not supported" in result["reason"]
+    assert r.migration_scheduler.list_jobs() == []

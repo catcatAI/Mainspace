@@ -12,6 +12,7 @@ No system state is modified. Hardware signals are read-only inputs.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 import os
 import time
 from pathlib import Path
@@ -46,9 +47,21 @@ INTENT_TIER = {
 }
 
 
+def _resmgr_locked(method):
+    """Serialize ResMgr ledger and child-manager transitions with a reentrant lock."""
+    def wrapped(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    wrapped.__name__ = method.__name__
+    wrapped.__doc__ = method.__doc__
+    return wrapped
+
+
 class ResMgr:
     def __init__(self, root: Path | None = None, raw_capacity_bytes: int | None = None,
                  migration_scheduler: MigrationScheduler | None = None) -> None:
+        import threading
+        self._lock = threading.RLock()
         self.root = Path(root) if root is not None else None
         self._decisions_path = (self.root / "decisions.jsonl") if self.root is not None else None
 
@@ -85,12 +98,15 @@ class ResMgr:
             if not r.get("ok"):
                 raise RuntimeError(r.get("reason", "reserve failed"))
         def _release(sz: int) -> None:
-            self.release_reservation(sz)
+            result = self.release_reservation(sz)
+            if not result.get("ok"):
+                raise RuntimeError(result.get("reason", "reservation release failed"))
         self.update_manager = UpdateManager(
             decisions_path=self._decisions_path,
             reserve_fn=_reserve,
             release_fn=_release,
             commit_fn=lambda sz: self._commit_update_bytes(sz),
+            rollback_commit_fn=lambda sz: self._rollback_update_bytes(sz),
         )
         self.snapshot_store = SnapshotStore(
             capacity_bytes=self._raw_capacity,
@@ -121,15 +137,18 @@ class ResMgr:
     # ------------------------------------------------------------------ #
     # capacity primitives
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def raw_capacity(self) -> int:
         return self._raw_capacity
 
+    @_resmgr_locked
     def set_raw_capacity(self, c: int) -> None:
         self._raw_capacity = int(c)
         self._record("resmgr.capacity.set_raw", trigger="set_raw_capacity",
                      inputs={"raw_capacity_bytes": self._raw_capacity},
                      from_state="n/a", to_state="n/a", result="ok", reversible=True)
 
+    @_resmgr_locked
     def _reserved_system(self) -> int:
         c = self._raw_capacity
         if c >= EIGHT_GIB:
@@ -142,19 +161,29 @@ class ResMgr:
             total = c
         return total
 
+    @_resmgr_locked
     def used_bytes(self) -> int:
         return (sum(o["size"] for o in self._objects.values() if not o["regenerable"])
                 + self._committed_update_bytes + self._snapshot_bytes + self._gc_bytes)
 
+    @_resmgr_locked
+    def has_object(self, obj_id: str) -> bool:
+        """Return whether an object is currently present in the resource ledger."""
+        return obj_id in self._objects
+
+    @_resmgr_locked
     def regenerable_bytes(self) -> int:
         return sum(o["size"] for o in self._objects.values() if o["regenerable"])
 
+    @_resmgr_locked
     def reserved_bytes(self) -> int:
         return self._reserved_system()
 
+    @_resmgr_locked
     def inflight_bytes(self) -> int:
         return self._inflight
 
+    @_resmgr_locked
     def free_raw_bytes(self) -> int:
         c = self._raw_capacity
         u = self.used_bytes()
@@ -164,11 +193,13 @@ class ResMgr:
         free = c - u - r - p - x
         return free if free >= 0 else 0
 
+    @_resmgr_locked
     def available_bytes(self) -> int:
         # A = C - U - R - P  (X deliberately excluded)
         a = self._raw_capacity - self.used_bytes() - self.reserved_bytes() - self.inflight_bytes()
         return a if a >= 0 else 0
 
+    @_resmgr_locked
     def account(self) -> dict[str, Any]:
         c = self._raw_capacity
         u = self.used_bytes()
@@ -191,6 +222,7 @@ class ResMgr:
             "frozen": self._freeze,
         }
 
+    @_resmgr_locked
     def capacity(self) -> dict[str, Any]:
         # backward-compatible shape + new fields
         acct = self.account()
@@ -227,12 +259,14 @@ class ResMgr:
             base.setdefault("note", "psutil unavailable")
         return base
 
+    @_resmgr_locked
     def verify_conservation(self) -> bool:
         return bool(self.account()["conservation_ok"])
 
     # ------------------------------------------------------------------ #
     # verbs
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool,
                 actor: str = "resmgr") -> str | None:
@@ -251,6 +285,7 @@ class ResMgr:
             policy_id="PO_RESOURCE",
         )
 
+    @_resmgr_locked
     def place(self, obj_id: str, intent: str, size: int, **hints: Any) -> dict[str, Any]:
         intent = intent.upper()
         if intent not in INTENT_TIER:
@@ -313,6 +348,7 @@ class ResMgr:
             result["placement_rule"] = placement_rule
         return result
 
+    @_resmgr_locked
     def migrate(self, obj_id: str, to_tier: str) -> dict[str, Any]:
         if obj_id not in self._objects:
             return {"ok": False, "reason": "unknown object"}
@@ -324,12 +360,15 @@ class ResMgr:
         }, from_state=from_tier, to_state=to_tier, result="migrated", reversible=True)
         return {"ok": True, "obj": obj_id, "from": from_tier, "to": to_tier}
 
+    @_resmgr_locked
     def schedule_migration(self, obj_id: str, to_tier: str, data: bytes, **kw: Any) -> dict[str, Any]:
         """Schedule a background migration job (vol 6 §3.4). Returns job_id.
 
         The object's tier is NOT changed until the job commits. The scheduler
         runs via tick_migrations().
         """
+        if "copier" in kw:
+            return {"ok": False, "reason": "custom copier is not supported through ResMgr; use the bounded built-in copy path"}
         if obj_id not in self._objects:
             return {"ok": False, "reason": "unknown object"}
         o = self._objects[obj_id]
@@ -357,33 +396,43 @@ class ResMgr:
         }, from_state=from_tier, to_state=to_tier, result="scheduled", reversible=True)
         return {"ok": True, "job_id": job.job_id, "from": from_tier, "to": to_tier}
 
+    @_resmgr_locked
     def tick_migrations(self, now: float | None = None) -> list[str]:
         return self.migration_scheduler.tick(now)
 
+    @_resmgr_locked
     def migration_status(self, job_id: str) -> dict[str, Any]:
         return self.migration_scheduler.status(job_id)
 
+    @_resmgr_locked
     def run_migration(self, job_id: str, max_ticks: int = 100000) -> str:
         return self.migration_scheduler.run_to_completion(job_id, max_ticks).value
 
+    @_resmgr_locked
     def pause_migration(self, job_id: str) -> bool:
         return self.migration_scheduler.pause(job_id)
 
+    @_resmgr_locked
     def resume_migration(self, job_id: str) -> bool:
         return self.migration_scheduler.resume(job_id)
 
+    @_resmgr_locked
     def cancel_migration(self, job_id: str) -> bool:
         return self.migration_scheduler.cancel(job_id)
 
+    @_resmgr_locked
     def pause_all_migrations(self, reason: str = "") -> None:
         self.migration_scheduler.pause_all(reason)
 
+    @_resmgr_locked
     def resume_all_migrations(self) -> None:
         self.migration_scheduler.resume_all()
 
+    @_resmgr_locked
     def gc_migrations(self, now: float | None = None) -> list[str]:
         return self.migration_scheduler.gc_recyclable(now)
 
+    @_resmgr_locked
     def reclaim(self, obj_ids: list[str], urgency: str = "normal") -> dict[str, Any]:
         freed = 0
         reclaimed: list[str] = []
@@ -408,6 +457,7 @@ class ResMgr:
             reversible=True)
         return {"ok": True, "freed_bytes": freed, "reclaimed": reclaimed, "skipped": skipped}
 
+    @_resmgr_locked
     def reserve(self, size: int, ttl: int = 0, actor: str = "main") -> dict[str, Any]:
         if size < 0:
             return {"ok": False, "reason": "negative size"}
@@ -440,15 +490,25 @@ class ResMgr:
         }, from_state="available", to_state="committed", result="ok", reversible=True)
         return {"ok": True, "size": size, "ttl": ttl, "inflight_after": self._inflight}
 
+    @_resmgr_locked
     def release_reservation(self, size: int) -> dict[str, Any]:
         if size < 0:
             return {"ok": False, "reason": "negative size"}
-        self._inflight = max(0, self._inflight - int(size))
+        amount = int(size)
+        if amount > self._inflight:
+            self._record("resmgr.release_reservation", trigger="release", inputs={
+                "size": amount, "inflight_before": self._inflight,
+            }, from_state="committed", to_state="committed",
+                result="MS_E_RESERVATION_UNDERFLOW", reversible=True)
+            return {"ok": False, "reason": "MS_E_RESERVATION_UNDERFLOW",
+                    "inflight_bytes": self._inflight}
+        self._inflight -= amount
         self._record("resmgr.release_reservation", trigger="release", inputs={
-            "size": size, "inflight_after": self._inflight,
+            "size": amount, "inflight_after": self._inflight,
         }, from_state="committed", to_state="available", result="ok", reversible=True)
         return {"ok": True, "inflight_after": self._inflight}
 
+    @_resmgr_locked
     def freeze(self, on: bool) -> dict[str, Any]:
         self._freeze = bool(on)
         self._record("resmgr.freeze", trigger="freeze", inputs={"on": self._freeze},
@@ -457,6 +517,7 @@ class ResMgr:
                      result="frozen" if self._freeze else "active", reversible=True)
         return {"ok": True, "frozen": self._freeze}
 
+    @_resmgr_locked
     def override(self, obj_id: str, tier: str, ttl_days: int = 7) -> dict[str, Any]:
         expires = time.time() + ttl_days * 86400
         self._overrides[obj_id] = {"tier": tier, "expires_at": expires}
@@ -470,6 +531,7 @@ class ResMgr:
     # ------------------------------------------------------------------ #
     # quarantine / isolation zone (vol 6 §7)
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def quarantine_object(self, obj_id: str, reason: str, owner: str = "",
                           ttl_days: int = 30, now: float | None = None) -> dict[str, Any]:
         if obj_id not in self._objects:
@@ -489,6 +551,7 @@ class ResMgr:
         }, from_state=o["tier"], to_state="quarantined", result="ok", reversible=True)
         return res
 
+    @_resmgr_locked
     def restore_quarantine(self, item_id: str, now: float | None = None) -> dict[str, Any]:
         res = self.quarantine.restore(item_id, now=now)
         if not res.get("ok"):
@@ -505,6 +568,7 @@ class ResMgr:
         }, from_state="quarantined", to_state=res["tier"], result="ok", reversible=True)
         return res
 
+    @_resmgr_locked
     def expire_quarantine(self, now: float | None = None) -> list[str]:
         deleted = self.quarantine.expire(now=now)
         if deleted:
@@ -514,10 +578,12 @@ class ResMgr:
                 reversible=False)
         return deleted
 
+    @_resmgr_locked
     def request_early_quarantine_delete(self, item_id: str,
                                         now: float | None = None) -> dict[str, Any]:
         return self.quarantine.request_early_delete(item_id, now=now)
 
+    @_resmgr_locked
     def early_delete_quarantine(self, item_id: str,
                                 now: float | None = None) -> dict[str, Any]:
         res = self.quarantine.early_delete(item_id, now=now)
@@ -528,6 +594,7 @@ class ResMgr:
                          reversible=False)
         return res
 
+    @_resmgr_locked
     def quarantine_status(self) -> dict[str, Any]:
         return {
             "capacity_bytes": self.quarantine.capacity_bytes,
@@ -536,12 +603,21 @@ class ResMgr:
             "items": self.quarantine.list_items(),
         }
 
+    @_resmgr_locked
     def _commit_update_bytes(self, size: int) -> None:
         self._committed_update_bytes += int(size)
+
+    @_resmgr_locked
+    def _rollback_update_bytes(self, size: int) -> None:
+        amount = int(size)
+        if amount < 0 or amount > self._committed_update_bytes:
+            raise RuntimeError("committed update accounting underflow")
+        self._committed_update_bytes -= amount
 
     # ------------------------------------------------------------------ #
     # atomic update (vol 6 §6)
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def stage_update(self, *, roots: dict[str, str], data: bytes,
                      version_id: str | None = None, size: int | None = None) -> dict[str, Any]:
         return self.update_manager.stage(roots=roots, data=data,
@@ -549,32 +625,76 @@ class ResMgr:
 
     def verify_update(self, version_id: str,
                       verifier=None) -> dict[str, Any]:
-        return self.update_manager.verify(version_id, verifier=verifier)
+        """Verify a staged version; arbitrary verifier code runs outside ResMgr lock.
 
+        The callback receives a detached snapshot. Its result is committed only
+        if the live staged-version identity and verification state are unchanged.
+        """
+        if verifier is None:
+            with self._lock:
+                return self.update_manager.verify(version_id)
+
+        with self._lock:
+            live = self.update_manager.versions.get(version_id)
+            if live is None:
+                return {"ok": False, "reason": "unknown version"}
+            if live.status not in ("staged", "verified"):
+                return {"ok": False, "reason": f"cannot verify in state {live.status}"}
+            token = (id(live), live.status, live.stage_hash, live.size, live.data)
+            snapshot = replace(live, roots=dict(live.roots), data=bytes(live.data))
+
+        callback_error = None
+        try:
+            accepted = bool(verifier(snapshot))
+        except Exception as exc:  # noqa: BLE001
+            accepted = False
+            callback_error = str(exc)
+
+        with self._lock:
+            current = self.update_manager.versions.get(version_id)
+            if current is None or (id(current), current.status, current.stage_hash,
+                                   current.size, current.data) != token:
+                return {"ok": False, "reason": "staged version changed while verifier was running"}
+            if not accepted:
+                if callback_error is not None:
+                    def _raise_callback_error(_snapshot):
+                        raise RuntimeError(callback_error)
+                    return self.update_manager.verify(version_id, verifier=_raise_callback_error)
+                return self.update_manager.verify(version_id, verifier=lambda _snapshot: False)
+            return self.update_manager.verify(version_id, verifier=lambda _snapshot: True)
+
+    @_resmgr_locked
     def commit_update(self, version_id: str) -> dict[str, Any]:
         return self.update_manager.commit(version_id)
 
+    @_resmgr_locked
     def rollback_update(self, version_id: str | None = None) -> dict[str, Any]:
         return self.update_manager.rollback(version_id)
 
+    @_resmgr_locked
     def boot_check_update(self) -> dict[str, Any]:
         return self.update_manager.boot_check()
 
+    @_resmgr_locked
     def update_status(self, version_id: str | None = None) -> dict[str, Any]:
         return self.update_manager.status(version_id)
 
+    @_resmgr_locked
     def list_updates(self) -> list[str]:
         return self.update_manager.list_versions()
 
+    @_resmgr_locked
     def _add_snapshot_bytes(self, size: int) -> None:
         self._snapshot_bytes += int(size)
 
+    @_resmgr_locked
     def _remove_snapshot_bytes(self, size: int) -> None:
         self._snapshot_bytes = max(0, self._snapshot_bytes - int(size))
 
     # ------------------------------------------------------------------ #
     # snapshots (vol 6 §5)
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def create_snapshot(self, *, name: str, manifests: list[str], cost_bytes: int,
                         retention: str = "manual", owner: str = "",
                         now: float | None = None) -> dict[str, Any]:
@@ -582,16 +702,20 @@ class ResMgr:
                                          cost_bytes=cost_bytes, retention=retention,
                                          owner=owner, now=now)
 
+    @_resmgr_locked
     def restore_snapshot(self, snapshot_id: str, now: float | None = None) -> dict[str, Any]:
         return self.snapshot_store.restore(snapshot_id, now=now)
 
+    @_resmgr_locked
     def delete_snapshot(self, snapshot_id: str) -> dict[str, Any]:
         return self.snapshot_store.delete(snapshot_id)
 
+    @_resmgr_locked
     def prune_snapshots(self, *, retention: str = "auto", budget_bytes: int,
                         now: float | None = None) -> list[str]:
         return self.snapshot_store.prune(retention=retention, budget_bytes=budget_bytes, now=now)
 
+    @_resmgr_locked
     def snapshot_status(self) -> dict[str, Any]:
         return {
             "total_cost_bytes": self.snapshot_store.total_cost_bytes(),
@@ -599,12 +723,14 @@ class ResMgr:
             "snapshots": self.snapshot_store.list_snapshots(),
         }
 
+    @_resmgr_locked
     def list_snapshots(self, retention: str | None = None) -> list[dict[str, Any]]:
         return self.snapshot_store.list_snapshots(retention=retention)
 
     # ------------------------------------------------------------------ #
     # scrub (vol 6 §8.1)
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def register_scrub_blob(self, *, blob_id: str, data: bytes, tier: str = "capacity",
                             durable: bool = False, last_read: float = 0.0,
                             replicas=None, expected_hash=None) -> dict[str, Any]:
@@ -612,63 +738,81 @@ class ResMgr:
                                       durable=durable, last_read=last_read,
                                       replicas=replicas, expected_hash=expected_hash)
 
+    @_resmgr_locked
     def unregister_scrub_blob(self, blob_id: str) -> bool:
         return self.scrubber.unregister(blob_id)
 
+    @_resmgr_locked
     def scrub_tick(self, now: float | None = None) -> list[dict[str, Any]]:
         return self.scrubber.tick(now=now)
 
+    @_resmgr_locked
     def scrub_all(self, max_ticks: int = 100000) -> dict[str, int]:
         return self.scrubber.scrub_all(max_ticks=max_ticks)
 
+    @_resmgr_locked
     def scrub_status(self) -> dict[str, Any]:
         return self.scrubber.status()
 
+    @_resmgr_locked
     def _add_gc_bytes(self, size: int) -> None:
         self._gc_bytes += int(size)
 
+    @_resmgr_locked
     def _remove_gc_bytes(self, size: int) -> None:
         self._gc_bytes = max(0, self._gc_bytes - int(size))
 
     # ------------------------------------------------------------------ #
     # GC mark-sweep (vol 6 §10)
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def gc_register_blob(self, *, blob_id: str, size: int) -> dict[str, Any]:
         return self.gc.register_blob(blob_id=blob_id, size=size)
 
+    @_resmgr_locked
     def gc_unregister_blob(self, blob_id: str) -> bool:
         return self.gc.unregister_blob(blob_id)
 
+    @_resmgr_locked
     def gc_add_root(self, root_id: str, blob_ids: list[str] | None = None) -> dict[str, Any]:
         return self.gc.add_root(root_id=root_id, blob_ids=blob_ids)
 
+    @_resmgr_locked
     def gc_remove_root(self, root_id: str) -> dict[str, Any]:
         return self.gc.remove_root(root_id=root_id)
 
+    @_resmgr_locked
     def gc_add_blob_to_root(self, root_id: str, blob_id: str) -> dict[str, Any]:
         return self.gc.add_blob_to_root(root_id=root_id, blob_id=blob_id)
 
+    @_resmgr_locked
     def gc_remove_blob_from_root(self, root_id: str, blob_id: str) -> dict[str, Any]:
         return self.gc.remove_blob_from_root(root_id=root_id, blob_id=blob_id)
 
+    @_resmgr_locked
     def gc_mark(self) -> set[str]:
         return self.gc.mark()
 
+    @_resmgr_locked
     def gc_sweep(self) -> list[str]:
         return self.gc.sweep()
 
+    @_resmgr_locked
     def gc_collect(self, now: float | None = None) -> list[str]:
         return self.gc.collect(now=now)
 
+    @_resmgr_locked
     def gc_status(self) -> dict[str, Any]:
         return self.gc.status()
 
+    @_resmgr_locked
     def gc_list_candidates(self) -> list[dict[str, Any]]:
         return self.gc.list_candidates()
 
     # ------------------------------------------------------------------ #
     # encryption key rotation (vol 6 §9)
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def rotate_keys(self, *, scope: str, old_key: str, new_key: str,
                     objects: list[KeyedObject], **kw: Any) -> dict[str, Any]:
         job = self.key_rotation.create_job(scope=scope, old_key=old_key,
@@ -685,30 +829,38 @@ class ResMgr:
         return {"ok": True, "job_id": job.job_id, "scope": scope,
                 "objects": len(objects)}
 
+    @_resmgr_locked
     def tick_key_rotation(self) -> list[str]:
         return self.key_rotation.tick()
 
+    @_resmgr_locked
     def run_key_rotation(self, job_id: str, max_ticks: int = 100000) -> str:
         return self.key_rotation.run_to_completion(job_id, max_ticks).value
 
+    @_resmgr_locked
     def pause_key_rotation(self, job_id: str) -> bool:
         return self.key_rotation.pause(job_id)
 
+    @_resmgr_locked
     def resume_key_rotation(self, job_id: str) -> bool:
         return self.key_rotation.resume(job_id)
 
+    @_resmgr_locked
     def cancel_key_rotation(self, job_id: str) -> bool:
         return self.key_rotation.cancel(job_id)
 
+    @_resmgr_locked
     def key_rotation_status(self, job_id: str) -> dict[str, Any]:
         return self.key_rotation.status(job_id)
 
+    @_resmgr_locked
     def list_key_rotations(self) -> list[str]:
         return self.key_rotation.list_jobs()
 
     # ------------------------------------------------------------------ #
     # diagnostic query (vol 14 §1.2 resmgr.why)
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def why(self, *, range_seconds: float = 86400.0, now: float | None = None,
             actor: str | None = None, rule: str | None = None,
             limit: int = 200) -> dict[str, Any]:
@@ -739,6 +891,7 @@ class ResMgr:
             "records": records,
         }
 
+    @_resmgr_locked
     def explain_decision(self, record_id: str) -> dict[str, Any]:
         from runtime.diag import read_decisions
         records = read_decisions(self._decisions_path)
@@ -750,6 +903,7 @@ class ResMgr:
     # ------------------------------------------------------------------ #
     # event face (vol 5 §6 / vol 14 §5)
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def emit_event(self, *, event_type, title: str, detail: str = "",
                    dedup_key: str | None = None, decision_refs: list[str] | None = None,
                    extra: dict[str, Any] | None = None, now: float | None = None) -> dict[str, Any]:
@@ -757,27 +911,33 @@ class ResMgr:
                                 dedup_key=dedup_key, decision_refs=decision_refs,
                                 extra=extra, now=now)
 
+    @_resmgr_locked
     def acknowledge_event(self, event_id: str, now: float | None = None) -> dict[str, Any]:
         return self.events.acknowledge(event_id, now=now)
 
+    @_resmgr_locked
     def list_events(self, *, acknowledged: bool | None = None,
                     event_type: str | None = None) -> list[dict[str, Any]]:
         return self.events.list_events(acknowledged=acknowledged, event_type=event_type)
 
+    @_resmgr_locked
     def active_event_count(self) -> int:
         return self.events.active_count()
 
+    @_resmgr_locked
     def get_event(self, event_id: str):
         return self.events.get(event_id)
 
     # ------------------------------------------------------------------ #
     # health (three-state lamp, max severity)
     # ------------------------------------------------------------------ #
+    @_resmgr_locked
     def report_signal(self, component: str, signal: str, severity: int) -> None:
         sev = max(0, min(2, int(severity)))
         key = f"{component}.{signal}"
         self._signals[key] = max(self._signals.get(key, 0), sev)
 
+    @_resmgr_locked
     def health(self) -> dict[str, Any]:
         # base components from psutil (read-only)
         components: dict[str, Any] = {}

@@ -16,6 +16,8 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import threading
+import uuid
 
 from runtime.contract.gate import GateCall, GateResult
 from runtime.contract.errors import MsError, code_of
@@ -40,6 +42,7 @@ F_TRUNC = 8
 
 class FsService:
     def __init__(self, root: Path) -> None:
+        self._lock = threading.RLock()
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
 
@@ -54,7 +57,7 @@ class FsService:
         return p
 
     def make_handler(self, ms):
-        def handler(call: GateCall, ctx: dict) -> GateResult:
+        def dispatch(call: GateCall, ctx: dict) -> GateResult:
             job_id = ctx.get("job_id", "")
             ht = ms.handle_tables.get(job_id)
             if call.method == OPEN:
@@ -63,17 +66,18 @@ class FsService:
                 p = self._resolve(path)
                 if p is None:
                     return GateResult(status=code_of(MsError.MS_E_POLICY))
-                if flags & F_CREATE:
-                    p.parent.mkdir(parents=True, exist_ok=True)
-                    if flags & F_TRUNC:
-                        p.write_bytes(b"")
-                    elif not p.exists():
-                        p.write_bytes(b"")
-                if not p.exists():
+                if flags & ~(F_READ | F_WRITE | F_CREATE | F_TRUNC):
+                    return GateResult(status=code_of(MsError.MS_E_NOTSUP))
+                if (flags & F_TRUNC) and not (flags & F_WRITE):
+                    return GateResult(status=code_of(MsError.MS_E_RIGHTS))
+                if not p.exists() and not (flags & F_CREATE):
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                obj = ms.create_object(ObjectType.FILE, Namespace.PER_JOB, str(p),
+                # Multiple OPEN calls may target the same path; each open description
+                # is a distinct Mainspace object with its own offset/rights.
+                obj = ms.create_object(ObjectType.FILE, Namespace.PER_JOB,
+                                       f"{p}#open-{uuid.uuid4().hex}",
                                        ObjectTraits(regenerable=False, intent=Intent.DURABLE),
-                                       data={"path": str(p), "flags": flags, "pos": 0})
+                                       data={"path": str(p), "flags": flags, "pos": 0}, job_id=job_id)
                 rights = 0
                 if flags & F_READ:
                     rights |= RIGHT_READ
@@ -82,6 +86,20 @@ class FsService:
                 if rights == 0:
                     rights = RIGHT_READ
                 h = ms.grant_handle(obj.obj_id, job_id, rights)
+                if h == 0:
+                    ms.discard_unreferenced_object(obj.obj_id)
+                    return GateResult(status=code_of(MsError.MS_E_POLICY))
+                # Filesystem mutation occurs only after both OPEN and Handle-grant policy pass.
+                try:
+                    if flags & F_CREATE:
+                        p.parent.mkdir(parents=True, exist_ok=True)
+                        if not p.exists():
+                            p.write_bytes(b"")
+                    if flags & F_TRUNC:
+                        p.write_bytes(b"")
+                except OSError:
+                    ms.close_handle(h, job_id, policy_checked=True)
+                    return GateResult(status=code_of(MsError.MS_E_IO))
                 return GateResult(status=0, handle_out=h)
 
             if call.method == READ:
@@ -89,7 +107,7 @@ class FsService:
                 max_len = call.args[1] or 65536
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.lookup(handle)
+                entry = ht.inspect(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_READ):
@@ -108,7 +126,7 @@ class FsService:
                 handle = call.args[0]
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.lookup(handle)
+                entry = ht.inspect(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_WRITE):
@@ -148,7 +166,7 @@ class FsService:
                 handle = call.args[0]
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.lookup(handle)
+                entry = ht.inspect(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 obj = ms.get_object(entry.object_ref)
@@ -169,7 +187,7 @@ class FsService:
                 whence = call.args[2]
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.lookup(handle)
+                entry = ht.inspect(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 obj = ms.get_object(entry.object_ref)
@@ -196,7 +214,7 @@ class FsService:
                 handle = call.args[0]
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.lookup(handle)
+                entry = ht.inspect(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 obj = ms.get_object(entry.object_ref)
@@ -214,7 +232,24 @@ class FsService:
 
             if call.method == CLOSE:
                 handle = call.args[0]
-                return ms.close_handle(handle, job_id)
+                return ms.close_handle(handle, job_id, policy_checked=True)
 
             return GateResult(status=code_of(MsError.MS_E_NOTSUP))
+        def handler(call: GateCall, ctx: dict) -> GateResult:
+            # Different object handles may refer to the same sandbox path.
+            # Serialize filesystem mutations until path-level locks are introduced.
+            with self._lock:
+                return dispatch(call, ctx)
+
+        handler.__mainspace_contracts__ = {
+            READ: (0, RIGHT_READ), WRITE: (0, RIGHT_WRITE),
+            CLOSE: (0, 0), SEEK: (0, 0), FSTAT: (0, RIGHT_READ), LISTDIR: (0, RIGHT_READ),
+        }
+        handler.__mainspace_policy_points__ = {
+            OPEN: ("PO_OPEN", "file", RIGHT_READ),
+            READ: ("PO_HANDLE_USE", "", 0), WRITE: ("PO_HANDLE_USE", "", 0),
+            SEEK: ("PO_HANDLE_USE", "", 0), FSTAT: ("PO_HANDLE_USE", "", 0),
+            LISTDIR: ("PO_HANDLE_USE", "", 0), STAT: ("PO_FS_STAT", "file", RIGHT_READ),
+            CLOSE: ("PO_HANDLE_CLOSE", "", 0),
+        }
         return handler

@@ -14,6 +14,10 @@ Methods:
 
 from __future__ import annotations
 
+from typing import Any, Protocol
+import threading
+from functools import wraps
+
 from runtime.contract.gate import GateCall, GateResult
 from runtime.contract.errors import MsError, code_of
 from runtime.contract.handle import HandleState, RIGHT_READ, RIGHT_WRITE, RIGHT_MAP
@@ -28,16 +32,67 @@ WRITE = 4
 READ = 5
 
 
+class MemoryAccountingPort(Protocol):
+    def allocate(self, object_id: str, size: int) -> bool: ...
+    def release(self, object_id: str) -> bool: ...
+
+
+class ResMgrMemoryAccountingPort:
+    """Adapter that accounts ephemeral shared-memory slots in ResMgr's X ledger."""
+
+    def __init__(self, resmgr: Any) -> None:
+        self.resmgr = resmgr
+
+    def allocate(self, object_id: str, size: int) -> bool:
+        result = self.resmgr.place(object_id, "LATENCY", size, regenerable=True)
+        return bool(result.get("ok"))
+
+    def release(self, object_id: str) -> bool:
+        result = self.resmgr.reclaim([object_id], urgency="normal")
+        if object_id in result.get("reclaimed", []):
+            return True
+        # Idempotent retry is safe only if the ledger confirms it is already absent.
+        return not self.resmgr.has_object(object_id)
+
+
+def _mem_locked(method):
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 class MemService:
-    def __init__(self, max_total_bytes: int = 64 * 1024 * 1024) -> None:
+    def __init__(self, max_total_bytes: int = 64 * 1024 * 1024,
+                 accounting: MemoryAccountingPort | None = None) -> None:
+        self._lock = threading.RLock()
         self.max_total = max_total_bytes
+        self.accounting = accounting
         self.used = 0
         # slot index -> bytearray
         self.slots: dict[int, bytearray] = {}
         self._next_slot = 1
+        self._accounted_objects: set[str] = set()
+
+    @_mem_locked
+    def _finalize_shm(self, obj) -> bool:
+        slot = int(obj.data.get("slot", 0))
+        size = int(obj.data.get("size", 0))
+        if obj.obj_id in self._accounted_objects and self.accounting is not None:
+            if not self.accounting.release(obj.obj_id):
+                raise RuntimeError("system memory accounting release failed")
+            self._accounted_objects.discard(obj.obj_id)
+        if slot in self.slots:
+            if size > self.used:
+                raise RuntimeError("MemService local accounting underflow")
+            del self.slots[slot]
+            self.used -= size
+        return True
 
     def make_handler(self, ms):
-        def handler(call: GateCall, ctx: dict) -> GateResult:
+        ms.register_finalizer(ObjectType.SHM, self._finalize_shm)
+        def dispatch(call: GateCall, ctx: dict) -> GateResult:
             job_id = ctx.get("job_id", "")
             ht = ms.handle_tables.get(job_id)
 
@@ -46,20 +101,37 @@ class MemService:
                 if size <= 0 or size > self.max_total - self.used:
                     return GateResult(status=code_of(MsError.MS_E_NOMEM))
                 slot = self._next_slot
-                self._next_slot += 1
-                self.slots[slot] = bytearray(size)
-                self.used += size
                 obj = ms.create_object(ObjectType.SHM, Namespace.PER_JOB, f"shm-{slot}",
                                        ObjectTraits(regenerable=True, intent=Intent.LATENCY),
-                                       data={"slot": slot, "size": size})
+                                       data={"slot": slot, "size": size}, job_id=job_id)
+                if self.accounting is not None:
+                    try:
+                        accounted = self.accounting.allocate(obj.obj_id, size)
+                    except Exception:  # noqa: BLE001
+                        accounted = False
+                    if not accounted:
+                        ms.discard_unreferenced_object(obj.obj_id)
+                        return GateResult(status=code_of(MsError.MS_E_NOMEM))
+                    self._accounted_objects.add(obj.obj_id)
+                try:
+                    buffer = bytearray(size)
+                except Exception:  # noqa: BLE001
+                    ms.discard_unreferenced_object(obj.obj_id)
+                    return GateResult(status=code_of(MsError.MS_E_NOMEM))
+                self.slots[slot] = buffer
+                self.used += size
+                self._next_slot += 1
                 h = ms.grant_handle(obj.obj_id, job_id, RIGHT_READ | RIGHT_WRITE | RIGHT_MAP)
+                if h == 0:
+                    ms.discard_unreferenced_object(obj.obj_id)
+                    return GateResult(status=code_of(MsError.MS_E_POLICY))
                 return GateResult(status=0, handle_out=h, aux=slot)
 
             if call.method == MAP:
                 handle = call.args[0]
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.lookup(handle)
+                entry = ht.inspect(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_MAP):
@@ -77,16 +149,9 @@ class MemService:
                 handle = call.args[0]
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.lookup(handle)
+                entry = ht.inspect(handle)
                 if entry is None:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
-                obj = ms.get_object(entry.object_ref)
-                if obj is not None:
-                    slot = obj.data.get("slot")
-                    size = obj.data.get("size", 0)
-                    if slot in self.slots:
-                        del self.slots[slot]
-                    self.used = max(0, self.used - size)
                 gr = ms.close_handle(handle, job_id)
                 return gr
 
@@ -95,7 +160,7 @@ class MemService:
                 offset = call.args[1]
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.lookup(handle)
+                entry = ht.inspect(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_WRITE):
@@ -119,7 +184,7 @@ class MemService:
                 max_len = call.args[2] or 65536
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.lookup(handle)
+                entry = ht.inspect(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_READ):
@@ -136,4 +201,21 @@ class MemService:
                 return GateResult(status=0, out_len=len(data), payload=data)
 
             return GateResult(status=code_of(MsError.MS_E_NOTSUP))
+        def _handler(call: GateCall, ctx: dict) -> GateResult:
+            with self._lock:
+                return dispatch(call, ctx)
+
+        def handler(call: GateCall, ctx: dict) -> GateResult:
+            return _handler(call, ctx)
+
+        handler.__mainspace_contracts__ = {
+            MAP: (0, RIGHT_MAP), UNMAP: (0, RIGHT_MAP), FREE: (0, RIGHT_WRITE),
+            WRITE: (0, RIGHT_WRITE), READ: (0, RIGHT_READ),
+        }
+        handler.__mainspace_policy_points__ = {
+            ALLOC: ("PO_MEM_ALLOC", "shm", RIGHT_WRITE),
+            MAP: ("PO_HANDLE_USE", "", 0), UNMAP: ("PO_HANDLE_USE", "", 0),
+            FREE: ("PO_MEM_FREE", "", 0), WRITE: ("PO_HANDLE_USE", "", 0),
+            READ: ("PO_HANDLE_USE", "", 0),
+        }
         return handler

@@ -442,14 +442,14 @@ def _restore_state(sup: Supervisor) -> None:
             if sup.state in (RuntimeState.READY, RuntimeState.DEGRADED):
                 from runtime.services.objects import GATE_OBJECT, make_handler as make_obj_handler
                 from runtime.services.fs import GATE_FS, FsService
-                from runtime.services.mem import GATE_MEM, MemService
+                from runtime.services.mem import GATE_MEM, MemService, ResMgrMemoryAccountingPort
                 if GATE_OBJECT not in sup.mainspace.services:
                     sup.mainspace.register_service(GATE_OBJECT, make_obj_handler(sup.mainspace))
                 if GATE_FS not in sup.mainspace.services:
                     fs = FsService(sup.paths["root"] / "fs-sandbox")
                     sup.mainspace.register_service(GATE_FS, fs.make_handler(sup.mainspace))
                 if GATE_MEM not in sup.mainspace.services:
-                    mem = MemService()
+                    mem = MemService(accounting=ResMgrMemoryAccountingPort(sup.resmgr))
                     sup.mainspace.register_service(GATE_MEM, mem.make_handler(sup.mainspace))
                 if "boot" not in sup.mainspace.jobs:
                     sup.mainspace.create_job("boot")

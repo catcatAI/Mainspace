@@ -22,7 +22,7 @@ from runtime.mainspace import Mainspace
 from runtime.wire.host import WireHost
 from runtime.services.objects import GATE_OBJECT, make_handler as make_obj_handler
 from runtime.services.fs import GATE_FS, FsService
-from runtime.services.mem import GATE_MEM, MemService
+from runtime.services.mem import GATE_MEM, MemService, ResMgrMemoryAccountingPort
 
 
 class Supervisor:
@@ -40,6 +40,7 @@ class Supervisor:
         self.socket_path = socket_path or str(self.paths["root"] / "ms.sock")
         self.wire_host = None
         self._lock_fd: int | None = None
+        self._lock_identity: tuple[int, int] | None = None
         self._boot_started: float | None = None
 
     # ---- locking (software-level, single instance) ----
@@ -50,20 +51,34 @@ class Supervisor:
         except FileExistsError:
             return False
         os.write(fd, str(os.getpid()).encode())
+        stat = os.fstat(fd)
         self._lock_fd = fd
+        self._lock_identity = (stat.st_dev, stat.st_ino)
         return True
 
-    def _release_lock(self) -> None:
-        if self._lock_fd is not None:
-            try:
-                os.close(self._lock_fd)
-            except OSError:
-                pass
-            self._lock_fd = None
+    def _release_lock(self) -> bool:
+        # A restored/read-only Supervisor may know the runtime state without
+        # owning its lock. Never unlink a lock owned by another instance.
+        fd = self._lock_fd
+        identity = self._lock_identity
+        if fd is None or identity is None:
+            return False
         try:
-            self.paths["lock"].unlink(missing_ok=True)
+            os.close(fd)
         except OSError:
             pass
+        self._lock_fd = None
+        self._lock_identity = None
+        try:
+            stat = self.paths["lock"].stat(follow_symlinks=False)
+            if (stat.st_dev, stat.st_ino) != identity:
+                return False
+            self.paths["lock"].unlink()
+            return True
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return False
 
     def _transition(self, dst: RuntimeState, *, trigger: str, inputs: dict[str, Any],
                     result: str, reversible: bool = True, rule: str = "lifecycle.transition") -> bool:
@@ -122,7 +137,7 @@ class Supervisor:
         self.mainspace.register_service(GATE_OBJECT, make_obj_handler(self.mainspace))
         fs = FsService(self.paths["root"] / "fs-sandbox")
         self.mainspace.register_service(GATE_FS, fs.make_handler(self.mainspace))
-        mem = MemService()
+        mem = MemService(accounting=ResMgrMemoryAccountingPort(self.resmgr))
         self.mainspace.register_service(GATE_MEM, mem.make_handler(self.mainspace))
         self.mainspace.create_job("boot")
         # S4: open boot session

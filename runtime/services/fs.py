@@ -78,11 +78,15 @@ class FsService:
             if call.method == OPEN:
                 path = call.payload.decode("utf-8", errors="replace")
                 flags = call.args[0]
+                if isinstance(flags, bool) or not isinstance(flags, int) or flags < 0:
+                    return GateResult(status=code_of(MsError.MS_E_NOTSUP))
                 p = self._resolve(path)
                 if p is None:
                     return GateResult(status=code_of(MsError.MS_E_POLICY))
                 if flags & ~(F_READ | F_WRITE | F_CREATE | F_TRUNC):
                     return GateResult(status=code_of(MsError.MS_E_NOTSUP))
+                if not (flags & (F_READ | F_WRITE)):
+                    return GateResult(status=code_of(MsError.MS_E_RIGHTS))
                 if (flags & F_TRUNC) and not (flags & F_WRITE):
                     return GateResult(status=code_of(MsError.MS_E_RIGHTS))
                 if not p.exists() and not (flags & F_CREATE):
@@ -119,7 +123,7 @@ class FsService:
 
             if call.method == READ:
                 handle = call.args[0]
-                max_len = call.args[1] or 65536
+                max_len = call.args[1] or min(65536, self.max_read_bytes)
                 if isinstance(max_len, bool) or not isinstance(max_len, int) or max_len < 0 or max_len > self.max_read_bytes:
                     return GateResult(status=code_of(MsError.MS_E_NOTSUP))
                 if ht is None:
@@ -159,14 +163,18 @@ class FsService:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 p = Path(obj.data["path"])
                 data = call.payload
-                if len(data) > self.max_write_bytes or call.args[1] not in (0, 1):
+                append_mode = call.args[1]
+                if (len(data) > self.max_write_bytes
+                        or isinstance(append_mode, bool)
+                        or not isinstance(append_mode, int)
+                        or append_mode not in (0, 1)):
                     return GateResult(status=code_of(MsError.MS_E_NOTSUP))
                 pos = obj.data.get("pos", 0)
                 try:
                     if p.is_dir():
                         return GateResult(status=code_of(MsError.MS_E_IO))
                     current_size = p.stat().st_size if p.exists() else 0
-                    if call.args[1] == 1:  # append mode flag
+                    if append_mode == 1:  # append mode flag
                         end_pos = current_size + len(data)
                     else:
                         end_pos = max(current_size, pos + len(data))
@@ -174,7 +182,7 @@ class FsService:
                         return GateResult(status=code_of(MsError.MS_E_NOSPACE))
                     mode = "r+b" if p.exists() else "w+b"
                     with p.open(mode) as stream:
-                        if call.args[1] == 1:
+                        if append_mode == 1:
                             stream.seek(0, os.SEEK_END)
                             obj.data["pos"] = end_pos
                         else:
@@ -261,12 +269,12 @@ class FsService:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 entries = []
                 try:
-                    children = sorted(p.iterdir(), key=lambda child: child.name)
-                    for index, child in enumerate(children):
-                        if index >= self.max_dir_entries:
+                    for child in p.iterdir():
+                        if len(entries) >= self.max_dir_entries:
                             return GateResult(status=code_of(MsError.MS_E_NOSPACE))
                         st = child.stat()
                         entries.append({"name": child.name, "is_dir": child.is_dir(), "size": st.st_size})
+                    entries.sort(key=lambda item: item["name"])
                 except OSError:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 payload = json.dumps(entries).encode()

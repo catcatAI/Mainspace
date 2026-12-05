@@ -79,3 +79,8 @@ The earlier findings that FS reads/writes loaded and rebuilt whole files have be
 - Paths are limited to 4096 UTF-8 bytes and 128 components by default; NUL is rejected.
 
 Remaining: aggregate sandbox quota, directory creation quota, path-level/cross-process locking, and path-string TOCTOU. This is still not an L5-safe filesystem boundary.
+
+
+## FS capability-boundary direction
+
+The next implementation should stop storing/reopening absolute paths as the file object's identity. Use an opaque pinned-root capability and a stable FileDescription backend handle, with close-once finalization. Start with a deterministic in-memory backend and mocked syscall boundary. Reserve real openat2/kernel behavior for a separately approved disposable VM. Detailed sequence and quota semantics: plans/MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md.

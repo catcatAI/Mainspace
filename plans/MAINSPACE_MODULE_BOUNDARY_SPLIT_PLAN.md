@@ -121,3 +121,8 @@ Only after these four are complete should B2/B3/B6 package extraction begin.
 - ResMgr Update verifier callbacks now use snapshot → callback outside lock → version/state revalidation under lock. ResMgr facade rejects custom migration copier until a two-phase copy protocol exists. Direct public child-manager attributes remain an encapsulation gap.
 - FS now uses bounded streaming READ/WRITE, per-file write cap, directory listing cap and path length/component caps. Aggregate sandbox quota and path-string TOCTOU remain open; this is not equivalent to L5 pinned-dirfd mediation.
 - Focused validation: 100 passed across ResMgr/update/migration and Mainspace FS suites.
+
+
+### FS capability boundary next phase
+
+The next FS sequence is specified in plans/MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md: RootCapability + FileDescription + injected backend; MockFsBackend first; compatibility path backend isolated; quota reservation ledger; Linux openat2 implementation reserved for a separately approved disposable VM. B2.12 remains bounded path-based I/O and is not a security boundary.

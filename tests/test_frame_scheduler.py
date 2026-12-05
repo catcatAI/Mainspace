@@ -122,3 +122,22 @@ def test_invalid_dispatch_time_and_budget_are_rejected():
         scheduler.dispatch(now=float("nan"), budget=1)
     with pytest.raises(FrameSchedulingError):
         scheduler.dispatch(now=0, budget=-1)
+
+
+def test_class_budget_prevents_lower_priority_work_from_using_reserved_capacity():
+    scheduler = FrameDeadlineScheduler()
+    scheduler.submit(work("kernel", WorkClass.OS_CRITICAL, cost=2))
+    scheduler.submit(work("display", WorkClass.PRESENTATION_CONTROL, cost=3))
+    scheduler.submit(work("app", WorkClass.APP_INTERACTIVE, cost=5))
+    result = scheduler.dispatch(
+        now=1, budget=10,
+        class_budgets={
+            WorkClass.OS_CRITICAL: 2,
+            WorkClass.PRESENTATION_CONTROL: 3,
+            WorkClass.APP_INTERACTIVE: 0,
+            WorkClass.APP_BACKGROUND: 0,
+        },
+    )
+    assert result.executed == ("kernel", "display")
+    assert result.deferred == ("app",)
+    assert result.queue_depth == 1

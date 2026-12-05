@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 import math
+from typing import Mapping
 
 
 class FrameSchedulingError(ValueError):
@@ -105,15 +106,26 @@ class FrameDeadlineScheduler:
         self._queue[work.work_id] = work
         return True
 
-    def dispatch(self, *, now: float, budget: float) -> DispatchResult:
+    def dispatch(self, *, now: float, budget: float,
+                 class_budgets: Mapping[WorkClass, float] | None = None) -> DispatchResult:
         for name, value in (("now", now), ("budget", budget)):
             if (isinstance(value, bool) or not isinstance(value, (int, float))
                     or not math.isfinite(value) or value < 0):
                 raise FrameSchedulingError(f"{name} must be finite and non-negative")
         if self._last_now is not None and now < self._last_now:
             raise FrameSchedulingError("dispatch time must be monotonic")
+        if class_budgets is not None:
+            if not isinstance(class_budgets, Mapping):
+                raise FrameSchedulingError("class_budgets must be a mapping")
+            if any(not isinstance(key, WorkClass) for key in class_budgets):
+                raise FrameSchedulingError("class budget keys must be WorkClass")
+            for value in class_budgets.values():
+                if (isinstance(value, bool) or not isinstance(value, (int, float))
+                        or not math.isfinite(value) or value < 0):
+                    raise FrameSchedulingError("class budgets must be finite and non-negative")
         self._last_now = float(now)
 
+        class_remaining = (dict(class_budgets) if class_budgets is not None else None)
         executed: list[str] = []
         deferred: list[str] = []
         expired: list[str] = []
@@ -133,9 +145,16 @@ class FrameDeadlineScheduler:
                 missed.append(work.work_id)
                 del self._queue[work.work_id]
                 continue
-            if work.cost <= remaining:
+            class_remaining_budget = (
+                class_remaining.get(work.work_class, 0.0)
+                if class_remaining is not None else None
+            )
+            if (work.cost <= remaining
+                    and (class_remaining_budget is None or work.cost <= class_remaining_budget)):
                 executed.append(work.work_id)
                 remaining -= work.cost
+                if class_remaining is not None:
+                    class_remaining[work.work_class] = class_remaining_budget - work.cost
                 del self._queue[work.work_id]
             else:
                 deferred.append(work.work_id)

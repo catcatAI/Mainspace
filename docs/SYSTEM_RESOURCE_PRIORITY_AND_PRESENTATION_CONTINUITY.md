@@ -153,3 +153,21 @@ These are synthetic units and policy decisions, not enforced bandwidth guarantee
 ### Future platform enforcement boundary
 
 On Linux, future adapters may investigate cgroup v2 I/O controls (such as per-device weight/max), CPU and memory controllers, network traffic control, and hardware-specific memory-bandwidth controls where supported. These mechanisms have different semantics and availability; not every device can guarantee strict bandwidth reservations. Device firmware, internal garbage collection, retries, thermal throttling and hardware faults can still violate expected service rates. Any real enforcement requires a capability probe, measured device topology, explicit failure policy and isolated platform validation. It is not part of the daily-host software-only phase.
+
+
+## 11. P4b：Synthetic Metrics Replay 與決策追溯
+
+已新增純軟體決策管線：
+
+- `runtime/resource_decision.py`：`MetricsSnapshot`、`DomainMetric`、`SyntheticMetricsProvider`、`ResourceDecisionPipeline`、`DecisionTrace` 與 `ReplayReport`。
+- 每份 snapshot 有單調 sequence/timestamp，將 aggregate pressure 與每個 contention domain 的量測綁成同一個不可變輸入；domain 壓力採最大值聚合，避免單一飽和磁碟被健康磁碟平均掩蓋。
+- 管線依序執行 P1 pressure state、P4a resource allocation、P2 Presentation Supervisor、P3 frame scheduler；各階段 trace 都引用同一 snapshot sequence。
+- Resource allocation infeasible 時 fail closed：保留目前可見狀態、記錄錯誤，且不提交新的 scheduler work。
+- CPU_TIME allocations 會轉成四種 WorkClass 的獨立 class budget；總預算與 class budget 同時限制 dispatch，避免 App 消耗 OS 或 Presentation 保留額度。
+- Trace schema version 1，event sequence 穩定；記錄壓力轉換理由、domain 壓力、每筆 allocation/throttle、frame submission、last-known-good 數量、deadline/queue 結果。
+- Trace event ring 有明確上限；溢位時丟棄最舊事件並累計 `dropped_events`。Replay snapshot、domain metric、capacity、demand、frame input 均有數量上限。
+- `replay_report()` 提供 decisions、trace events 與 drop count，可用同一組 synthetic snapshots 驗證決策與 trace 確定性。
+
+P4b focused regression：**71 passed**（P1/P2/P3/P4a/P4b 合併測試）。`py_compile` 與 `git diff --check` 通過。
+
+限制：這是可重播的 policy/reference pipeline，不是即時 metrics collector、kernel scheduler、cgroup controller、I/O shaper、真實 compositor 或 device queue。DomainMetric 由呼叫端提供；本階段不讀取 /proc、sysfs、psutil、diskstats、cgroups、NIC 或任何主機資源。CPU/storage capacity 仍是 synthetic units，不構成實際服務保證。

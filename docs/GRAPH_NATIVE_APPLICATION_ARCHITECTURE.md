@@ -590,3 +590,19 @@ through `RESOLUTION_RELATIONS`, matching the hard REQUIRES/USES/CALLS/LOADS
 boundary. A presentation scene referencing a theme or audio scene therefore
 does not activate those nodes as executable dependencies. Regression coverage
 checks both graph and CAS-backed resolution.
+
+
+## 21. Catalog publication-to-Registry lease handoff (W1.13-B1 F2)
+
+`CASGraphCatalog.publish()` now acquires a temporary root lease while its shared CAS write transaction is still active. The returned catalog object owns this publication lease and exposes `close()` plus context-manager support. Callers must keep the publication handle alive until another owner (normally `ApplicationRegistry.register_version()`) has acquired its own retention mechanism, then close the publication handle. The preferred handoff is:
+
+```python
+with CASGraphCatalog.publish(graph, store) as catalog:
+    registry.register_version(app_id, version, catalog.catalog_hash, root_node_id)
+```
+
+`register_version()` acquires its own temporary lease before resolving the catalog and keeps it through Registry snapshot pin + pointer replacement. Exiting the `with` then releases only the publisher lease. Closing a catalog releases only its publication lease; it does not release a separate `GraphRuntime` lease. For read-only reopening, `CASGraphCatalog.open()` does not acquire a publication lease.
+
+`ApplicationRegistry.register_version()` acquires its own temporary root lease before opening or resolving the catalog. It holds that lease through plan validation, immutable Registry snapshot creation, persistent snapshot pinning and pointer replacement. The lease is released on success, idempotent return or exception. If root acquisition fails, registration fails closed before catalog resolution. Pointer-publication compensation remains responsible for removing a newly pinned Registry snapshot if pointer replacement fails; the caller's publication lease is independent and remains active until the caller closes it.
+
+This is a two-stage process-lifetime handoff, not a new persistent pin format or durable fencing protocol. Kernel process exit releases the transient flock. F2 real GC/process/rename/lease integration acceptance requires a separately approved disposable target; pure-memory contract tests do not prove filesystem race freedom. The implementation and remaining coverage are tracked in `records/W1_13_B1_F2_CATALOG_LEASE_ACCEPTANCE_STANDARD_2026-12-05.md` and `records/W1_13_B1_F2_PURE_CONTRACT_SLICE_2026-12-05.md`.

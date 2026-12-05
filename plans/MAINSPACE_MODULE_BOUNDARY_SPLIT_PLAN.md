@@ -3,7 +3,7 @@
 
 > **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
 
-**Status:** Proposal only; W1.13-B0 accepted. No B1+ package extraction is authorized until the corresponding dependency batch is audited, risks are dispositioned and compatibility tests exist.
+**Status:** Proposal only; W1.13-B0, scoped B1-F2 and scoped B1-F3-C6 accepted. No B1+ package extraction is authorized until F6 persisted-fixture and compatibility/importer audits pass.
 
 ## 1. Target package boundaries
 
@@ -101,13 +101,14 @@ This is a target map, not an immediate directory move. Existing public import pa
 
 ## 5. Next batch
 
-The unique master plan now declares W1.13-B1 F2 lease-handoff implementation as NEXT. F1/F6/F10 contract tests, F3 pure bounded-reader tests, public API/plan/catalog/Registry golden fixtures, and the separately approved six-test F3 filesystem batch have separate acceptance standards and execution records. Direct raw/chunk blob symlink and non-regular-file coverage remains open under F3-C6.
+The unique master plan now declares W1.13-B1-F6-PERSISTED-CATALOG-FIXTURES as NEXT. F2 publication-to-Registry lease handoff is ACCEPTED within its scoped disposable-VM boundary: ten selected integration tests passed in 0.47s, plus eleven pure fake-store/golden tests in 0.06s. F1/F6/F10 contract tests, F3 pure bounded-reader tests, public API/plan/catalog/Registry golden fixtures, the six-test F3 filesystem batch, and the four direct F3-C6 raw/chunk symlink/FIFO cases retain their scoped acceptance records. F6 persisted malformed/valid graph-catalog `/1` fixtures are now authored as ten exact nodes and await a separate disposable-VM authorization; see records/W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md.
 
-1. The six approved real CAS bounded-reader filesystem tests in tests/test_cas_bounded_read.py have passed in a disposable isolated VM; direct raw/chunk blob symlink and non-regular-file coverage remains a follow-up gate. B0 VM approval was not reused.
-2. F2 catalog publication → Registry durable-retention handoff has been audited in research/MAINSPACE_B1_CATALOG_PUBLICATION_OWNERSHIP_AUDIT_2026-12-05.md; its normative criteria are in records/W1_13_B1_F2_CATALOG_LEASE_ACCEPTANCE_STANDARD_2026-12-05.md.
-3. After F3 filesystem verification, implement the F2 publication-owned lease and Registry-owned temporary lease handoff, then author and run its full GC/lease/pointer/failure matrix on a separately approved disposable target.
-4. F4 legacy raw-read safety and F5 chunk-manifest/GC reachability remain explicit dispositions; F7 remains software-only; F8 remains opt-in; F9 package split waits for compatibility gates.
-5. Only after these gates pass, extract one bounded Graph-native submodule while preserving old import facades and the distinct OS Supervisor entrypoint.
+1. The six approved real CAS bounded-reader filesystem tests in tests/test_cas_bounded_read.py passed in a disposable isolated VM; the separately approved four-case F3-C6 raw/chunk blob symlink/FIFO follow-up also passed (4 passed in 0.07s). Each VM batch had its own approval. B0 VM approval was not reused.
+2. F2 catalog publication → Registry lease handoff is ACCEPTED within the scoped Linux CAS flock/GC/process-lifetime behavior: seven pure lease tests plus four golden fixtures passed, and ten selected real-CAS/GC/process/Registry tests passed in the separately approved disposable guest. Full evidence is in records/W1_13_B1_F2_DISPOSABLE_VM_EXECUTION_2026-12-06.md. W1.11-G2 durable authority remains W2.16.
+3. F3-C6 is now scoped ACCEPTED: the four exact raw/chunk symlink and FIFO tests passed in a separately authorized RAM-only disposable QEMU/KVM guest (4 passed in 0.07s). Full execution evidence is records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md. This does not authorize broader filesystem suites.
+4. F6 persisted catalog `/1` fixtures now cover one valid golden root/two shards, five malformed-root cases and four malformed-shard cases. The ten-node matrix is PREPARED / NOT AUTHORIZED / NOT EXECUTED; only fixture hashes and syntax compilation have been checked. Obtain a separate approval before any filesystem test execution.
+5. F4 legacy raw-read safety and F5 chunk-manifest/GC reachability remain explicit dispositions; F7 remains software-only; F8 remains opt-in; F9 package split waits for compatibility gates.
+6. After the F6 persisted fixture batch passes and the full importer/public compatibility gates pass, extract one bounded Graph-native submodule while preserving old import facades and the distinct OS Supervisor entrypoint.
 
 ### G0-B follow-up — ResMgr lock-order audit (2026-12-05)
 

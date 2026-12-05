@@ -42,6 +42,9 @@
 - 作用軸景深只表達目前導覽焦點，不是第三條 Z 軸，不改變軸線邏輯座標、應用位置或命中區。切換時命中幾何穩定，避免 hover feedback loop。
 - 滾輪沿目前指標命中的作用軸瀏覽；交叉中心中性區沒有隱含作用軸。鍵盤、觸控、搜尋與語意列表須有等價導覽。
 - System Tray 是獨立 OS-owned 區域，不與應用導覽平面混成一條 Dock。
+- Start Folder 是從 X 中心附近錨定、朝對話方向延伸的長形主容器；旁側增加與主容器平行的資料夾頁籤／側脊，呼應傳統資料夾的 body + parallel tab。此並行結構朝 X 左上分支側對齊，不是主容器彎折，也不是第三條導覽軸。
+- Start Folder 的美術組件需拆成入口錨點、FolderBody、FolderParallelTab、FolderContentViewport 與焦點／輸入控制；資料夾捲動不可與 X 軸滾輪或 Conversation Timeline 搶事件。精確幾何須由 component preview 與 prototype 決定。
+- Folder → Conversation 拖放時，FolderDragSource、ContentHandoffController、ComposerDropTarget 與 PendingAttachmentList 需有 idle/dragging/accept/reject/pending/failed/cancelled 等可辨識狀態；視覺提示不得只依賴顏色，且不可把 drop 誤示成已送出。
 
 ### 3.3 整體視覺方向
 
@@ -55,6 +58,8 @@
 | WorkspaceCanvas | 靜態環境、可選動態背景、低成本 fallback | 背景最低優先，不得影響文字與 last-known-good |
 | Conversation Timeline | Timeline Rail glyphs、作者標記、fade/motion tokens、focus/selection states | 淡出不得遮蔽焦點或語意狀態 |
 | Spatial Start | X 雙軸幾何、四分支 hit-area overlay spec、raised/recessed depth tokens、軸內節點／圖標 | 視覺位移與 hit geometry 分離 |
+| Start Folder | X 中心入口錨點、FolderBody、FolderParallelTab、內容 viewport、焦點狀態與並行頁籤材質 | 主體 + 平行頁籤；不可視為折彎軸／第三軸；滾輪與 AI context 權限獨立 |
+| Content Handoff | FolderDragSource、ComposerDropTarget、PendingAttachmentList、接受／拒絕／取消／失效狀態提示 | drop 只加入待提交區；來源不變；明確提交才交給 AI/service；非拖放輸入等價 |
 | System Tray | 獨立系統圖標語法、通知與狀態變體 | 與 App icon namespace/owner 分離 |
 | ContextDock / AppCapsule | 選取、執行、待命、錯誤、更新、收納與召回狀態 | 呈現狀態不可冒充 runtime lifecycle |
 | Typography / Iconography | 字級階層、字重、字形覆蓋、圖標網格與描邊規則 | 需測試多語言、縮放與高對比 |
@@ -86,8 +91,8 @@ W4.17 內部可先做不依賴未完成 runtime 的設計研究、token 草案�
 驗收：所有必要狀態有 token；高對比／縮放／Reduced Transparency 有替代；狀態不只靠顏色。
 
 ### C — Spatial Component Visual/Motion Specs
-交付：Conversation Timeline、X 雙軸 Spatial Start、System Tray、ContextDock、AppCapsule 的分層示意、狀態圖、命中區圖與動態 storyboard。
-驗收：X 軸四分支歸屬兩軸正確；中性區兩軸同深度；指標命中作用軸浮起、另一軸下沉；hit geometry 不隨景深動畫移動；對話 fade 不刪資料且不隱藏焦點。
+交付：Conversation Timeline、X 雙軸 Spatial Start、Start Folder（主容器 + 並行頁籤）、Folder → Conversation 拖放交接與待提交附件狀態、System Tray、ContextDock、AppCapsule 的分層示意、狀態圖、命中區圖與動態 storyboard。
+驗收：X 軸四分支歸屬兩軸正確；中性區兩軸同深度；指標命中作用軸浮起、另一軸下沉；hit geometry 不隨景深動畫移動；Start Folder 明確呈現主容器與平行頁籤，並非折彎軸或第三軸；拖放狀態能區分可接收、拒絕、待提交與取消，且 drop 不等於送出；對話 fade 不刪資料且不隱藏焦點。
 
 ### D — Motion & Sound Direction
 交付：motion vocabulary、easing/duration 範圍、取消／中斷規則、Reduced Motion 版本；音效分類、優先權、音量與字幕／視覺替代。

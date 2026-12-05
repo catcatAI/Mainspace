@@ -1,8 +1,8 @@
 # Mainspace Spatial Desktop — 空間式桌面與工作空間體驗
 
 **狀態：** SPECIFIED（概念與互動規格；尚未實作）
-**版本：** 0.2
-**來源：** 使用者提供的兩張手繪示意圖：① 對話紀錄的縱向時間序列、淡出邊界與獨立輸入區；② 開始列的 X 字符雙斜筆劃應用導覽、指標命中四個分支選擇整軸景深、滾輪沿作用軸瀏覽與獨立系統匣。生成概念圖只作視覺討論參考。
+**版本：** 0.4
+**來源：** 使用者提供的兩張手繪示意圖：① 對話紀錄的縱向時間序列、淡出邊界與獨立輸入區；② 開始列的 X 字符雙斜筆劃應用導覽、指標命中四個分支選擇整軸景深、滾輪沿作用軸瀏覽與獨立系統匣；後續補充的 Start Folder 主容器與並行頁籤，以及 Folder → Conversation 的拖放交接路徑。生成概念圖只作視覺討論參考。
 **所屬：** Mainspace Presentation System（OS 一級子系統）
 
 > 本文件描述可實作的 OS 桌面體驗，不是某張桌布或單一 App 的 UI。生成概念圖不得直接當成正式桌面、背景圖、圖示、資產或實際版面規格。
@@ -106,6 +106,59 @@ ThemeTokens 控制色彩、字體、間距、材質、層級與狀態樣式。Ar
 - System Tray 是獨立 OS 區域，與二維應用平面分層；應用不能把自己的圖標或通知偽裝成系統匣項目。開始入口、系統匣和應用導覽需有獨立的 owner、焦點與生命週期。
 - 小螢幕／觸控裝置需提供可用的替代導覽（平移、方向鍵、搜尋／語意列表），不能只依賴精細滾輪操作。
 - 二維空間必須有列表／搜尋／鍵盤導覽的等價入口，避免空間位置成為唯一可發現性機制。
+
+
+#### 3.10.1 Start Folder / Parallel Folder Tab（使用者後續補充）
+這是 Spatial Start 的資料夾容器表現，不是第三條導覽軸，也不是另一個開始選單。
+
+- **起點與方向**：資料夾容器從 X 導覽中心附近取得入口錨點，沿使用者所指的對話介面方向展開；主要容器是橫向延伸的長形內容槽，概念上近似 `<===>`。此符號只表達方向與長形容器，不是最終外框或圖示造型。
+- **資料夾識別**：在主容器旁增加一條與主容器平行的延伸／頁籤結構，借用傳統資料夾「主體 + 並行頁籤」的辨識方式。使用者所說的左上方向，表示這條並行結構朝 X 選單左上分支一側延伸／對齊；不是把主容器本身折彎，也不是把它變成新的導覽軸。
+- **空間關係**：主容器承載資料夾內容；並行頁籤／側脊提供資料夾身分、入口或層級提示。兩者在視覺上應能分辨，但屬於同一個資料夾組件與同一個容器生命週期。資料夾展開／收合不得改變 X 雙軸的作用軸判定、四分支 hit-area、滾輪路由或兩軸景深規則。
+- **與 X 導覽的關係**：資料夾的入口位置可由 X 的左上分支提供空間暗示，但資料夾內部瀏覽是容器內容導覽，不應被誤認為 X 的第三軸。若資料夾開啟後需要捲動，滾輪應由資料夾內容區的焦點／命中區接收；游標位於 X 軸分支時才由 Spatial Start 接收。
+- **與對話區的關係**：容器朝對話方向延伸只代表空間佈局關係，不代表資料夾內容自動成為對話上下文。任何檔案、節點或內容交給 Conversation/AI，仍須由使用者明確選取或授權，並保留來源與 capability 檢查。
+- **視覺與動態**：主容器與並行頁籤可共享材質、描邊與景深語彙；hover/focus/open/closed 狀態需分開。頁籤的視覺突出不可遮住容器內容、命中區或其他 OS 系統入口。Reduced Motion 時以穩定位置、輪廓與狀態標記表達，不依賴滑入動畫。
+- **目前尚未定稿**：主容器究竟是向對話區伸展的橫向槽、是否跨越／貼近對話表面、並行頁籤的精確位於上側或左上側、厚度、端點造型、資料夾內部排列與多層資料夾的視覺規則，均需 component preview 與互動原型決定；不得從文字草圖自行假定尺寸或最終幾何。
+
+**組件拆分**：`StartFolderAnchor`（X 中心附近的入口錨點）、`FolderBody`（主要內容容器）、`FolderParallelTab`（與主容器並行的傳統資料夾識別結構）、`FolderContentViewport`（內容顯示／捲動區）、`FolderFocusController`（焦點與輸入路由）。它們是邏輯子組件，不預設一個程序或 package 對應一個元件。
+
+
+#### 3.10.2 Folder → Conversation Drag-and-Drop Handoff（使用者易用性補充）
+Start Folder 應能直接把內容交接到 ConversationComposer；使用者不必先把檔案開成獨立視窗，再透過另一個檔案選擇器尋找一次。這是 OS Shell 的跨組件內容交接，不是資料夾直接控制 AI，也不是拖放即自動送出。
+
+**主要操作路徑**：
+1. 使用者從 `開始 → 資料夾` 開啟／展開 Start Folder，找到一個或多個檔案。
+2. 將檔案拖向 ConversationComposer；Composer 顯示明確的可接收狀態與落點提示。
+3. 放開後，檔案以待提交附件項目加入 Composer；不自動送出、不自動執行、不因鄰近對話而授權 AI 讀取。
+4. 使用者可檢查附件、移除、補充或取消；只有明確送出／授權後，ConversationSessionAdapter 才把附件交給 AI/service。
+
+**拖放交接語意**：
+- 拖放是「加入待提交區」；不是 move、rename、delete，也不改變來源檔案位置。預設採 copy/reference semantics，來源保持不變。
+- 一次可拖放多個檔案。拖放整個資料夾時，先加入資料夾項目或顯示「以資料夾作為附件」的明確選項；不得默認遞迴展開全部子項、讀取隱藏項目或追蹤外部連結。
+- 若採資料夾引用，需保留穩定來源識別、當下版本／快照語意與可見的內容範圍；不能把動態變動的整個資料夾無提示地當成已固定附件。
+- 放下時只建立待處理附件引用／metadata；實際讀取、解碼、索引、OCR 或內容擷取由具權限的服務按需執行，遵守大小、數量、時間、記憶體與格式限制。
+- Composer 顯示檔名、類型、大小（可取得時）、來源、處理狀態與錯誤；支援逐項移除、全部取消與重試。原始檔案不可因附件移除而刪除。
+- 不支援或無法解析的格式仍需保留可見附件項目與明確原因；不可靜默丟棄或偽裝成成功解析。
+- 若檔案已消失、權限撤銷、來源版本改變或讀取失敗，附件項目進入明確 stale/denied/failed 狀態，送出前重新驗證；不可默默換成同名新檔案。
+- 跨 capability boundary 時由 OS-owned handoff service 驗證來源讀取權、目標 Composer 接收權與使用者授權；不能只靠拖放事件或 UI 信任。
+
+**拖放命中與可達性**：
+- Composer 的整個有效接收區具有穩定 hit target；拖曳時顯示接受／拒絕／部分接受狀態，並有文字或圖示提示，不只改變顏色。
+- 拖曳進入 Composer 不得改變 ConversationHistory 捲動位置、X 雙軸作用軸或資料夾內容排序。
+- 拖放不是唯一途徑：鍵盤需支援「加入至對話」命令、選取後加入；觸控需支援選取後「分享至對話」或明確的拖曳手勢；輔助技術可透過語意操作完成同一交接。
+- 拖曳中斷、Esc 取消、放在無效區、Composer 關閉或目標失效時，來源保持原狀，待提交區不得留下幽靈附件。
+- 拖放到其他 App／服務時沿用同一套 OS handoff policy，但每個接收端獨立宣告可接收類型、權限與副作用；不得把對話附件規則硬編碼成全系統唯一拖放語意。
+
+**邏輯組件補充**：`FolderDragSource`（來源項目與可拖曳能力）、`ContentHandoffController`（來源／目標協商、權限與取消）、`ComposerDropTarget`（穩定接收區與接受狀態）、`PendingAttachmentList`（待提交附件、來源與狀態）。這些是責任邊界，不代表新增程序或直接操作硬體。
+
+**驗收標準**：
+- 單檔、多檔拖放可加入待提交區；來源檔案保持不變。
+- 放下不等於送出；只有明確使用者提交／授權才交給 AI/service。
+- 拖放整個資料夾不會未經確認遞迴讀取全部內容。
+- 附件可逐項移除、取消、重試；移除附件不刪來源。
+- 來源消失、權限撤銷、版本變更、格式不支援及讀取失敗均有可見狀態，且不靜默替換同名檔案。
+- Composer drop target 不攔截 History、Folder viewport 或 Spatial Start 的非目標輸入；拖放中斷不留下幽靈狀態。
+- 鍵盤、觸控與輔助技術具有等價的內容交接路徑。
+- 權限、附件讀取與內容解析由受控 service 執行；Presentation UI 不直接讀取任意檔案內容。
 
 
 ## 4. 視覺語言與透明度規則
@@ -214,14 +267,20 @@ Create a precise UI component preview for an operating-system conversation surfa
 Create a precise operating-system Start / Application Navigator component preview based on a hand-drawn two-axis spatial navigation sketch. This is NOT a conventional Start menu, NOT a one-dimensional taskbar, and NOT a grid of app icons. Show two diagonal navigation strokes crossing as the two strokes of a large X; each stroke is an independent application browsing axis, not a conventional horizontal/vertical grid. Place a small number of application icons and application regions along both strokes. The pointer position selects the active axis directly. Each of the two diagonal strokes has an upper and lower hover segment; hovering any one of the four arms activates its parent stroke as a whole. The crossing center is a neutral zone: when the pointer is there, or outside both axis hit regions, both strokes have equal depth. Hovering either arm of one stroke raises that entire stroke toward the viewer and recesses the other stroke; moving to either arm of the other stroke smoothly swaps their depth roles. The four arms are hit regions belonging to two axes, not four axes. Keep hit regions stable while the visual strokes move in depth. This is a focus-depth cue, not a third Z navigation axis. Show a mouse-wheel hint that scrolling follows the pointer-selected active stroke; in the neutral center there is no selected axis. At the bottom, show a separate OS-owned System Tray band, visually and structurally distinct from the application plane. Use a clean light background, restrained blue-gray accents, crisp geometry, ample whitespace and legible labels. The result should look like a novel spatial OS navigation component, not a futuristic dashboard.
 ```
 
-### 8.4 排除條件
+### 8.4 Start Folder / Parallel Tab 組件提示詞
+
+```text
+Create a precise component preview of the Mainspace OS Start Folder attached spatially to the X-shaped Start / Application Navigator. The folder begins near the X crossing and extends toward the conversation surface as a long horizontal container (a directional elongated body, not a conventional popup window). Add a second, narrow folder-tab / parallel strip alongside the main body, using the familiar traditional-folder idea of a body plus a parallel tab. The tab/parallel strip should relate to the upper-left branch side of the X navigator; it is an identifying parallel structure, NOT a bend in the main container and NOT a third navigation axis. Clearly distinguish FolderBody from FolderParallelTab while keeping them one logical folder component. Suggest a content viewport inside the body without inventing a complex file manager UI. Preserve the X navigator's two-axis depth behavior and keep the folder separate from the OS System Tray. Show the folder as an operating-system spatial component, not a desktop wallpaper or a generic file-manager application. Use restrained geometry, generous whitespace, clear edges, legible labels and a calm Mainspace visual language. Treat exact dimensions and final geometry as exploratory, not canonical.
+```
+
+### 8.5 排除條件
 
 ```text
 Do not depict: a browser page, website navigation header, phone status bar, generic SaaS dashboard, full-screen chat app, crowded icon grid, overlapping window pile, giant centered Start menu, unreadable microtext, fake terminal output, excessive blur, low-contrast translucent text, decorative controls with no apparent function, or an application pretending to be the operating system.
 Do not make the generated image itself the implementation specification or production asset.
 ```
 
-### 8.5 變體控制詞
+### 8.6 變體控制詞
 
 - desktop workstation：增加多視窗、精確對齊與鍵鼠效率。
 - touch-first tablet：增大觸控目標、改用可召回側邊 dock。

@@ -37,3 +37,6 @@
 - `PRESENTATION_P6A_CPU_GEOMETRY_RASTERIZER_2026-12-05.md`：CPU-only 幾何光柵化原型與限制。
 - `STORAGE_FABRIC_ARCHITECTURE_2026-12-05.md`：Storage Fabric 架構決策與 SF0 靜態盤點紀錄。
 - `PUBLIC_RELEASE_AUDIT_2026-12-05.md`：公開發布前稽核範圍、發現、修正與阻擋條件。
+
+- `W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md`：F3-C6 raw/chunk blob symlink 與 FIFO 四項測試的隔離 VM 執行、準備偏差、證據與限定驗收。
+- `W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md`：F6 persisted graph-catalog `/1` 有效 golden fixture 與 malformed root/shard 十項測試矩陣；等待獨立 VM 授權。

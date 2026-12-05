@@ -1,11 +1,11 @@
 # Mainspace Project Status
 
-**基準日期：2026-12-05**  
+**基準日期：2026-12-06**
 **狀態原則：** 只記錄已由程式、測試或可追溯研究支持的狀態。
 
 > **排序權威提醒：** 本文件較早段落包含各工作包完成當時的歷史性「下一步」描述；目前全專案唯一 NEXT 只以 plans/MAINSPACE_MASTER_EXECUTION_PLAN.md 第 4 節為準。
 >
-> **目前唯一 NEXT：W1.13-B1 — F2 Catalog → Registry lease handoff implementation。** F3 純契約切片 49 passed；獲獨立核准的六項 CAS filesystem tests 已在一次性 QEMU/KVM VM 中 6 passed。F3-C6 對 raw/chunk blob symlink 與 non-regular-file 的直接測試覆蓋仍開放，不能宣稱 F3 全面關閉。F1/F6/F10 contract slice（27 tests）與 public API/plan/catalog/Registry golden slice（4 tests）均已 ACCEPTED。F2 實作尚未開始，F2 filesystem/process/GC 驗收須另行核准；B1 整體仍 OPEN，尚未搬移模組。
+> **目前唯一 NEXT：W1.13-B1-F6-PERSISTED-CATALOG-FIXTURES — persisted malformed/valid graph-catalog `/1` fixtures。** F2 已 scoped ACCEPTED（指定 disposable VM 10 passed；pure fake-store + golden 11 passed）。F3 pure contract 49 passed、既有六項 CAS filesystem tests 6 passed；F3-C6 四項 raw/chunk blob symlink/FIFO tests 已在另行核准的 RAM-only disposable QEMU/KVM guest 中 4 passed in 0.07s。F3-C6 證據見 records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md。B1 仍 OPEN；F6 十項 persisted valid/malformed catalog fixture tests 已建立並完成 syntax/hash 靜態檢查，仍未授權或執行；importer/public compatibility gates 尚未通過，尚未搬移模組。
 
 ## 已完成（軟體範圍）
 
@@ -26,8 +26,8 @@
 - Mainspace 工程路線、依賴圖與成熟度狀態的統一治理。
 - G0/W1.11：已完成 ResMgr child-manager lock/callback 靜態盤點，建立 `docs/RESMGR_OWNERSHIP_AND_LOCK_PROTOCOL.md`；`ResMgr.run_migration()` 改為每個 scheduler tick 各自持有/釋放 parent RLock，避免整段 migration 長時間佔用全域鎖。純記憶體聚焦測試 5 passed。child manager 公開屬性已改為唯讀 detached views；注入 scheduler 已改為空實例 clone 並拒絕預載 jobs；Scrubber callback 已完成 staged repair 第一版；legacy bool callback 外部副作用仍不可回滾；跨程序 lease/fencing 仍未完成；Snapshot/GC parent-accounting callback failure 已改為 fail-closed（純記憶體 pre-effect fault injection 5 項）；Snapshot/GC 已加入 in-process operation ID 帳務 ledger，並以 effect-then-raise 故障注入驗證 retry 不重複扣帳；ledger 尚不 durable/process-shared。W1.11 維持 PARTIAL / NEXT，FS-C2 仍阻擋。既有 B2.1–B2.10 成果與缺口詳見主計畫及對應 records。
 - Unified AI 原版來源的 U0 逐模組靜態盤點；目前只完成部分元件觀察。
-- Presentation Asset Pipeline、CPU rasterizer、Theme、Window Manager、Accessibility 尚待實作。
-- 空間式桌面體驗已建立第一版設計規格與專項計畫：docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md、plans/MAINSPACE_SPATIAL_DESKTOP_PLAN.md。W4.10a SPECIFIED，包含 WorkspaceCanvas、SystemRail、ContextDock、Conversation Timeline（縱向訊息時間序列、Timeline Rail、viewport 邊界淡出、獨立 Composer）、Spatial Start（X 字符兩筆斜向軸、指標命中 X 任一分支時整軸前景浮起／另一軸景深下沉，交叉中心同深度中性、滾輪沿作用軸瀏覽、獨立 System Tray）、AppCapsule、Focus/Attention、Overview、Accessibility 等組件；尚未實作 shell/WindowManager。兩張使用者草圖已納入 v0.2 設計與專項計畫，並補上組件專用可重用圖像提示詞。概念圖僅供設計討論，不作正式 UI 資產。
+- Presentation CPU rasterizer P6a 已完成軟體模型；Theme、Window Manager、Accessibility 與正式 Art/Asset Pipeline 尚待實作。W4.17 專項計畫 `plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md` 已建立，狀態 SPECIFIED / NOT STARTED。
+- 空間式桌面體驗已建立第一版設計規格與專項計畫：docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md、plans/MAINSPACE_SPATIAL_DESKTOP_PLAN.md。W4.10a SPECIFIED，包含 WorkspaceCanvas、SystemRail、ContextDock、Conversation Timeline（縱向訊息時間序列、Timeline Rail、viewport 邊界淡出、獨立 Composer）、Spatial Start（X 字符兩筆斜向軸、指標命中 X 任一分支時整軸前景浮起／另一軸景深下沉，交叉中心同深度中性、滾輪沿作用軸瀏覽、獨立 System Tray）、AppCapsule、Focus/Attention、Overview、Accessibility 等組件；尚未實作 shell/WindowManager。兩張使用者草圖已納入 v0.2 設計與專項計畫，並補上組件專用可重用圖像提示詞；本輪再依使用者補充加入 Start Folder：從 X 中心附近錨定、朝對話方向延伸的主容器，旁側增加朝左上分支側對齊的平行資料夾頁籤（傳統 folder body + parallel tab），非折彎軸／非第三軸，並拆分 FolderBody、FolderParallelTab、FolderContentViewport 等責任。另加入 Folder → Conversation 拖放交接：單檔／多檔拖放只加入待提交附件，明確送出／授權後才交給 AI/service；來源不移動、不刪除，拖放整個資料夾不默認遞迴讀取，並定義鍵盤／觸控／輔助技術等價路徑與來源失效狀態。設計文件升至 v0.4；runtime 仍未實作。概念圖僅供設計討論，不作正式 UI 資產。
 
 ## 明確未完成／禁止宣稱完成
 
@@ -46,7 +46,7 @@
 - W1.13-B1 F1/F6/F10 contract slice: GraphMetadataProvider/GraphRootLease Protocol、Graph Catalog fail-closed validators、shared canonical codec；依獨立 standard 驗收，27 selected pure-memory/import/contract tests passed。
 - W1.13-B1 F3 pure contract slice: BoundedBlobReader、CASStore bounded raw/chunk reader、manifest-v0 validation、GraphRuntime 64 MiB default cap；49 selected pure contract/in-memory tests passed in 0.18s。獲獨立核准的 `tests/test_cas_bounded_read.py` 在一次性 QEMU/KVM VM 中 6 passed in 0.02s；直接 raw/chunk blob symlink 與 non-regular-file 覆蓋仍開放。執行與 VM 證據見 `records/W1_13_B1_F3_FILESYSTEM_VERIFICATION_2026-12-05.md` 及 `records/evidence/W1_13_B1_F3_*`。
 - W1.13-B1 public API/plan/catalog/Registry golden fixtures: 4 passed in 0.05s; exact export list, Supervisor distinction, GraphNode IDs, ExecutionPlan hash, graph-catalog /1 shard/root digests and Registry /2 snapshot bytes are frozen. Combined selected regression: 53 passed in 0.21s; no filesystem tests.
-- W1.13-B1-F2 static ownership audit: identified publication-to-Registry GC race and specified two-stage publication/Registry lease handoff. Design and normative acceptance criteria are in research/MAINSPACE_B1_CATALOG_PUBLICATION_OWNERSHIP_AUDIT_2026-12-05.md and records/W1_13_B1_F2_CATALOG_LEASE_ACCEPTANCE_STANDARD_2026-12-05.md; implementation/tests not started.
+- W1.13-B1-F2 static ownership audit and scoped acceptance: publication-to-Registry GC race fixed with two-stage lease handoff; seven pure lease tests plus four golden fixtures passed (11); ten selected real-CAS/flock/GC/process/Registry tests passed in the approved disposable QEMU/KVM guest. Full evidence: records/W1_13_B1_F2_DISPOSABLE_VM_EXECUTION_2026-12-06.md.
 - Graph Supervisor / Registry / Graph Runtime / CAS / Wire reconnect 聚焦測試：75 passed in 3.59s。
 - 本輪合併 Presentation/Graph/Registry/CAS/Supervisor/CLI 相容/Unified AI contracts/Calculator/Display/Input/Wire reconnect 聚焦回歸：**152 passed in 3.93s**。
 - ResMgr / Update / Snapshot / GC / Migration / KeyRotation / Quarantine / Scrub / Events / Placement / Diagnostics 聚焦回歸：**176 passed in 0.24s**。
@@ -127,7 +127,7 @@
 
 全專案排序唯一權威：plans/MAINSPACE_MASTER_EXECUTION_PLAN.md。其他 plans 文件只保留專項技術細節、契約與測試矩陣，不得另行決定跨子系統優先順序。主計畫已將工作包統一編為 W0–W8，並登錄現有 FS-C、SF、T、U、B2、Presentation P 系列工作包與所有主要計畫/研究/規格文件。
 
-**目前全域 NEXT：W1.13-B1 — F2 Catalog → Registry lease handoff implementation。** W1.13-B0 已 ACCEPT：15 項真實 Unix socket、Guest reconnect、跨程序 Runtime lock 與 entrypoint tests 在一次性 QEMU/KVM VM 中全數通過。B0 驗收依據、逐項 pass/fail、資源限制、禁止範圍、console log 與 hashes 見 B0 standard/execution records 與 records/evidence/。lstat/stat→unlink 非原子、stale lock recovery 未實作，W1.11-G2 仍是 W2.16 durable gate。B1 F1/F6/F10 contract slice 27 tests、F3 pure bounded-reader slice 49 tests、public API/plan/catalog/Registry golden fixtures 4 tests均已按標準驗收；combined selected pure regression 53 passed。F3 六項真實 CAS filesystem tests 已在獨立核准的一次性隔離 VM 中通過（6 passed）；raw/chunk blob symlink 與 non-regular-file 直接測試覆蓋仍開放。F2 publication-to-Registry lease handoff 的靜態 race audit 與 acceptance standard 已建立，現在是下一個實作切片；其 filesystem/process/GC 驗收需另行核准。詳細依賴、狀態與後續順序以唯一主計畫為準。
+**目前全域 NEXT：W1.13-B1-F6-PERSISTED-CATALOG-FIXTURES。** F3-C6 四項直接 raw/chunk blob symlink/FIFO path tests 已在另行核准的 disposable VM 中 4 passed；完整執行與限制見 records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md。F6 persisted malformed/valid graph-catalog `/1` fixtures matrix is PREPARED / NOT AUTHORIZED / NOT EXECUTED (10 exact nodes); B1 extraction remains blocked by F6 and importer/public compatibility gates. No commit/push.
 
 本次已依核准範圍執行一次性 QEMU/KVM B0 VM，15 項測試全數通過並完成關機；未執行 L5、namespace/mount mediation、Mainspace KVM API、硬體 passthrough 或實體硬體操作。未 commit/push。
 
@@ -263,5 +263,5 @@ PARTIAL / NEXT. No L5/kernel/VM/hardware tests; no commit/push.
 - 新增 tests/test_entrypoint_import_contract.py、tests/wire/test_frame_contract.py、tests/wire/test_host_memory.py 與 tests/wire/test_host_path_ownership.py。WireHost.start 現在對既存 socket path fail-closed，bind 後記錄 device/inode，stop 只嘗試移除 identity 相符的 socket；mock 測試覆蓋，但 lstat/unlink 非原子，仍有狹窄 TOCTOU。in-memory socket double 驗證 dispatch/job binding/錯誤關閉；不建立真實 socket。Wire frame decoder 拒絕 trailing bytes、total length mismatch、payload length mismatch；合法 wire encoding 不變。
 - 選定 ABI/Mainspace/Policy/Handle/Mem/MockFsBackend/framing/entrypoint regression：**90 passed in 0.18s**；selected py_compile、git diff --check 通過。
 - B0 後續已依獨立核准的一次性 QEMU/KVM VM 完成真實 Unix socket/reconnect、跨程序 lock 與 entrypoint 驗收：15 passed，guest/QEMU exit 0；標準、執行紀錄、raw console、VM profile 與 hashes 見 `records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md`、`records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md`、`records/evidence/`。lstat/stat→unlink 仍非原子，stale lock recovery 未實作。
-- B1 static audit 發現 F1–F10，見 research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md。已完成 F1 GraphMetadataProvider/GraphRootLease Protocol、F6 root/shard strict validators、F10 shared canonical codec；F3 bounded-reader pure contract slice 已 ACCEPTED。public API/plan/catalog/Registry golden fixtures 亦已 ACCEPTED（4 focused tests）。F2 publication-to-Registry GC race 已完成靜態 lifecycle audit 與 acceptance standard，implementation 尚未開始；F3 指定六測試 filesystem batch 已 PASS；F3-C6 raw/chunk blob symlink/non-regular-file coverage 仍 OPEN。
-- F3 pure contract slice 已 49 passed；六項真實 CAS filesystem tests 已獲獨立核准並在 disposable VM 通過（6 passed）；raw/chunk blob symlink/non-regular-file direct coverage 仍 OPEN。B0 核准不延伸，F3 授權亦不延伸至 F2。Golden compatibility fixtures 已補齊並通過。未 commit/push。
+- B1 static audit 發現 F1–F10，見 research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md。已完成 F1 GraphMetadataProvider/GraphRootLease Protocol、F6 root/shard strict validators、F10 shared canonical codec；F3 bounded-reader pure contract slice 已 ACCEPTED。public API/plan/catalog/Registry golden fixtures 亦已 ACCEPTED（4 focused tests）。F2 publication-to-Registry GC race 已完成靜態 lifecycle audit、acceptance standard、第一版 lease handoff 實作、7 項 fake-store 純契約測試與 4 項純 golden fixtures（合計 11 passed）；靜態/API/呼叫端審查及 disposable integration matrix 已完成，專用整合測試已建立但僅 py_compile、未執行；隔離整合測試仍未獲核准；F3 指定六測試 filesystem batch 已 PASS；F3-C6 raw/chunk blob symlink/non-regular-file coverage 仍 OPEN。
+- F3 pure contract slice 已 49 passed；六項真實 CAS filesystem tests 已獲獨立核准並在 disposable VM 通過（6 passed）；raw/chunk blob symlink/non-regular-file direct coverage 仍 OPEN。B0、F3、F2 各自具有獨立核准範圍；F2 已完成並 ACCEPTED，但其授權不延伸至 F3-C6 或 F6 後續 filesystem 測試。Golden compatibility fixtures 已補齊並通過。未 commit/push。

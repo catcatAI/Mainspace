@@ -300,20 +300,25 @@ gates.
    and cross-subsystem reconciliation failure matrices for Snapshot/GC/Update/
    Migration (missing evidence, payload mismatch, orphan evidence and
    compensation gaps).
-5. Implement and validate a production durable lease/fencing authority and
-   write-ahead journal backend; the current transaction adapter is read-only,
-   and in-memory models are not sufficient.
-6. Define crash/replay/checkpoint recovery and prove accounting conservation
-   after success, failure, cancellation, retry and every crash point. The
-   in-memory model now covers before/after prepare, committed-before-projection,
-   abort, unpublished/published checkpoint, retained WAL replay, repeated
+5. **W1.11-G2 / W2.16:** implement and validate a production durable
+   lease/fencing authority and write-ahead journal backend; the current
+   transaction adapter is read-only, and in-memory models are not sufficient.
+6. **W1.11-G2 / W2.16:** define crash/replay/checkpoint recovery and prove
+   accounting conservation after success, failure, cancellation, retry and
+   every crash point. The in-memory model covers before/after prepare,
+   response loss after terminal append, corrupted tail, committed-before-
+   projection, abort, checkpoint visibility, retained journal replay, repeated
    recovery, sequence/prefix/checksum corruption and capacity invariant failure.
    Production torn-write, uncertain terminal append and durable publication
    cases remain open.
 
 The D0–D6 implementation sequence and explicit disposable-storage approval
 boundary are specified in `docs/RESMGR_DURABLE_OPERATION_AUTHORITY_CONTRACT.md`.
-Until all gates pass, W1.11 remains open and FS-C2 remains blocked.
+W1.11 is split into two gates: G1 (in-process owner/lock/finalizer/child
+observation contract) is accepted by `research/RESMGR_FACADE_OWNERSHIP_AUDIT_2026-12-05.md`;
+G2 (production durable cross-process authority) remains open and is completed
+with W2.16 Storage durability integration. FS-C2 may proceed after W1.12 using
+MockFsBackend; it must not claim G2 or production durability.
 
 ### Child-accounting failure rule (W1.11 follow-up)
 

@@ -586,3 +586,31 @@ Static inspection of the current ResMgr wiring found:
   in-memory append returns; the corrupted-tail case is white-box memory
   injection, not a torn or uncertain disk write. W1.11 remains PARTIAL / NEXT; no filesystem, L5,
   VM or hardware tests; no commit or push.
+
+
+## Twenty-first slice — facade ownership/lock coverage audit and gate split
+
+- Added `research/RESMGR_FACADE_OWNERSHIP_AUDIT_2026-12-05.md` with an AST
+  inventory of all public ResMgr methods and the eight public child views.
+  All public non-property methods are either `_resmgr_locked` or use explicit
+  parent-lock sections; manual paths release the lock around callbacks or
+  bounded multi-tick work and validate before publishing results.
+- Added `tests/test_resmgr_child_view_contract.py`: all eight compatibility
+  views reject representative mutation APIs; view assignment is rejected;
+  Update/Snapshot/GC/Scrubber mutable results are detached. Focused tests:
+  **9 passed**.
+- Combined selected W1.11 pure-memory regression set: **109 passed in 0.16s**;
+  selected `py_compile` and `git diff --check` passed.
+- Accepted **W1.11-G1**: in-process owner/lock/finalizer/child-history and
+  reconciliation software contract. This is not a security boundary against
+  deliberate Python private-attribute reflection.
+- Split **W1.11-G2** as OPEN / DEFERRED: production durable lease/epoch,
+  storage-side fencing, WAL/fsync, cross-process authority, participant
+  projections and crash recovery. These require W2 storage contracts and are
+  now a W2.16 durable integration gate.
+- Corrected the dependency cycle: W2.3 FS-C2 backend injection no longer waits
+  for the W2.16 durable backend; it may proceed after W1.12 using MockFsBackend.
+  W2.16 must wait for G2. The unique global NEXT is now W1.12 ABI golden
+  compatibility. This is a dependency refinement, not a relaxation of the
+  production durability requirements.
+- No filesystem/tmp_path, L5/kernel, VM or hardware tests; no commit or push.

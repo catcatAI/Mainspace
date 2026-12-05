@@ -4,6 +4,8 @@
 **狀態原則：** 只記錄已由程式、測試或可追溯研究支持的狀態。
 
 > **排序權威提醒：** 本文件較早段落包含各工作包完成當時的歷史性「下一步」描述；目前全專案唯一 NEXT 只以 plans/MAINSPACE_MASTER_EXECUTION_PLAN.md 第 4 節為準。
+>
+> **目前唯一 NEXT：W1.13-B1 — bounded artifact-loading contract (F3)，接著補齊 public API / plan / catalog / registry golden compatibility fixtures。** F1/F6/F10 contract slice 已按獨立 acceptance standard ACCEPTED；B1 整體仍 OPEN，尚未搬移模組。
 
 ## 已完成（軟體範圍）
 
@@ -39,6 +41,8 @@
 ## 最新驗證
 
 - Import regression: `runtime.cli`、`ui.server` 可匯入 legacy `Supervisor`；Graph Application Supervisor 可獨立匯入。
+- W1.13-B0: 15 項真實 Unix socket/reconnect/跨程序 lock/entrypoint tests 在一次性 QEMU/KVM VM 通過；B0 ACCEPTED，證據見 B0 standard/execution records。
+- W1.13-B1 F1/F6/F10 contract slice: GraphMetadataProvider/GraphRootLease Protocol、Graph Catalog fail-closed validators、shared canonical codec；依獨立 standard 驗收，27 selected pure-memory/import/contract tests passed。B1 filesystem/CAS/Registry integration tests未執行；B1 整體仍 OPEN。
 - Graph Supervisor / Registry / Graph Runtime / CAS / Wire reconnect 聚焦測試：75 passed in 3.59s。
 - 本輪合併 Presentation/Graph/Registry/CAS/Supervisor/CLI 相容/Unified AI contracts/Calculator/Display/Input/Wire reconnect 聚焦回歸：**152 passed in 3.93s**。
 - ResMgr / Update / Snapshot / GC / Migration / KeyRotation / Quarantine / Scrub / Events / Placement / Diagnostics 聚焦回歸：**176 passed in 0.24s**。
@@ -119,9 +123,9 @@
 
 全專案排序唯一權威：plans/MAINSPACE_MASTER_EXECUTION_PLAN.md。其他 plans 文件只保留專項技術細節、契約與測試矩陣，不得另行決定跨子系統優先順序。主計畫已將工作包統一編為 W0–W8，並登錄現有 FS-C、SF、T、U、B2、Presentation P 系列工作包與所有主要計畫/研究/規格文件。
 
-**目前全域 NEXT：W1.11 — ResMgr child-manager ownership、callback 外移、lock-order 與跨程序協定收斂。** 此項阻擋 B3 模組拆分與 FS-C2 FsService backend injection。其後須完成 W1.12 ABI golden compatibility，再依核准批次執行 B0–B7 模組拆分；詳細依賴、狀態與後續順序以主計畫為準。
+**目前全域 NEXT：W1.13-B1 — Graph-native contract/risk closure before compatibility extraction。** W1.13-B0 已 ACCEPT：15 項真實 Unix socket、Guest reconnect、跨程序 Runtime lock 與 entrypoint tests 在一次性 QEMU/KVM VM 中全數通過。驗收依據、逐項 pass/fail、資源限制、禁止範圍、console log 與 hashes 見 `records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md`、`records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md` 與 `records/evidence/`。lstat/stat→unlink 非原子、stale lock recovery 未實作，W1.11-G2 仍是 W2.16 durable gate。B1 靜態盤點已記錄於 `research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md`，列出 10 項阻擋盲目拆分的發現；下一步先完成風險 disposition、GraphMetadataProvider/lease 契約、CAS/registry 格式與 GC 語意凍結，再新增相容性測試，不先搬檔。B1 的真實檔案系統/flock/fsync/GC 測試需要另行核准隔離目標；B0 VM 授權不延伸至 B1。詳細依賴、狀態與後續順序以唯一主計畫為準。
 
-本次文件排序整併未執行 runtime、Guest、VM、KVM 或硬體操作；未 commit/push。
+本次已依核准範圍執行一次性 QEMU/KVM B0 VM，15 項測試全數通過並完成關機；未執行 L5、namespace/mount mediation、Mainspace KVM API、硬體 passthrough 或實體硬體操作。未 commit/push。
 
 
 - W1.11 第一個實作切片：`run_migration()` 逐 tick 釋放 ResMgr parent lock；新增兩項純記憶體測試，`python3 -m pytest -q tests/test_resmgr_concurrency.py` **5 passed in 0.06s**；`py_compile` 與 `git diff --check` 通過。新增 `docs/RESMGR_OWNERSHIP_AND_LOCK_PROTOCOL.md` 與 `records/W1_11_RES_MGR_LOCK_SLICE_2026-12-05.md`。此為局部鎖持有時間改善，不是完整 W1.11、thread-safe child encapsulation 或跨程序安全驗證。未執行 tests/l5、filesystem/kernel integration、VM 或硬體測試。
@@ -218,7 +222,7 @@ PARTIAL / NEXT. No L5/kernel/VM/hardware tests; no commit/push.
 
 - 新增 `docs/RESMGR_DURABLE_OPERATION_AUTHORITY_CONTRACT.md`，SPECIFIED D0：定義 operation/transaction record schema、stable operation identity、durable lease epoch、storage-side fencing、WAL terminal commit、deterministic participant projections、compensation、checkpoint/recovery、crash/failure matrix 與 D0–D6 實施順序。
 - D1 僅允許純記憶體 conformance/crash injection；D2–D5 需等待 Storage Fabric/FsService backend contract，且必須另行核准 disposable isolated storage target。日用主機禁止實體儲存寫入、kernel/VM/hardware integration。
-- 此為規格凍結起點，不是 durable backend 實作；目前 in-memory models 不符合 production gate。W1.11 仍 PARTIAL / NEXT，FS-C2 繼續 BLOCKED。
+- 此為規格凍結起點，不是 durable backend 實作；目前 in-memory models 不符合 production gate。W1.11-G2 仍 OPEN / DEFERRED 至 W2.16。W1.11-G1 已於第二十一切片完成 read-only view/lock coverage audit；W1.12 現為唯一全域 NEXT，FS-C2 可於 W1.12 後先接 MockFsBackend。
 
 
 ### W1.11 第二十切片 — Transaction Record Schema / Hash-chain Conformance（2026-12-05）
@@ -227,3 +231,33 @@ PARTIAL / NEXT. No L5/kernel/VM/hardware tests; no commit/push.
 - Duplicate PREPARE 綁定原 owner/fencing epoch；新 owner 不可用同一 transaction ID 偷換 PREPARE，但仍可按規則以較高 epoch ABORT orphan PREPARE。Checkpoint prefix digest 納入擴充後的完整 record。
 - 注入 in-memory PREPARE/COMMIT append 後 response loss，驗證以同 transaction ID 重試可恢復同一終態且不重複 capacity projection。另以 white-box memory fault injection 驗證損毀 terminal tail fail-closed。合併指定 W1.11 純記憶體驗收：**100 passed in 0.15s**；selected `py_compile`、`git diff --check` 通過。
 - D1 純記憶體 reference-model acceptance 已 ACCEPTED；不代表 durable hash chain、fsync、storage-side fencing、真實 torn-write 或跨程序 replay。D2–D5 durable backend 尚未核准或實作；W1.11 仍 PARTIAL / NEXT；未 commit/push。
+
+
+### W1.11-G1 acceptance / W1.11-G2 dependency split（2026-12-05）
+
+- 新增 `research/RESMGR_FACADE_OWNERSHIP_AUDIT_2026-12-05.md`：AST inventory 顯示 8 個 public child compatibility properties 都回傳 allowlisted read-only views；所有 public non-property methods 均由 `_resmgr_locked` 或明確 parent-lock path 保護；手動鎖路徑的 callback/multi-tick work 在鎖外執行並重驗狀態。
+- 新增 `tests/test_resmgr_child_view_contract.py`，覆蓋 8 個 view 的代表性 mutation deny 與 detached result；合併指定 W1.11 pure-memory suite **109 passed in 0.16s**。
+- **W1.11-G1 ACCEPTED（軟體層）**：in-process ownership/lock/finalizer/child evidence/reconciliation contract 足以支援 W1.12 與之後 MockFsBackend integration。Python private reflection 不屬安全隔離。
+- **W1.11-G2 OPEN / DEFERRED**：production durable lease、storage-side fencing、WAL/fsync、cross-process authority、participant projection、crash recovery。依賴 W2.3/W2.12/W3 storage contracts，移至 W2.16 durable integration gate；不得宣稱已完成。
+- 修正原先 W1.11 ↔ W2 FS backend 的依賴循環：W2.3 不再等待 G2 durable backend，只等待 W1.12 後使用 MockFsBackend；W2.16 必須等待 G2。唯一全域 NEXT 改為 W1.12。
+
+
+### W1.12 B2 ABI Golden Compatibility K01–K05 ACCEPTED（2026-12-05）
+
+- 新增 tests/contract/test_abi_golden.py，以 literal golden fixtures 鎖定 72-byte GateCall、40-byte GateResult little-endian layout、ABI 2.1 與錯誤長度 fail-closed。
+- K02 凍結 FS=1 / OBJECT=2 / MEM=3 及各 service method IDs；K03 凍結 10 個 Rights bits；K04 凍結全部 17 個 MsError numeric values，驗證 code_of/from_code 雙向映射。
+- K05 驗證 runtime.contract / runtime.mainspace public exports、舊 Mainspace API、HandleTable、keyword/positional GateCall 與 Gate dispatch 呼叫形式。
+- 選定純記憶體 B2 regression：**74 passed in 0.14s**；py_compile、git diff --check 通過。
+- 排除會建立/寫入 host temporary directories 的測試、path-based FsService 測試、所有 tests/l5、namespace/mount/Landlock/seccomp、KVM/VM/Guest 與硬體測試。這是 Python software ABI acceptance，不是跨語言編譯客戶端或真實 kernel ABI 驗收。
+- W1.12 ACCEPTED；唯一 NEXT 改為 W1.13-B0 preflight audit。沒有修改任何 Gate ID、Method ID、Rights、MsError 或 wire fields；未 commit/push。
+
+
+### W1.13-B0 ACCEPTED and W1.13-B1 contract slice update（2026-12-05）
+
+- 新增 research/MAINSPACE_ENTRYPOINT_COMPATIBILITY_AUDIT_2026-12-05.md：100 modules / 160 local direct-import edges / 0 SCC / 0 AST parse errors；盤點 installed console script、python -m runtime、OS/Graph Supervisor、WireHost、全部 32 CLI commands 與 7 GET / 4 POST UI routes。
+- UI GET 查詢仍會建立 Supervisor；Supervisor 建構會建立 runtime root，還原 READY/DEGRADED 時可能建立 fs-sandbox、重建 in-memory Gate services。UI Handler 未找到 authentication/authorization middleware；雖預設 loopback，非 loopback exposure 前必須補 auth 與 CSRF/origin policy。
+- 新增 tests/test_entrypoint_import_contract.py、tests/wire/test_frame_contract.py、tests/wire/test_host_memory.py 與 tests/wire/test_host_path_ownership.py。WireHost.start 現在對既存 socket path fail-closed，bind 後記錄 device/inode，stop 只嘗試移除 identity 相符的 socket；mock 測試覆蓋，但 lstat/unlink 非原子，仍有狹窄 TOCTOU。in-memory socket double 驗證 dispatch/job binding/錯誤關閉；不建立真實 socket。Wire frame decoder 拒絕 trailing bytes、total length mismatch、payload length mismatch；合法 wire encoding 不變。
+- 選定 ABI/Mainspace/Policy/Handle/Mem/MockFsBackend/framing/entrypoint regression：**90 passed in 0.18s**；selected py_compile、git diff --check 通過。
+- B0 後續已依獨立核准的一次性 QEMU/KVM VM 完成真實 Unix socket/reconnect、跨程序 lock 與 entrypoint 驗收：15 passed，guest/QEMU exit 0；標準、執行紀錄、raw console、VM profile 與 hashes 見 `records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md`、`records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md`、`records/evidence/`。lstat/stat→unlink 仍非原子，stale lock recovery 未實作。
+- B1 static audit 發現 F1–F10，見 `research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md`。已完成 F1 GraphMetadataProvider/GraphRootLease Protocol、F6 root/shard strict validators、F10 shared canonical codec；獨立 acceptance standard 見 `records/W1_13_B1_CONTRACT_SLICE_ACCEPTANCE_STANDARD_2026-12-05.md`，實際 27 passed 見 `records/W1_13_B1_GRAPH_CONTRACT_SLICE_2026-12-05.md`。F2/F3/F4/F5/F7/F8/F9 已明確 disposition；B1 整體仍 OPEN，尚未拆包。
+- 下一步為 F3 bounded artifact-loading contract，然後 public API / plan / catalog / registry golden fixtures。B1 filesystem tests 需另行核准隔離 VM；B0 核准不延伸。未 commit/push。

@@ -78,7 +78,7 @@
 - 使用合成呼叫與純記憶體服務 fake 驗證語意。
 - 未知 syscall/API、非法 flag、指標範圍錯誤、超限 buffer 全部 fail-closed。
 - translator 不可自行實作 FS、Memory、Scheduler 等主空間語意。
-- 不在日用主機執行 seccomp unotify、ptrace、namespace 或真實 guest。
+- 不在日用主機執行 seccomp unotify、ptrace、namespace 或 Mainspace/translated guest；通用 Linux 測試 VM 仍須逐次明確核准且不得有裝置 passthrough。
 
 ### T3 — 跨 ISA 二進位翻譯整合
 
@@ -165,7 +165,7 @@
 
 允許：靜態分析、文件、編譯、純函式測試、純記憶體 fake/mock、synthetic/replay、唯讀觀察既有資料。
 
-禁止：真實 guest/KVM、namespace/mount/Landlock/seccomp kernel integration、device node/ioctl、GPU/DRM/audio/display backend、DMA、VFIO、firmware/driver 修改、實體磁碟寫入、任何可能改變硬體狀態的測試。
+禁止：Mainspace/translated guest、Mainspace KVM API/核心整合、namespace/mount/Landlock/seccomp kernel integration、device node/ioctl、GPU/DRM/audio/display backend、DMA、VFIO、firmware/driver 修改、實體磁碟寫入、任何可能改變硬體狀態的測試。通用 Linux VM 僅能作為隔離測試工具，且每次須另行明確核准；B0 的一次性核准不延伸到本計畫其他工作包。
 
 ### 未來獨立 VM
 

@@ -54,7 +54,7 @@
 
 - 日用主機是受保護的開發與觀察平台，不是實驗設備。
 - 允許靜態閱讀、文件、編譯、純函式、純記憶體模型、mock syscall boundary、synthetic/replay 測試。
-- 禁止在日用主機執行真實 Guest、KVM、VFIO、namespace/mount/Landlock/seccomp kernel integration、device node/ioctl、GPU/DRM、實體音訊/顯示、DMA、firmware/driver 修改、實體磁碟寫入或破壞性儲存操作。
+- 禁止在日用主機執行 Mainspace/translated Guest、Mainspace KVM API/核心整合、VFIO、namespace/mount/Landlock/seccomp kernel integration、device node/ioctl、GPU/DRM、實體音訊/顯示、DMA、firmware/driver 修改、實體磁碟寫入或破壞性儲存操作。通用 Linux VM 僅可作為軟體測試隔離層，且每次須另行明確核准、一次性映像、資源上限、無網路/host share/硬體 passthrough；B0 核准不延伸到其他工作包。
 - 不得執行 tests/l5；不得用未篩選的全測試命令。
 - VM 不等於零風險。任何 VM kernel integration 都需要獨立核准、一次性映像、CPU/RAM/IO/process/time 上限、無硬體 passthrough。
 - T6 實體硬體 Bring-up 必須使用另行指定的專用實驗設備，且需要新的明確核准；本計畫不授權啟動。
@@ -127,11 +127,11 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W1.6 | B2.5 bounded Job drain/revocation | IMPLEMENTED + TESTED | shutdown/race regression |
 | W1.7 | B2.6 fail-closed Policy/Gate enforcement | IMPLEMENTED + TESTED | 未知 policy/exception 持續 fail closed |
 | W1.8 | B2.7 service finalizer/MemService accounting | IMPLEMENTED + TESTED | accounting reconciliation |
-| W1.9 | B2.8 synchronization/race/fault tests | PARTIAL/TESTED（第一輪完成） | ResMgr child-manager/跨程序/ABI golden 尚有缺口 |
+| W1.9 | B2.8 synchronization/race/fault tests | PARTIAL（in-process G1 ACCEPTED；durable G2 DEFERRED） | Mainspace/Handle/Policy/Mem concurrency first pass and ResMgr G1 facade audit accepted; production cross-process authority moved to W2.16 G2 gate |
 | W1.10 | B2.9 OPEN rollback / B2.10 least privilege / B2.11 callback lock boundary / B2.12 bounded FS I/O | IMPLEMENTED + TESTED（指定軟體測試） | 不代表 FS path boundary 安全 |
-| W1.11 | ResMgr child-manager ownership、callback 外移、lock order、跨程序協定 | PARTIAL / NEXT | 已完成第十七／十八切片：Snapshot/GC/Update/Migration 的 immutable in-process operation history、自動 observation adapters 與 ResMgr automatic reconciliation；另可讀取外部提供的 in-memory transaction journal，先驗證完整 replay/fencing，再自動比對 operation binding 與 PREPARE/COMMIT/ABORT phase。補償必須同時證明原 effect 與反向 effect；仍缺 accounting mutation 經 transaction coordinator 的統一提交、durable/process-shared authority、WAL/fsync、storage-side fencing、torn-write/uncertain-commit recovery、跨崩潰原子交易與自動修復。第十九切片擴充跨四個子系統的 missing/payload/orphan/compensation 故障矩陣，合併指定 W1.11 純記憶體驗收 100 passed；另新增 `docs/RESMGR_DURABLE_OPERATION_AUTHORITY_CONTRACT.md`，凍結 D0–D6 的 durable authority 契約與硬體安全放行順序。第二十切片完成 D1（純記憶體 reference-model acceptance）：in-memory TransactionRecord 加入 schema/owner/previous digest/record digest，逐資源 hash chain 與 replay 驗證，checkpoint prefix 同步綁定；並注入 in-memory PREPARE/COMMIT append 後 response loss，驗證同 transaction ID retry 不重複序號或容量投影；並以白箱 memory fault injection 驗證損毀 terminal tail 會 fail-closed；合併指定 W1.11 純記憶體驗收更新為 100 passed。D1 僅代表 in-memory model accepted；D2–D5 durable backend 尚未核准或實作。這些模型與規格不代表 durability 或跨程序安全。
-| W1.12 | B2 ABI golden compatibility K01–K05 | OPEN | Gate bytes/IDs/rights/errors/legacy callers 全部固定 |
-| W1.13 | Module extraction B0–B7 | DEFERRED | 僅在 W1.9–W1.12、依賴圖與相容測試完成後，按批拆分；不可大規模搬檔 |
+| W1.11 | ResMgr child-manager ownership、callback 外移、lock order、跨程序協定 | PARTIAL（G1 ACCEPTED；G2 DEFERRED 至 W2 durable backend） | **G1 in-process ownership/lock/finalizer gate 已接受**：8 個 child views allowlist/read-only、AST lock coverage audit、Migration/Scrubber/Update callback boundary、shared lifecycle、四個 child history adapters、optional transaction journal read-only adapter；合併指定純記憶體驗收 109 passed。**G2 production durable authority 未實作**：durable lease/epoch、storage-side fencing、WAL/fsync、跨程序共享、torn-write/uncertain-commit recovery、durable checkpoint 與 participant atomic projection；其實作依賴 W2 FS/Storage backend，移至 W2.16 durable integration gate，不再反向阻塞 W2.3 mock/backend interface。D0/D1 contract/reference model 已 ACCEPTED，非 production durability。
+| W1.12 | B2 ABI golden compatibility K01–K05 | ACCEPTED（74 selected pure-memory tests） | Literal GateCall/GateResult bytes, Gate/Method IDs, all rights bits, all MsError codes and legacy public caller forms frozen; see W1_12 record |
+| W1.13 | Module extraction B0–B7 | NEXT（B0 ACCEPTED；B1 F1/F6/F10 contract slice ACCEPTED；B1 residual closure NEXT） | B0: 15 real socket/reconnect/lock/entrypoint tests passed in one disposable QEMU/KVM VM; B1 F1/F6/F10 accepted against `records/W1_13_B1_CONTRACT_SLICE_ACCEPTANCE_STANDARD_2026-12-05.md` with 27 pure-memory/import/contract tests; execution in `records/W1_13_B1_GRAPH_CONTRACT_SLICE_2026-12-05.md`; F2–F10 dispositions in `records/W1_13_B1_RISK_DISPOSITION_2026-12-05.md`; next close bounded artifact loading (F3), then complete serializer/public API golden vectors; B1 filesystem integration needs separate VM approval; W1.11-G2 remains W2.16 gate |
 | W1.14 | G0 Mainspace ownership audit / FS Object / lock-order follow-up | PARTIAL | 完成跨程序 ownership、callback、path-level lock 與 lifecycle owner 清單 |
 
 > **既有實作先於契約凍結的注意事項：** SF2–SF4 的純記憶體 planner/reservation/migration simulator 已存在，但 SF1 domain schema 仍標為 SPECIFIED。這些程式先視為可用原型；W2.8 必須核對 schema/version/UNKNOWN provenance，W2.9–W2.11 才能完成正式契約對齊與 ACCEPTED，不可因程式已存在而跳過 SF1。
@@ -142,7 +142,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 |---|---|---|---|
 | W2.1 | FS-C0 RootCapability/FileDescription/backend contract | SPECIFIED | finalizer owner、錯誤表、鎖序與 injection API 審查 |
 | W2.2 | FS-C1 pure in-memory MockFsBackend | IMPLEMENTED + TESTED（9 focused tests） | 僅 mock；不得宣稱 OS FS 安全 |
-| W2.3 | FS-C2 FsService backend injection | BLOCKED / NEXT | 先解決 W1.11 finalizer ownership/lock order；PathBased backend 僅相容層 |
+| W2.3 | FS-C2 FsService backend injection | READY AFTER W1.13-B0 FS boundary review | W1.11-G1 ownership/finalizer/lock gate and W1.12 ABI gate accepted; start with MockFsBackend, PathBased backend remains compatibility-only; no durable cross-process claim |
 | W2.4 | FS-C3 aggregate quota reservation ledger | NOT STARTED | concurrent reserve/commit/release、rollback、idempotency |
 | W2.5 | FS-C4 LinuxOpenAt2Backend code + mock syscall contract | DEFERRED | 僅在安全審查後寫程式；日用主機不做真實 syscall/kernel test |
 | W2.6 | FS-C5 disposable VM kernel validation | BLOCKED / approval required | 新核准、一次性 VM、無 passthrough |
@@ -155,7 +155,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W2.13 | SF6 read-only device observation contract | SPECIFIED / GATED | 僅 fixture；真實觀測需逐來源核准 |
 | W2.14 | SF7 ordinary/expert storage UI model | SPECIFIED | 等 Presentation Window/Accessibility contracts |
 | W2.15 | SF8 disposable VM storage validation | BLOCKED / approval required | 禁止接近日用主機實體磁碟 |
-| W2.16 | 多裝置 CAS、durability、flush/barrier、snapshot/COW/replica integration | NOT STARTED | 依 W2.12 與 W3 CAS/Registry contract；先虛擬後端 |
+| W2.16 | 多裝置 CAS、durability、flush/barrier、snapshot/COW/replica integration | NOT STARTED / G2 GATE | 依 W2.3、W2.12、W3 CAS/Registry contract，並完成 W1.11-G2 durable lease/WAL/storage-side fencing/recovery；先虛擬後端，再獨立核准 disposable target |
 | W2.17 | Memory Manager software contracts（六個 memory pools、reserve/commit、overcommit、reclaim ladder、zram/swap projection、OOM/freeze、latency-critical） | IMPLEMENTED + TESTED（軟體模型） | 對照 design/06-memory；不得宣稱 cgroup/kernel reclaim、真實 swap/zram 裝置或 VM balloon 已整合 |
 | W2.18 | Memory/Resource Fabric integration（ResMgr accounting、CPU/RAM/IO budget、memory pressure/PSI、reclaim decision trace） | PARTIAL | 依 W1.11 ResMgr ownership 與 W4 resource decision pipeline；host metrics 只可走核准來源 |
 | W2.19 | Hardware health/telemetry source policy（PSI、hwmon、EDAC、SMART/NVMe、DAMON、provenance/freshness/confidence） | PARTIAL / GATED | fixture-first；live sysfs/SMART/DAMON 來源逐項核准，未知值保持 UNKNOWN |
@@ -262,20 +262,22 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 
 ## 4. 現在真正的下一步（全專案只允許一個主工作包）
 
-**NEXT = W1.11：ResMgr child-manager ownership / callback / lock-order contract closure（第二十切片後仍未完成）。**
+**NEXT = W1.13-B1：bounded artifact-loading contract (F3), followed by full public API/plan/catalog/registry golden compatibility fixtures.** B0 is ACCEPTED (15 disposable-VM tests). B1 static audit is complete; F1/F6/F10 contract slice is ACCEPTED against `records/W1_13_B1_CONTRACT_SLICE_ACCEPTANCE_STANDARD_2026-12-05.md` with 27 selected pure-memory/import/contract tests (`records/W1_13_B1_GRAPH_CONTRACT_SLICE_2026-12-05.md`). F2/F3/F4/F5/F7/F8/F9 dispositions are explicit in `records/W1_13_B1_RISK_DISPOSITION_2026-12-05.md`. Do not move modules yet. Preserve legacy OS Supervisor and separate in-process GraphApplicationSupervisor entrypoints. B1 filesystem tests require separate VM approval; B0 authorization does not extend. W1.11-G2 remains a separate W2.16 durable gate.
 
 理由：
 1. B2.11 已把部分 callback 移出 ResMgr 全域鎖；Migration 自訂 copier 仍被 facade 拒絕，直到安全的 staged-copy/commit 協定成立。
-2. 子管理器公開屬性已改為 detached read-only views；第十五切片建立共用 operation lifecycle，第十六切片建立 read-only reconciliation contract，第十七切片完成 Snapshot/GC/Update/Migration 的 in-process history adapters 與自動對帳；但 transaction journal 自動連接、durable operation authority、跨 child record 與 parent accounting 的崩潰後對帳、跨程序重試冪等仍未完成，不能據此放行 B3。
-3. FS-C2 的 FileDescription finalizer/backend injection 依賴清楚的生命週期 owner 與鎖序，因此被 W1.11 阻擋。
+2. W1.11-G1 已完成：8 個 child views read-only/detached、callback/lock boundary、shared lifecycle、四個 child history adapters、optional transaction journal read-only adapter；selected pure-memory suite 109 passed。W1.11-G2 durable operation authority 尚未實作，轉列 W2.16 前置 gate。
+3. FS-C2 的 FileDescription finalizer/backend injection 所需 in-process owner/lock gate（W1.11-G1）已接受；W1.12 已完成；W2.3 可在 W1.13 的相關 FS 邊界審查後接 MockFsBackend。G2 durable authority 不阻擋 mock/backend interface，但 W2.16 真正 durability integration 必須等待 G2。
 4. W1.12 ABI golden tests 是 W1 放行的另一個必要條件；可在 W1.11 設計完成後同波次處理，但不得跳過。
-5. Lease/fencing、transaction journal 與 checkpoint/recovery 目前只有純記憶體參考模型；第十八切片已可讀取外部 in-memory transaction journal 並自動驗證 phase/payload/fencing，但 accounting mutation 尚未統一經 transaction coordinator，所有 evidence/ledger 仍不 durable/process-shared；production durable authority、WAL/fsync、storage-side fencing、torn-write 與 uncertain-commit recovery 仍是 W1.11 放行門檻。
+5. Lease/fencing、transaction journal 與 checkpoint/recovery 的 D0/D1 純記憶體 contract/model 已接受；production durable authority、WAL/fsync、storage-side fencing、torn-write 與 uncertain-commit recovery 不在 W1.12 前置路徑，明確移至 W1.11-G2 / W2.16，避免 W1 等待 W2 backend、W2 又等待 W1 的循環依賴。
 6. 模組拆分 B0–B7 必須等待這些契約與依賴證據，不可先搬檔再補規格。
 
-**W1.11 完成後順序：**
-- W1.12 B2 ABI golden compatibility + W1.9 剩餘 concurrency/fault matrix。
+**W1.11-G1 接受後的順序：**
+- W1.12 B2 ABI golden compatibility K01–K05 已 ACCEPTED（74 selected pure-memory tests）。
+- W1.13-B0 已 ACCEPT：一次性 QEMU/KVM VM 中 15 項真實 socket/reconnect/跨程序 lock/entrypoint tests 全數通過。逐項驗收依據、資源限制、禁止範圍、原始 console 與雜湊見 `records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md`、`records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md` 與 `records/evidence/`。已知 lstat/stat→unlink 非原子與 stale lock recovery 未實作，未被宣稱解決。下一步 B1。
 - W1.13 按 B0→B1→B2→B3→B4→B5→B6→B7 的已審查批次拆分；若某批依賴未滿足就停在該批，不整批一次搬移。
-- W2.1–W2.4 FS backend integration + quota；Storage SF1–SF5 按契約/測試補強，可與 FS 純軟體工作在依賴允許時平行。
+- W2.1–W2.4 FS backend interface + quota；W2.3 可先使用 MockFsBackend，PathBased 僅相容層。
+- W1.11-G2 durable authority 在 W2.16 前置條件滿足後重新啟動；須完成 durable lease/WAL/storage-side fencing/participant projection/recovery，才可放行真實 durability 與跨程序共享。
 - W3.5 Graph/Handle/Capability trust binding，再進 loader/process isolation。
 - W4.9 Presentation P6b，接著 Window/Theme/Accessibility/Input/Audio fake stream。
 - W5.1 Unified AI U0 完整來源稽核；U1 補強後依序 U2→U3→U4→U5→U6→U7→U8。
@@ -294,8 +296,19 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md | W0.1–W0.2、W7.4–W7.5、W8 | A 級政策細節、E0–E3 分級與安全驗收；M0 仍未完成 |
 | IMPLEMENTATION_DEPENDENCY_MAP.md | W0.3、所有波次依賴 | 六類依賴的證據地圖；不得自行排程 |
 | MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md | W1.1、W1.11–W1.13 | B0–B7 拆分細節；未放行前不做 broad extraction |
+| research/MAINSPACE_ENTRYPOINT_COMPATIBILITY_AUDIT_2026-12-05.md | W1.13-B0 | Entrypoint/import/CLI/UI side-effect inventory and B0 residual gate |
+| research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md | W1.13-B1 | Graph/CAS/Registry/GraphSupervisor importer, schema, lease/GC and extraction-risk inventory |
+| records/W1_13_B1_RISK_DISPOSITION_2026-12-05.md | W1.13-B1 | F1–F10 risk decisions and pre-extraction conditions |
+| records/W1_13_B1_CONTRACT_SLICE_ACCEPTANCE_STANDARD_2026-12-05.md | W1.13-B1 | Normative F1/F6/F10 contract-slice acceptance invariants and pass/fail rules |
+| records/W1_13_B1_GRAPH_CONTRACT_SLICE_2026-12-05.md | W1.13-B1 | Exact test command, 27-pass result, changes and residual blockers |
+| records/W1_13_B0_ENTRYPOINT_PREFLIGHT_2026-12-05.md | W1.13-B0 | Static preflight and pure-memory framing acceptance; B0 closure evidence is linked below |
+| records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md | W1.13-B0 | Normative acceptance basis, invariant-by-invariant pass/fail and VM containment profile |
+| records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md | W1.13-B0 | Accepted 15-test VM execution evidence, residual limitations and B1 handoff |
+| records/evidence/W1_13_B0_VM_CONSOLE_2026-12-05.log | W1.13-B0 | Raw guest console output with pytest result and guest poweroff |
+| records/evidence/W1_13_B0_VM_PROFILE_2026-12-05.txt | W1.13-B0 | Exact QEMU invocation, resource limits and kernel/initramfs hashes |
 | MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md | W1.2–W1.10、W1.12 | B2 契約、ownership、handle、policy、lifecycle 細節 |
 | MAINSPACE_B2_REGRESSION_MATRIX.md | W1.2–W1.12 | B2 測試案例與 release gate |
+| records/W1_12_ABI_GOLDEN_COMPATIBILITY_2026-12-05.md | W1.12 | K01–K05 golden bytes/IDs/rights/errors/legacy callers acceptance |
 | MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md | W2.1–W2.6 | FS-C0–C5 技術設計與 VM 限制 |
 | MAINSPACE_STORAGE_FABRIC_PLAN.md | W2.7–W2.16 | SF0–SF8 技術細節；SF2–SF4 已有實作 |
 | MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md | W6.1–W6.15 | T0–T7 技術細節與安全 gate |
@@ -316,6 +329,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | research/MAINSPACE_STORAGE_FABRIC_SF0_AUDIT_2026-12-05.md | W2.7 | SF0 靜態盤點證據 |
 | research/MAINSPACE_FS_OBJECT_SERVICE_AUDIT_2026-12-05.md | W1.10–W2.3 | FS/Object 現況證據 |
 | research/RESMGR_LOCK_ORDER_AUDIT_2026-12-05.md | W1.11 | ResMgr lock/callback 證據 |
+| research/RESMGR_FACADE_OWNERSHIP_AUDIT_2026-12-05.md | W1.11-G1 | 8 個 child views、AST lock coverage 與 G1 acceptance evidence |
 | research/MAINSPACE_STATIC_IMPORT_MAP_2026-12-05.md | W0.3、W1.13 | import/data/lifecycle 邊界證據 |
 | research/unified_ai/SOURCE_MANIFEST.md | W5.1 | 原版來源 commit/path 清單 |
 | records/ | 對應所有工作包 | 唯一完成事實與驗收證據，不另立計畫 |
@@ -415,4 +429,4 @@ design/13-roadmap.md 保留原始產品方向，但它不是目前實作順序�
 
 ## 10. 本次整併紀錄
 
-本次只統一計畫權威與排序、建立文件登錄表及跨系統驗收清單；不刪除子計畫、不搬移 runtime、不執行測試或硬體操作。既有工作包狀態依截至 2026-12-05 的文件與紀錄整理，遇到舊文件狀態衝突時以本表的明確證據與成熟度標籤為準，後續須逐項核對。
+初始整併時只統一計畫權威與排序、建立文件登錄表及跨系統驗收清單；該次沒有刪除子計畫、搬移 runtime 或執行測試/硬體操作。後續工作包的實際變更與驗收另由對應 records/research 證據記錄；遇到舊文件狀態衝突時以本表的明確證據與成熟度標籤為準。

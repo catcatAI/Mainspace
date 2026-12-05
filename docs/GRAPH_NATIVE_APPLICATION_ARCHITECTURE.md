@@ -112,9 +112,11 @@ and a rights set. The runtime rejects nodes outside those sets, unknown/stale/
 forged handles, and calls without call/execute rights.
 
 For lazy bindings, the runtime fetches the node's artifact from CAS only on the
-first call, verifies SHA-256 against the pinned node content hash, then invokes
-an application-supplied factory. A lock ensures concurrent first calls share
-one load. The engineering calculator stores Python source descriptors in CAS;
+first call through the bounded `BoundedBlobReader.get_bounded()` contract.
+The default artifact content ceiling is 64 MiB (callers may select a smaller or
+larger explicit ceiling); raw blobs and legacy chunk-manifest v0 content are
+hash-verified, and manifest metadata is capped at 1 MiB. A lock ensures
+concurrent first calls share one load. The engineering calculator stores Python source descriptors in CAS;
 its factory maps verified descriptors to already-imported functions. It does
 not execute source bytes from CAS. This validates demand loading and content
 integrity, not arbitrary binary loading or code sandboxing.

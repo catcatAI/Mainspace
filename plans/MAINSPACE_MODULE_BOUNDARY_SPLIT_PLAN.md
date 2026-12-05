@@ -3,7 +3,7 @@
 
 > **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
 
-**Status:** Proposal only. No broad package extraction is authorized until the corresponding dependency batch is audited and its compatibility tests exist.
+**Status:** Proposal only; W1.13-B0 accepted. No B1+ package extraction is authorized until the corresponding dependency batch is audited, risks are dispositioned and compatibility tests exist.
 
 ## 1. Target package boundaries
 
@@ -67,7 +67,7 @@ This is a target map, not an immediate directory move. Existing public import pa
 | Batch | Scope | Required upstream audit | Compatibility rule | Exit gate |
 |---|---|---|---|---|
 | B0 | Preserve public entrypoints | CLI, UI, tests, __main__, import map | runtime.supervisor.Supervisor remains stable | Import tests + wire reconnect + lock ownership tests |
-| B1 | Graph-native modules | Graph/CAS/Registry/GraphSupervisor imports, CAS data formats, lease/GC lifecycle | GraphSupervisor has distinct module/package; no OS Supervisor replacement | Graph/CAS/Registry/Supervisor tests |
+| B1 | Graph-native modules | Graph/CAS/Registry/GraphSupervisor imports, CAS data formats, lease/GC lifecycle | GraphSupervisor has distinct module/package; no OS Supervisor replacement | Graph/CAS/Registry/Supervisor tests; static audit recorded, B1 exit still OPEN |
 | B2 | Mainspace core vs Gate services | Handle/Object/Job/Policy/Sticky ownership, handler closures, revocation | Existing Gate IDs, method IDs, rights bits and error codes stay compatible | Scoped object ownership, cross-job refs, handle acquire/release drain, policy enforcement, MemService accounting, concurrency and negative-permission tests |
 | B3 | Resource Manager decomposition | ResMgr callbacks, accounting ownership, events, file persistence | ResMgr facade preserves existing public methods and result schemas | AccountingPort: reservation IDs/leases, idempotent release, P→U commit/revert, callback failure propagation, concurrency and recovery tests |
 | B4 | Presentation | DisplayBroker/InputRouter/WineDisplay boundaries, new Presentation contracts | Pure contracts/scene/audio cannot import device backends | CPU/mock tests only |
@@ -101,13 +101,20 @@ This is a target map, not an immediate directory move. Existing public import pa
 
 ## 5. Next batch
 
-Continue G0 with:
-1. Complete AccountingPort design and test callback failure / concurrent reservation behavior.
-2. Continue B2.8 synchronization and race/fault tests; contract and matrix are in plans/MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md and plans/MAINSPACE_B2_REGRESSION_MATRIX.md.
-3. UI endpoint and CLI command-to-service map, including read-only endpoint side effects.
-4. Define RuntimeLifecycle + versioned persistence/recovery contract before any Supervisor package extraction.
+The unique master plan now declares W1.13-B1 as NEXT. The static audit and F1–F10 risk dispositions are recorded in `research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md` and `records/W1_13_B1_RISK_DISPOSITION_2026-12-05.md`. The F1/F6/F10 contract slice is ACCEPTED with 27 pure-memory/import/contract tests; see its separate standard and execution record.
 
-Only after these four are complete should B2/B3/B6 package extraction begin.
+1. Complete F3 bounded artifact reads for raw and chunk-manifest content, including aggregate limits and digest/size/chunk validation.
+2. Add broader GraphSnapshot, ExecutionPlan, catalog and registry golden compatibility fixtures; the canonical JSON byte/hash vector is already frozen.
+3. Author and review filesystem integration tests for catalog publication/pinning, Registry handoff, CAS leases, flock/fsync/rename and GC reachability.
+4. Obtain separate approval for a disposable isolated target before executing B1 filesystem integration tests. The B0 VM approval is not reusable for B1.
+5. Only after these gates pass, extract one bounded Graph-native submodule while preserving old import facades and the distinct OS Supervisor entrypoint.
+
+The following G0 items remain prerequisites for later B2/B3/B6 extraction; they do not supersede the current B1 NEXT:
+
+- Complete AccountingPort design and test callback failure / concurrent reservation behavior.
+- Continue B2.8 synchronization and race/fault tests; contract and matrix are in plans/MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md and plans/MAINSPACE_B2_REGRESSION_MATRIX.md.
+- Retain the UI endpoint and CLI command-to-service map, including read-only endpoint side effects.
+- Define RuntimeLifecycle + versioned persistence/recovery contract before OS Supervisor package extraction.
 
 
 ### G0-B follow-up — ResMgr lock-order audit (2026-12-05)
@@ -129,3 +136,37 @@ Only after these four are complete should B2/B3/B6 package extraction begin.
 ### FS capability boundary next phase
 
 The next FS sequence is specified in plans/MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md: RootCapability + FileDescription + injected backend; MockFsBackend first; compatibility path backend isolated; quota reservation ledger; Linux openat2 implementation reserved for a separately approved disposable VM. B2.12 remains bounded path-based I/O and is not a security boundary.
+
+
+### W1.13-B0 preflight update (2026-12-05)
+
+Static preflight is recorded in
+research/MAINSPACE_ENTRYPOINT_COMPATIBILITY_AUDIT_2026-12-05.md:
+
+- 100 modules / 160 direct local import edges / 0 SCC / 0 parse errors across
+  runtime, applications and ui.
+- Installed console script, python -m runtime, legacy OS Supervisor,
+  GraphApplicationSupervisor, WireHost and all 32 CLI command handlers mapped.
+- Seven GET and four POST UI routes mapped. Query endpoints instantiate a new
+  Supervisor; constructor creates the runtime root, and restoring READY or
+  DEGRADED may create fs-sandbox and re-register Gate services. No auth layer
+  was found in the UI Handler; non-loopback exposure is not acceptable without
+  explicit authentication and CSRF/origin controls.
+- Pure-memory framing tests now verify exact total/payload lengths and reject
+  malformed frames; an in-memory socket double verifies WireHost dispatch,
+  bound job identity and close-on-malformed-frame behavior. Valid encoding is
+  unchanged.
+
+Selected import/framing/dispatch/socket-path ownership/B2 regression passed
+90 tests. WireHost start now refuses an existing path; after bind it records
+socket device/inode identity and stop only unlinks a matching path. Mocked tests
+cover the guard, but lstat/unlink is not atomic and still has a narrow TOCTOU
+race. B0 ACCEPTED (2026-12-05): all 15 real socket/reconnect/lock/entrypoint tests
+passed in one disposable QEMU/KVM VM. Normative criteria and execution
+artifacts are recorded in
+`records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md`,
+`records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md` and
+`records/evidence/`. The lstat/stat-to-unlink check remains non-atomic and
+does not prove TOCTOU freedom; stale-lock recovery and W1.11-G2 remain open.
+NEXT: B1 Graph-native boundary audit. Preserve the legacy OS Supervisor and
+separate GraphApplicationSupervisor entrypoints.

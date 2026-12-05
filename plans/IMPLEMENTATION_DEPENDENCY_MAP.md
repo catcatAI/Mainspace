@@ -168,3 +168,51 @@ W1.11 pure-memory regression set: **100 passed**. Corrupted terminal-tail
 memory injection is rejected rather than skipped; it is not a real torn-write test. D1 is ACCEPTED for the pure-memory reference model only; D2+ stay blocked on
 Storage Fabric/FsService backend contracts and separate disposable-target
 approval.
+
+
+### W1.11 dependency-gate split (2026-12-05)
+
+To remove a dependency cycle, W1.11 is split into two explicit gates:
+
+- **W1.11-G1 — in-process ownership/lock/finalizer contract: ACCEPTED.**
+  Eight read-only child views, callback/lock boundaries, lifecycle authority,
+  child history adapters, transaction reconciliation adapter and pure-memory
+  conformance are covered by the facade audit and 109 selected tests. W1.12
+  may proceed; W2.3 may proceed after W1.12 using MockFsBackend.
+- **W1.11-G2 — production durable cross-process authority: OPEN / DEFERRED.**
+  Durable lease/fencing, WAL, storage-side epoch enforcement, participant
+  projections and crash recovery are completed with W2.16 after W2.3/W2.12/W3
+  storage contracts exist and separate disposable-target approval is granted.
+
+This is a dependency correction, not a relaxation of durability requirements:
+W2.16 and any production cross-process claims remain blocked until G2 passes.
+
+
+### W1.12 ABI compatibility acceptance / W1.13 preflight handoff (2026-12-05)
+
+W1.12 K01–K05 are ACCEPTED by literal byte fixtures and frozen numeric
+assignments. The selected pure-memory B2 regression passed 74 tests. This
+freezes the existing Python-level Gate ABI and legacy caller surface; it does
+not establish a compiled foreign-language ABI or a kernel boundary.
+
+The next work is W1.13-B0: inventory public entrypoints, importers, dynamic
+imports, CLI commands, UI endpoints, service ownership and lifecycle/lock
+edges. No package extraction is permitted until the affected batch has its
+own compatibility tests. W1.11-G2 durable cross-process authority remains a
+separate W2.16 gate and must not be claimed as satisfied by W1.12.
+
+
+### W1.13-B0 acceptance evidence and B1 handoff
+
+Static entrypoint/CLI/UI preflight is complete: 100 local modules, 160 direct
+import edges, no AST SCCs; 32 CLI handlers and 11 UI routes are inventoried.
+Pure-memory framing now rejects malformed total/payload lengths, and the
+combined selected ABI/Mainspace/Policy/Handle/Mem/MockFsBackend/framing/
+dispatch/entrypoint/socket-path ownership suite passed 90 tests.
+
+B0 is ACCEPTED: 15 real socket/reconnect/lock/entrypoint tests passed in one disposable QEMU/KVM VM run. The normative basis, invariant-by-invariant pass criteria, containment profile, prohibited scope, raw console evidence and hashes are in `records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md`, `records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md` and `records/evidence/`. The lstat/stat-to-unlink interval remains non-atomic and is not accepted as race-free; stale lock recovery and W1.11-G2 remain open.
+
+W1.13-B1 static audit is recorded in `research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md`: follow-up AST inventory covered 224 source files; direct importers/public exports, graph-catalog/CAS-root/application-registry/chunk-manifest formats, lease/GC and lock ownership were mapped. F1/F6/F10 contract slice is ACCEPTED against `records/W1_13_B1_CONTRACT_SLICE_ACCEPTANCE_STANDARD_2026-12-05.md` with 27 selected pure-memory/import/contract tests (`records/W1_13_B1_GRAPH_CONTRACT_SLICE_2026-12-05.md`). F2–F10 dispositions are in `records/W1_13_B1_RISK_DISPOSITION_2026-12-05.md`. No package/import-path extraction or filesystem integration test was performed. B1 NEXT is F3 bounded artifact-loading contract, followed by full public API/plan/catalog/registry golden fixtures. B1 filesystem integration requires a separately approved isolated target; B0 VM authorization does not extend to B1. No L5 or hardware work is authorized by B0.
+The UI query endpoints also construct Supervisor instances and can create
+runtime-root/fs-sandbox paths; UI Handler has no authentication layer and must
+not be exposed beyond loopback before auth and CSRF/origin controls exist.

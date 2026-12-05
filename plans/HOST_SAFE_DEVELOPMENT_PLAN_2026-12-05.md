@@ -29,7 +29,7 @@
 | 級別 | 環境 | 可做事項 | 禁止事項 |
 |---|---|---|---|
 | E0 | 純軟體單元測試 | mock、純函式、狀態機、資源帳本、契約測試 | 直接讀寫實體裝置 |
-| E1 | 虛擬硬體 | QEMU TCG 等軟體模擬、專案專屬虛擬磁碟、虛擬 CPU/RAM/GPU/顯示/網路模型 | KVM/VFIO passthrough、USB/PCI/GPU/磁碟直通 |
+| E1 | 虛擬硬體 | QEMU TCG 預設；QEMU/KVM CPU acceleration 僅在逐次明確核准後使用；專案專屬虛擬磁碟、虛擬 CPU/RAM/GPU/顯示/網路模型 | VFIO/實體裝置 passthrough、USB/PCI/GPU/磁碟直通 |
 | E2 | 唯讀觀測 | 僅讀取核准清單中的被動系統資訊 | 主動硬體探測、裝置 ioctl、寫入型 sysfs、debugfs、SMART/NVMe 指令型測試 |
 | E3 | 實體硬體控制 | **本主機不開放** | 驅動載入、韌體更新、DMA、PCI reset、電源管理、裝置初始化、實體磁碟寫入等全部禁止 |
 
@@ -114,7 +114,7 @@ E1 的虛擬機本身仍會消耗主機資源，因此必須限制 CPU、RAM、�
 
 ### E1 VM 預設限制
 
-- 優先使用 QEMU TCG 軟體模擬，不依賴 KVM。
+- 預設使用 QEMU TCG 軟體模擬；若需 QEMU/KVM CPU acceleration，必須對該次 VM 取得獨立明確核准。這不授權 Mainspace KVM API、L5 guest 或裝置 passthrough。
 - 不啟用 PCI、GPU、USB、NVMe、block device passthrough。
 - 不共享主機敏感目錄；不共享剪貼簿；不使用 host device mapping。
 - 虛擬磁碟放在專案專屬目錄，使用可丟棄映像與快照。
@@ -234,10 +234,10 @@ E2 不是任意讀取主機，而是明確的資料契約：
 - [x] 已確認 `runtime/sensors.py` 的預設路徑會讀取真實 sysfs；`tests/test_sensors.py` 含 host-path 測試，應改用 fixture。
 - [x] 已確認 `runtime/selfcheck.py` 會讀取部分 `/sys`、`/proc` 並列舉 `/dev/dri`；目前未見它開啟 DRM 裝置節點。
 - [x] 已標出 L5 namespace、seccomp、Landlock 的主動核心介面；這些不是實體硬體控制，但測試仍應留在隔離環境。
-- [ ] 尚未執行任何 sensor smoke、KVM probe、KVM guest、privileged namespace 測試或硬體命令。
+- [ ] 尚未執行 sensor smoke、Mainspace KVM probe/guest、privileged namespace 測試或硬體命令。另有一次經獨立核准的通用 Linux QEMU/KVM B0 測試 VM（無網路、無磁碟、無共享目錄、無硬體 passthrough），其範圍與證據見第 20 節；它不是 Mainspace KVM/L5 guest 整合。
 - [ ] 尚未核准任何 E2 唯讀來源；所有 sysfs 候選仍需逐項語意審查。
 
-本輪只新增盤點文件與執行記錄，沒有修改 runtime、測試程式或主機設定。M0 不得標成完成。
+該段記錄的是 M0 初始盤點當時的範圍；後續 B0 通用 Linux VM 是另行核准的一次性測試，並未修改 runtime、主機設定或實體裝置。M0 仍不得標成完成。
 
 
 ## 14. 執行記錄（2026-12-05，測試隔離）
@@ -613,3 +613,19 @@ KVM、namespace、mount、Landlock 核心整合、裝置節點或硬體測試。
   invoked by these new components.
 - Combined focused validation: 148 passed, including existing display/input
   software suites. Full suite and all hardware integration remain deferred.
+
+## 20. B0 一次性通用 Linux VM 核准例外（2026-12-05）
+
+本節記錄一次已完成的特定核准，不改變 A 級日用主機保護原則，也不構成後續工作包的常設授權。
+
+- [x] 使用者明確核准：一次性、隔離、無硬體 passthrough VM，僅供 W1.13-B0 的 WireHost Unix socket ownership/reconnect 與 Runtime lock ownership 驗收。
+- [x] 使用 QEMU 8.2.2 + KVM CPU acceleration；generic qemu64 CPU、2 vCPU、2048 MiB RAM。
+- [x] Guest 使用 RAM-only initramfs；無 guest disk/block device、無網路介面、無 host filesystem share、無 USB/PCI/VFIO/GPU/NVMe/SATA passthrough；display none，serial console only。
+- [x] Host QEMU process 設定 CPU/記憶體/檔案/時間限制；Guest 的 /tmp 與 /dev/shm 使用有容量上限的 tmpfs。
+- [x] Guest 執行 15 項 B0 測試，15 passed in 3.59s；Guest exit 0、QEMU exit 0，並確認 VM 關機且無 QEMU process 殘留。
+- [x] 原始 console、VM profile、命令、資源限制與 SHA-256 已保存於 records/evidence/；驗收標準與完整決策見 records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md、records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md。
+- [x] 此 VM 是通用 Linux 測試 guest，不是 Mainspace L5/translated guest；沒有執行 Mainspace KVM API、namespace/unshare、mount mediation、Landlock/seccomp integration 或任何實體裝置操作。
+- [ ] 本核准只適用 W1.13-B0，不延伸到 W1.13-B1、W2.6、W2.15、W5.9、W7 或任何其他 VM/kernel integration 工作包。後續每個 VM 工作都必須重新取得明確核准並建立自己的驗收標準。
+- [ ] 這次測試不代表實體硬體驗證，不代表 L5 隔離安全，不代表 KVM/VFIO/裝置後端已實作。
+
+這次 QEMU/KVM VM 使用主機 CPU virtualization acceleration 與有限主機 RAM/CPU 資源；它不是零主機資源消耗。批准的安全邊界是「無物理裝置 passthrough、無網路/共享目錄/guest disk、一次性 RAM-only guest、明確資源限制」，不是「完全不使用主機資源」。

@@ -18,11 +18,16 @@ from typing import Any
 
 from runtime.cas import CASStore
 from runtime.graph import GraphError
+from runtime.graph_codec import canonical_json
 from runtime.graph_store import CASGraphCatalog
 
 
 class ApplicationRegistryError(RuntimeError):
     pass
+
+
+def _serialize_snapshot(snapshot: dict[str, Any]) -> bytes:
+    return canonical_json(snapshot).encode("utf-8")
 
 
 class ApplicationRegistry:
@@ -141,7 +146,7 @@ class ApplicationRegistry:
 
     def _publish(self, current_digest: str | None, snapshot: dict[str, Any]) -> str:
         snapshot["format"] = self.FORMAT
-        payload = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+        payload = _serialize_snapshot(snapshot)
         new_digest = self.store.put_pinned_blob(payload)
         try:
             self._write_pointer(new_digest)

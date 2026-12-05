@@ -1,0 +1,31 @@
+Mainspace W1.13-B1 F3 disposable VM profile
+VM ID: mainspace-b1-f3-vm-20261205-r1
+Date: 2026-12-05 (Asia/Taipei)
+Hypervisor: QEMU emulator 8.2.2, KVM acceleration
+Guest kernel: Linux 6.14.0-37-generic, loaded as guest kernel; host kernel was not modified
+Machine: QEMU PC machine; chipset/ACPI and legacy controller functions emulated; no guest storage media attached
+CPU: qemu64 with SVM disabled; 2 vCPUs
+RAM: 2048 MiB
+Display: none; serial console only
+Network: none (-net none; no NIC, bridge, tap, user networking or host network interface)
+Guest storage: none; no disk/block device attached; initramfs and root filesystem resident in guest RAM
+Host sharing: none; no 9p, virtiofs, shared folder, host filesystem mount or writable host path exposed
+Physical passthrough: none; no USB, PCI, VFIO, GPU, NVMe, SATA or other physical-device passthrough
+QEMU sandbox: on; obsolete interfaces denied; privilege elevation denied
+Guest /tmp: 256 MiB tmpfs
+Guest /dev/shm: 64 MiB tmpfs
+Guest /proc and /sys: read-only mounts
+Guest limits: core=0; file_size=32 MiB; processes=64; open_files=128; CPU=150 seconds; virtual_memory=1 GiB
+Host QEMU limits: core=0; file_size=64 MiB; open_files=256; CPU=180 seconds; virtual_memory=3 GiB; wall_timeout=180 seconds
+Guest payload: only runtime/__init__.py, runtime/cas.py and tests/test_cas_bounded_read.py plus Python 3.12 runtime/stdlib, pytest 9.2.0 and required dependencies; no complete repository mount
+Exact guest test command:
+  python3 -m pytest -q -p no:cacheprovider --disable-warnings tests/test_cas_bounded_read.py
+Guest result: 6 passed in 0.02s; MAINSPACE_B1_F3_GUEST_EXIT=0
+QEMU process exit: 0
+Successful run host timestamps: 2026-12-05T23:51:05+08:00 to 2026-12-05T23:51:07+08:00
+Kernel SHA-256: 39cc3d97d415d99523754af0203f3951fa3bfdace5f3387926ccf2a7fd4fc8f0
+Successful initramfs SHA-256: 09fe0cd1ca3332c7c5178385a5bfc5eba0a631d65a2e425e96f5a737d484167c
+QEMU command:
+  timeout --signal=TERM --kill-after=10s 180s qemu-system-x86_64 -machine pc,accel=kvm -cpu qemu64,-svm -smp 2 -m 2048 -nodefaults -no-user-config -display none -monitor none -serial file:<RAM-only-run-dir>/guest-console-r2.log -net none -no-reboot -sandbox on,obsolete=deny,elevateprivileges=deny -kernel /boot/vmlinuz-6.14.0-37-generic -initrd <RAM-only-run-dir>/initramfs.cpio.gz -append 'console=ttyS0,115200 rdinit=/init panic=-1'
+Preparation deviation: one earlier VM boot (23:50:23+08:00 to 23:50:24+08:00) reached /init but Python could not start because the initramfs omitted the resolved dynamic-loader library target; guest exit 127, zero tests collected, QEMU exit 0. The initramfs was corrected and rebuilt; this attempt is not counted as a test result. A separate host-side chroot validation was denied by host permissions before VM launch and did not modify the host.
+Cleanup: guest powered off; QEMU exited; post-run process check found no qemu-system-x86_64 process. Temporary initramfs/rootfs build directory was removed after preserving evidence.

@@ -1,6 +1,21 @@
-# Mainspace Architecture Specifications
+# 架構規格（Architecture Specifications）
 
-此目錄只放已選定的子系統架構規格。它描述目標與契約，不代表全部功能已實作。
+本目錄保存已選定或正在收斂的子系統架構、邊界與設計契約。規格描述「系統應如何工作」，不代表所有內容都已實作。
 
-- `GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md` — Graph/CAS/Registry/Supervisor。
-- `PRESENTATION_SYSTEM_ARCHITECTURE.md` — Display、Window、Scene、Art/Asset、Theme、Animation、Audio、Input、Accessibility。
+## 子系統規格
+
+- [GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md](GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md) — Graph-native Application、typed relations、ExecutionPlan、CAS catalog、lazy loading、Registry、Runtime lease 與 Supervisor。
+- [PRESENTATION_SYSTEM_ARCHITECTURE.md](PRESENTATION_SYSTEM_ARCHITECTURE.md) — Display、Window、Workspace、Scene Graph、Compositor、Art/Asset、Theme、Animation、Audio、Input、Accessibility 與 Presentation Supervisor。
+- [SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md](SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md) — OS critical path 優先、Presentation continuity 保底、一般應用最低；壓力狀態、降級策略與 last-known-good 畫面。
+- [MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md](MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md) — 虛擬儲存命名空間、裝置/故障域、pool、placement、遷移、完整性與一般/專家介面。
+- [PROJECT_DOCUMENTATION_GOVERNANCE.md](PROJECT_DOCUMENTATION_GOVERNANCE.md) — 文件分區、權威來源、成熟度與公開版本紀律。
+
+## 文件使用規則
+
+1. 本目錄保存架構規格，不保存工作排程、研究原始觀察或完成紀錄。
+2. 尚未決定的設計必須標為 proposal/open question，不得以確定契約呈現。
+3. 每份規格必須區分目標行為、目前實作、未實作項與安全限制。
+4. 規格與程式不一致時，建立差異紀錄與修正工作包；不可默默宣稱兩者一致。
+5. 跨子系統依賴與工作順序以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](../plans/MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
+[DESIGN.md](../DESIGN.md) 與 [design/](../design/README.md) 保存原始 Mainspace 架構基線；本目錄則保存後續子系統規格。兩者若有張力，應明確記錄待決議事項，不應自行假設其中一方已取代另一方。

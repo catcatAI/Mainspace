@@ -1,105 +1,117 @@
-# Mainspace 工程入口與文件治理
+# Mainspace（主空間作業系統）
 
-> 本倉庫的唯一工程路線入口：
-> - **即時狀態**：`PROJECT_STATUS.md`
-> - **主計畫**：`plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`
-> - **依賴地圖**：`plans/IMPLEMENTATION_DEPENDENCY_MAP.md`
-> - **模組拆分計畫**：`plans/MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md`
-> - **Unified AI 遷移**：`plans/UNIFIED_AI_MAINSPACE_MIGRATION.md`
-> - **研究證據**：`research/README.md`
-> - **實作紀錄規則**：`records/README.md`
-> - **子系統規格**：`docs/README.md`
+**設計預覽版 · Design Preview · 0.1.0**
 
-## 工程資料分區（必須遵守）
+Mainspace 是一個仍在工程驗證階段的作業系統架構與軟體原型專案。它探索如何以「主空間」統一管理物件、能力、應用程式、資源與生命週期，並將圖形呈現、音訊、輸入、儲存治理及 AI 應用納入同一套可檢查、可測試的系統架構。
 
-| 區域 | 定位 | 禁止事項 |
+目前版本的首要目的不是提供可安裝的桌面系統，而是驗證：**這套設計能否拆解成明確契約、能否逐步實作、能否在安全邊界內整合，以及已完成的部分是否有測試與紀錄支持。**
+
+> **目前定位：設計預覽版（Design Preview）**
+>
+> 這是供架構審閱、工程研究與可實作性驗證的早期版本。它包含設計基線、子系統規格、執行程式原型、純軟體模型與測試；不代表完整作業系統已經存在，也不保證目前能作為日常桌面環境使用。
+
+## 專案想解決什麼
+
+- **統一的語意與物件管理**：以物件、Handle、能力與生命週期作為系統服務的共同基礎。
+- **Graph-native 應用模型**：讓應用程式、執行單元、函式庫、資料與能力以節點及關係描述；解析後固定執行計畫，減少對傳統巢狀路徑結構的依賴。
+- **系統級資源治理**：由系統理解資料與工作負載的語意，再決定放置、保留、回收與遷移；決策必須可追溯。
+- **完整的 Presentation 子系統**：顯示、視窗、場景、合成、素材、美術、動畫、音訊、輸入與無障礙能力都是系統架構的一級部分，不是事後附加的裝飾。
+- **明確的服務優先級**：OS critical path 優先；Presentation continuity 次之並保有最低自持資源；一般應用與背景工作最後。壓力下應保留 last-known-good 畫面，而不是讓普通應用拖垮系統呈現。
+- **硬體安全邊界**：先以靜態審查、純函式與 mock 驗證設計。日用主機不作為核心隔離、Guest、驅動或實體裝置實驗平台。
+- **Unified AI 的乾淨重建**：以原專案作為研究參考，在 Mainspace 中建立有明確契約的版本，不直接搬入未審查的舊實作。
+
+## 目前做到哪裡
+
+下表區分「已有軟體原型」與「完整系統能力」，避免把模型或 mock 測試誤認為已完成的 OS 功能。
+
+| 子系統 | 目前狀態 | 尚未代表的能力 |
 |---|---|---|
-| `design/` | Mainspace 原始設計基線 | 不以研究假說直接改寫不變式 |
-| `docs/` | 已選定的架構規格 | 不把未實作功能寫成已完成 |
-| `plans/` | 工作包、順序、依賴、驗收 | 不存放研究原始結果或假裝完成的紀錄 |
-| `research/` | 舊專案觀察、稽核、實驗、缺口 | 不被 runtime 直接 import |
-| `records/` | 變更、測試、驗收、決策紀錄 | 不用預期結果冒充實際結果 |
-| `runtime/` | 執行程式 | 不直接依賴 plans/research/records |
-| `applications/` | 由 Mainspace 管理的應用 | 不直接依賴原 Unified AI repo |
-| `examples/` | 驗證樣例 | 不自動視為正式產品功能 |
+| Mainspace 核心與既有 Runtime | 有既有程式、物件/Handle/Policy/生命週期修正及回歸測試 | 尚非完整、穩定的 OS 核心 |
+| Graph-native Application | Graph、CAS、ExecutionPlan、Registry、版本固定與 in-process Supervisor 原型 | 尚無通用二進位載入器、OS process isolation 或完整應用生態 |
+| Presentation | 資源優先權、顯示自持模型、場景契約、決策重播、素材描述及 CPU 幾何光柵化原型 | 尚無完整 Compositor、Window Manager、桌面 Shell、實際 GPU/DRM/顯示與音訊後端 |
+| Storage Fabric | 虛擬儲存架構規格與現有元件靜態盤點 | 尚無多實體裝置配置、資料遷移或硬體管理整合 |
+| FS capability boundary | 純記憶體 MockFsBackend 與能力/描述物件原型 | 尚未接入完整 FsService；不是 Linux 核心路徑安全驗證 |
+| Unified AI | Mainspace 遷移策略、契約起點與遷移帳本 | 尚無完整 SNN、學習、記憶與端到端自主運行系統 |
+| 硬體隔離與資源限制 | 有設計、靜態審查與部分 mock 邊界 | 尚未完成真實 kernel isolation、PID namespace、cgroup 硬限制或獨立 VM 驗證 |
 
-**遷移原則：** 原 Unified-AI-Project 是參考來源；Mainspace 版本獨立重建。舊版 Mainspace API 與新 Graph-native API 也必須經契約與 adapter 隔離，不得只因名稱相同就視為相容。
+詳細的最新狀態與測試範圍以 [PROJECT_STATUS.md](PROJECT_STATUS.md) 及各工作包紀錄為準。
+
+## 架構與工程文件
+
+README 只負責介紹與導覽；詳細內容由各自的權威文件維護。
+
+| 想了解 | 從這裡開始 |
+|---|---|
+| 專案最新狀態、已完成與缺口 | [PROJECT_STATUS.md](PROJECT_STATUS.md) |
+| 原始整體架構與設計不變式 | [DESIGN.md](DESIGN.md)、[design/README.md](design/README.md) |
+| 已選定的子系統規格 | [docs/README.md](docs/README.md) |
+| 工程主線、依賴與階段閘門 | [plans/README.md](plans/README.md) |
+| 原始碼觀察、稽核與缺口證據 | [research/README.md](research/README.md) |
+| 已完成變更、測試與事故紀錄 | [records/README.md](records/README.md) |
+| Graph-native 應用架構 | [Graph Native Application](docs/GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md) |
+| Presentation 系統 | [Presentation System](docs/PRESENTATION_SYSTEM_ARCHITECTURE.md) |
+| OS / Presentation / App 資源優先級 | [Resource Priority and Presentation Continuity](docs/SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md) |
+| Storage Fabric | [Storage Fabric Architecture](docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md) |
+| Unified AI Mainspace 遷移 | [Migration Plan](plans/UNIFIED_AI_MAINSPACE_MIGRATION.md)、[Unified AI README](applications/unified_ai/README.md) |
+
+## 工程成熟度標記
+
+- **RESEARCH**：已觀察或分析，尚未成為正式規格。
+- **SPECIFIED**：架構或契約已寫明，尚不代表已有實作。
+- **IMPLEMENTED**：程式碼已存在。
+- **TESTED**：指定範圍的測試已通過；必須同時標明測試範圍。
+- **INTEGRATED**：已與指定的上游/下游元件整合。
+- **VERIFIED**：在明確列出的環境與邊界內完成驗證；不得把 mock 驗證寫成核心或硬體驗證。
+
+「有原型」不等於「可投入使用」；「測試通過」也不等於「安全性已被證明」。
+
+## 安全與實驗邊界
+
+- 日用主機只用於文件、靜態檢查、編譯，以及經界定的純軟體/mock 驗證。
+- 不在日用主機執行真實 Guest/KVM、namespace/mount/Landlock 核心整合、裝置節點、ioctl、GPU/DRM、DMA、VFIO、韌體/驅動修改或實體磁碟實驗。
+- 真實核心隔離與裝置行為若要驗證，必須另行審查，並使用獨立、可丟棄、具資源上限且不直通實體硬體的測試環境。
+- mock、純記憶體模型與靜態審查只能支持其實際涵蓋的結論。
+
+相關規範見 [Host-safe Development Plan](plans/HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md) 與 [Hardware Access Inventory](research/HARDWARE_ACCESS_INVENTORY.md)。
+
+## 版本說明
+
+### 0.1.0 — Design Preview
+
+此版本建立公開閱讀入口，並以目前 Repository 中可追溯的設計與程式為基礎，呈現 Mainspace 的早期工程狀態。
+
+- 保留原始 Mainspace 設計基線與不變式卷冊。
+- 建立 Graph-native Application、Presentation、Storage Fabric 等新子系統架構與工作計畫。
+- 形成可獨立測試的軟體原型，包括 Graph/CAS/Registry、資源優先權與決策管線、Presentation Supervisor、CPU 幾何光柵化及純記憶體 FS backend。
+- 建立研究、計畫、規格與實作紀錄分離的文件治理方式。
+- 明確揭露尚未完成的核心隔離、實體顯示/音訊、儲存裝置整合與 Unified AI 能力。
+
+這個版本的驗收目標是**驗證設計與工程路徑是否可實做**，而不是宣告功能完整或進入穩定版。
+
+### 後續版本方向
+
+- **Design Preview 後續迭代**：補足契約、可測試原型、跨模組整合與風險審查。
+- **Prototype / Integration**：在明確隔離環境中驗證更多端到端流程；此階段仍不等於日常可用。
+- **Alpha**：具備可重現的整合建置與受控執行環境，並公開已知限制。
+- **Beta / Release**：需另訂穩定性、安全、相容性、升級/復原與使用者體驗門檻；目前不預設日期。
+
+## 目前不提供
+
+- 可直接安裝或取代現有作業系統的映像檔。
+- 可供日常使用的完整桌面環境。
+- 對真實硬體隔離、顯示穩定性或資料安全的全面保證。
+- 已完成的 Unified AI 自主生命週期與學習系統。
+
+## 公開發布準備度
+
+公開前稽核紀錄見 [PUBLIC_RELEASE_AUDIT_2026-12-05.md](records/PUBLIC_RELEASE_AUDIT_2026-12-05.md)。Git 歷史中的已知本機絕對路徑已從目前遠端 master 的可達歷史清除；Repository 仍為 Private，完整第三方來源審查、工作目錄整合驗收與最終發布審核尚未完成。
+
+## 授權與公開貢獻
+
+本專案原創程式碼與文件採用 Apache License 2.0，完整條款見 [LICENSE](LICENSE)。除非個別檔案或目錄另有明確聲明，該授權不代表第三方元件、外部引用、商標、專利以外的素材、字型、圖像、音效或未來資產自動取得相同授權；其來源與再散布權利仍須逐項確認。
+
+目前也尚未建立正式的貢獻流程；若要提交修改，請先以 Issue 或討論確認工作範圍、契約與安全邊界。任何涉及核心、硬體、儲存裝置或實際顯示/音訊後端的變更，都必須先完成風險審查。
 
 ---
 
-# 主空間作業系統 — 設計文件堆
-
-**一句話**：一個以「主空間為主、運行庫為輔、適配層導回、內核供能」為骨架，並且**把整台機器的資源治理全部收進系統、只對人露出「容量」與「健康」兩個數字**的作業系統。
-
-| 項目 | 內容 |
-| --- | --- |
-| 文件類型 | 架構設計基線（Design Baseline），多卷冊 |
-| 版本 | v1.0 |
-| 範圍 | 整體架構、邊界契約、資源治理、落地順序 |
-| 不含 | 程式碼、排程估算、行數估算、商業計畫 |
-| 讀者 | 架構設計者、核心開發者、相容層開發者、硬體／儲存子系統開發者 |
-
----
-
-## 這堆文件怎麼讀
-
-不是每個人都要讀完 20 份。按你的角色挑一條路徑：
-
-| 你是誰 | 讀這幾份 | 大約 |
-| --- | --- | --- |
-| 第一次接觸 | `DESIGN.md` → `design/01-principles.md` → `design/04-resources.md` | 40 分鐘 |
-| 要動手寫主空間 | `DESIGN.md` → `03` → `09` → `10` | 2 小時 |
-| 要動手寫儲存／記憶體 | `04` → `05` → `06` → `08` | 1.5 小時 |
-| 要動手寫適配層／拆解器 | `02` → `07` → `09` → `08` | 2 小時 |
-| 要評估可行性 | `DESIGN.md` → `12` → `13` → `15` | 1 小時 |
-| 要評估 AI 會怎麼用這台機器的硬體 | `19` → `18` → `12` → `05` | 40 分鐘 |
-| 要動手寫 runtime 啟停 | `DESIGN.md` → `03` → `08` → `11` → `20` | 1.5 小時 |
-| 要讓 AI 協助寫這套系統的程式 | `09` → `18` → `01` | 40 分鐘 |
-| 只想罵這份設計 | `15-risks.md` 的「我們已知的錯」一節 | 10 分鐘 |
-
----
-
-## 卷冊索引
-
-| 卷 | 檔案 | 職責 | 關鍵不變式 |
-| --- | --- | --- | --- |
-| 一 | `DESIGN.md` | 總綱：問題、四層、兩條主線、不變式、索引 | 全部 |
-| 二 | `design/01-principles.md` | 設計原則、不變式全文、判準、反模式 | I1–I10 |
-| 三 | `design/02-layers.md` | 四層模型與接縫；殘餘映像的執行環境；工作階段／顯示經紀 | I1、I5、I11 |
-| 四 | `design/03-mainspace.md` | 主空間：物件管理器、handle 生命週期、策略點、可靠性 | I1、I2、I6 |
-| 五 | `design/04-resources.md` | **資源自治總論：一數一燈**（容量面、健康面、意圖、決策記錄） | I9、I10、I12 |
-| 六 | `design/05-storage.md` | 儲存：自動分層、放置、GC、快照、manifest 原子性、可用容量計算 | I9、I13 |
-| 七 | `design/06-memory.md` | 記憶體與虛擬記憶體：頁面、zram、swap、超額、OOM 階梯 | I10、I14 |
-| 八 | `design/07-adapter.md` | 適配層：HLE、syscall 轉譯、二進制翻譯、L4、人格參數 | I3、I4 |
-| 九 | `design/08-kernel.md` | Linux 內核只供 mechanism：用什麼、不用什麼、界線 | I5、I15 |
-| 十 | `design/09-contract.md` | **回導契約完整規格**（全文件最不能改的一格） | I2、I7、I8、I16 |
-| 十一 | `design/10-security.md` | 威脅模型、隔離層級、cookie 防偽、反作弊與 DRM | I6、I17 |
-| 十二 | `design/11-runtime.md` | 工作階段、顯示經紀、排程、尾延遲、電源與熱 | I18 |
-| 十三 | `design/12-components.md` | 成熟件選型、授權、硬體安全規則、自寫清單 | I15 |
-| 十四 | `design/13-roadmap.md` | Phase 0–6（按 ROI 排序）、驗收門檻 | — |
-| 十五 | `design/14-observability.md` | 診斷、事件、決策記錄、使用者可見告警 | I19 |
-| 十六 | `design/15-risks.md` | 風險、未解問題、與 Proton／WSL2／gVisor 對照、明確不做 | — |
-| 十七 | `design/16-glossary.md` | 名詞、識別字索引（I／T／L／PO_／MS_E_） | — |
-| 十八 | `design/17-agent-surface.md` | AI 工作界面：由契約生成的目錄、綁定、試跑；用錯對應件＝編譯錯誤 | I16、I21 |
-| 十九 | `design/18-hardware.md` | AI 的硬體使用：能力宣告與實測對帳、裝置解析、上限用算的、穩定介面與防繞行 | I22、I23、I24 |
-| 二十 | `design/19-runtime-lifecycle.md` | 執行時生命週期：軟體層啟動/關閉、狀態機、journal、機制自檢、PowerAdapter 邊界 | I6、I12、I20 |
-
----
-
-## 七條不能忘的事
-
-1. **契約重於模組。** 可以換掉整個拆解器，不能改回導契約；契約錯了，所有已拆解代碼都要重做。
-2. **自動化不等於魔法。** 使用者看不到旋鈕，但每個自動決策都必須留一條可查的因果記錄；看不到細節是介面選擇，說不出理由才是設計缺陷。
-3. **成熟件優先。** 碰硬體的一律外購（這裡的「外購」指採用上游成熟實作）；自造只限四格：主空間物件模型、回導契約、人格參數表、薄膠水。
-4. **AI 是建議者，不是引擎。** AI 出現在使用者互動、資源預測、應用識別三處，但不得出現在執行路徑、安全決策、容量計算（I20）。
-5. **掛載，不是重建。** 本系統是掛載在現有 OS 上的執行時，不是從頭做的新 OS。利用宿主內核的 mechanism，提供主空間的語意層。
-6. **介面要給機器驗，不只給人讀。** 文件會漂移，生成物不會。所有對 AI（與人）公開的對應件，都由契約生成目錄、綁定與可執行範例；手寫的第二份真相視為缺陷（I21）。
-7. **AI 的硬體模型要對得上機器的實測。** 宣告的 `device` 不等於張量在哪裡；「有沒有加速器」不等於「快不快」。能力要量，上限要算，預算要看真正的綁定約束；硬體能力只經計算租約取得，AI 不得直接碰（I22、I23、I24）。
-
----
-
-## 版本紀律
-
-- 每個卷冊改動時，同步改 `DESIGN.md` 的不變式表與索引（索引是唯一權威地圖）。
-- 新增不變式一律接續編號，**不重排既有編號**（文件外的程式碼註解會引用它們）。
-- 任何「我們決定不做」的條目，寫進 `15-risks.md` 的「明確不做」，不要只從文件裡消失。
+**Mainspace 的目標不是把一堆功能堆在一起，而是建立一套能說明自己如何管理狀態、能力、資源與呈現，並且能逐步被工程驗證的系統。**

@@ -4,3 +4,30 @@ __pycache__/
 .runtime/
 .runtime-state/
 .pytest_cache/
+
+# Local credentials and environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Python tooling and build outputs
+.venv/
+venv/
+.tox/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local logs and runtime state
+*.log

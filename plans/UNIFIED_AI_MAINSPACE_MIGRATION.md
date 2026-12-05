@@ -2,7 +2,7 @@
 
 - 建立日期：2026-12-05
 - 狀態：架構原則已確立；來源只讀初勘完成；尚未搬入原始碼、權重或執行資料
-- 來源：獨立的 Unified-AI-Project 研究倉庫（本機路徑不公開）
+- 來源：獨立的 Unified-AI-Project 研究倉庫（唯讀參考）
 - 目標：Mainspace 主空間作業系統
 - 目標識別：unified-ai-mainspace
 - 最高限制：A 級硬體保護

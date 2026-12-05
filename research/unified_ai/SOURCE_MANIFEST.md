@@ -3,7 +3,7 @@
 ## Frozen observation point
 
 - Repository: `catcatAI/Unified-AI-Project`
-- Local path: `獨立的 Unified-AI-Project 研究倉庫（本機路徑不公開）`
+- Local path: intentionally omitted; use the repository identity and frozen commit below
 - Branch observed: `main`
 - Commit observed: `400b515b80480f5c1f44507a1d8311dd9f737b05`
 - Working tree at observation: clean

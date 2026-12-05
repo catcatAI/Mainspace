@@ -26,3 +26,14 @@
 - `TEST_BOUNDARY_DEVIATION_2026-12-05.md`：記錄一次不應執行的真實 namespace 測試呼叫、觀察到的結果與後續測試隔離措施。
 - `B2_9_FS_OBJECT_OPEN_ROLLBACK_2026-12-05.md`：FS/Object OPEN 的 Handle grant 失敗回滾與截斷授權順序。
 - `B2_10_OBJECT_SERVICE_LEAST_PRIVILEGE_2026-12-05.md`：ObjectService 相容唯讀 OPEN、新版 rights-request OPEN 與型別權限上限。
+
+- `B2_11_CALLBACK_LOCK_BOUNDARY_2026-12-05.md`：ResMgr 使用者 verifier 鎖外執行、版本重驗證與自訂 copier 暫時拒絕。
+- `B2_12_FS_BOUNDED_IO_2026-12-05.md`：FS 單次 I/O、單檔、目錄與路徑上限。
+- `FS_C1_MOCK_BACKEND_2026-12-05.md`：純記憶體 MockFsBackend、FileDescription 與 DirectoryDescription。
+- `PRESENTATION_P3_FRAME_DEADLINE_2026-12-05.md`：Frame deadline、coalescing 與 priority-inversion 軟體模型。
+- `PRESENTATION_P4A_MULTI_RESOURCE_BUDGET_2026-12-05.md`：多資源預算與保留量分配模型。
+- `PRESENTATION_P4B_REPLAYABLE_DECISION_PIPELINE_2026-12-05.md`：synthetic/replay 資源決策管線與 bounded trace。
+- `PRESENTATION_P5_ASSET_SCHEMA_CAS_LICENSE_2026-12-05.md`：Asset manifest、bounded CAS loader 與 license provenance。
+- `PRESENTATION_P6A_CPU_GEOMETRY_RASTERIZER_2026-12-05.md`：CPU-only 幾何光柵化原型與限制。
+- `STORAGE_FABRIC_ARCHITECTURE_2026-12-05.md`：Storage Fabric 架構決策與 SF0 靜態盤點紀錄。
+- `PUBLIC_RELEASE_AUDIT_2026-12-05.md`：公開發布前稽核範圍、發現、修正與阻擋條件。

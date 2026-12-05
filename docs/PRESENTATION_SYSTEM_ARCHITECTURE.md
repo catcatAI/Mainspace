@@ -184,3 +184,21 @@ backend or renderer merely because a scene references it.
 - Remaining P1 work: actual CPU rasterizer, clipping/transforms, text shaping,
   color management, asset CAS loader, semantic tree export/navigation, audio
   stream format/timing model and robust device-independent lifecycle API.
+
+
+## 12. OS 優先級與顯示自持（新增架構約束）
+
+Mainspace 的服務級資源優先順序為：**OS critical path > Presentation continuity > ordinary applications**。這不是讓所有 OS 背景工作無條件壓過顯示；OS 工作必須分級，只有排程、記憶體安全前進、IPC/control plane、安全與必要故障處理等 critical path 可使用緊急保留資源。非關鍵 OS 維護工作不得無限期餓死顯示。
+
+Presentation 優先級低於 OS，但必須具有不可任意剝奪的最低自持能力：保留最後有效畫面／Scene state、系統自有 fallback surface、compositor/input recovery 的最低 CPU/記憶體/佇列預算；應用停止送幀時不能連帶清空整個桌面。壓力下依序限制一般應用、背景工作、動畫／模糊／高解析資產等可選效果，最後才降低顯示刷新率或品質；不可讓單一 App 控制 compositor critical path。
+
+具體服務分類、壓力狀態機、優先權反轉防護、驗收條件與 Linux 短暫黑屏的診斷界線，見 `docs/SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md`。此要求目前是架構規格，尚無 OS scheduler/compositor/device integration；last-known-good state 的軟體契約也不代表實體顯示鏈路在 GPU reset/modeset 時一定不黑屏。
+
+
+## 13. P1–P3 resource continuity software models
+
+- `runtime/resource_priority.py` provides a deterministic pressure-state arbiter. It consumes explicitly supplied synthetic metrics, applies entry/exit hysteresis, and emits advisory service-class budgets. It does not read host metrics or alter OS scheduling.
+- `runtime/presentation_supervisor.py` retains each application's last-known-good SceneFrame, owns system shell/fallback descriptors, bounds pending submissions, and freezes ordinary app frame updates under STATIC policy. It is a state model, not a pixel compositor.
+- `runtime/frame_scheduler.py` schedules synthetic work by OS-critical → presentation-control → app priority, deadline and stable tie-breakers. It classifies expired, missed and deferred work, coalesces pending app frames by generation, and models priority inheritance for bounded lock critical sections.
+- Focused regression across P1/P2/P3: 42 passed. These tests do not validate a real scheduler, mutex implementation, compositor, display driver, GPU or monitor.
+- Next: P4 injected metrics-provider and dry-run decision stream, initially using synthetic/replay samples only.

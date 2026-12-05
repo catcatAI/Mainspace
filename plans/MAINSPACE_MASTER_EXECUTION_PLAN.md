@@ -84,18 +84,24 @@
 已完成軟體參考：
 - Presentation contracts。
 - Graph vocabulary。
+- 新增 OS critical > Presentation continuity > ordinary applications 的服務級資源優先權規格；顯示需保留最低自持資源與 last-known-good 狀態。
 - bounded SceneGraph → DrawCommands。
 - MockAudioSink、voice budget、priority、ducking。
 
 待辦依賴順序：
-1. Asset schema / CAS asset loader / license provenance。
-2. CPU-only in-memory rasterizer（先定 pixel format、clipping、z-order、transform、font/text boundary）。
-3. Theme / design token / typography / motion system。
-4. Window & workspace state manager。
-5. Semantic tree navigation / accessibility contract。
-6. Input routing integration。
-7. Mock timing/streaming tests。
-8. 真實 display/audio backend 僅在未來 VM/設備策略通過獨立安全閘門後評估。
+1. P1 純軟體 Resource Priority Arbiter 已完成（合成壓力輸入、分級預算、遲滯與恢復；不呼叫 OS scheduler）。
+2. P2 Presentation Supervisor 軟體模型已完成：last-known-good SceneFrame、system fallback surface、bounded/coalescing frame queue、App stall/recovery。
+3. P3 軟體 frame lifecycle/deadline 與 priority-inversion 模擬已完成：有界工作佇列、deadline miss/expired/deferred 分類、每 App 最新 frame coalescing、合成 priority inheritance；P1/P2/P3 聚焦回歸 42 passed。見 records/PRESENTATION_P3_FRAME_DEADLINE_2026-12-05.md。
+4. P4a 多資源預算模型已完成：CPU time、memory capacity/bandwidth、storage bandwidth/IOPS/queue slots、network bandwidth；依 contention domain 保留 OS/Presentation minimum，剩餘依優先級與同級公平分配；儲存/記憶體/網路壓力進入 P1 壓力狀態機。聚焦回歸 55 passed。見 records/PRESENTATION_P4A_MULTI_RESOURCE_BUDGET_2026-12-05.md。
+5. P4b injected metrics provider 與可重播 dry-run decision stream（先使用 synthetic/replay provider，不讀取 host metrics）。
+6. Asset schema / CAS asset loader / license provenance。
+7. CPU-only in-memory rasterizer（先定 pixel format、clipping、z-order、transform、font/text boundary）。
+8. Theme / design token / typography / motion system。
+9. Window & workspace state manager。
+10. Semantic tree navigation / accessibility contract。
+11. Input routing integration。
+12. Mock timing/streaming tests。
+13. 真實 display/audio backend 僅在未來 VM/設備策略通過獨立安全閘門後評估。
 
 ### D. Unified AI Mainspace
 

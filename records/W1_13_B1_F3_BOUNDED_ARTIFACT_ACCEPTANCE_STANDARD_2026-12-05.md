@@ -31,7 +31,7 @@
 This acceptance standard separates:
 
 - **Pure contract acceptance:** manifest validator, bounded-reader protocol, GraphRuntime cap forwarding/fail-closed behavior, mocked bounded raw-blob reader tests.
-- **Filesystem verification:** real raw/chunk manifest reads, symlink and tamper behavior, size bounds and no-follow path behavior. This remains OPEN and requires a separately approved disposable isolated target. B0 VM authorization does not extend to B1.
+- **Filesystem verification:** real raw/chunk manifest reads, symlink and tamper behavior, size bounds and no-follow path behavior. The designated six-test batch passed, but direct raw-blob and chunk-blob symlink/FIFO coverage remains OPEN under F3-C6. The exact four-case follow-up is prepared in records/W1_13_B1_F3_C6_DISPOSABLE_INTEGRATION_MATRIX_2026-12-06.md and requires a separate explicit disposable-target approval. B0 and F2 VM approvals do not extend to F3-C6.
 
 A pure contract pass must never be reported as real CAS filesystem verification.
 

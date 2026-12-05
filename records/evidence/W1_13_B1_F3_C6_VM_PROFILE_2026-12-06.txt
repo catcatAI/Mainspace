@@ -1,0 +1,43 @@
+Mainspace W1.13-B1-F3-C6 disposable VM profile
+VM ID: mainspace-b1-f3-c6-vm-20261206-r1
+Authorization: explicit user approval in conversation on 2026-12-06 for the four exact F3-C6 node IDs only
+Hypervisor: QEMU emulator 8.2.2, KVM acceleration
+Guest kernel: Linux 6.14.0-37-generic, loaded as guest kernel; host kernel not modified
+Kernel SHA-256: 39cc3d97d415d99523754af0203f3951fa3bfdace5f3387926ccf2a7fd4fc8f0
+Machine: QEMU PC machine; chipset/ACPI and legacy controller functions emulated; no guest storage media attached
+CPU: qemu64 with SVM disabled; 2 vCPUs
+RAM: 2048 MiB
+Display: none; serial console only
+Network: none (-net none; no NIC, bridge, tap, user networking or host network interface)
+Guest storage: none; no disk/block device; initramfs and root filesystem resident in guest RAM
+Host sharing: none; no 9p, virtiofs, shared folder, host filesystem mount or writable host path exposed to Guest
+Physical passthrough: none; no USB, PCI, VFIO, GPU, NVMe, SATA or other physical-device passthrough
+QEMU sandbox: on; obsolete interfaces denied; privilege elevation denied
+Guest /dev: devtmpfs
+Guest /proc and /sys: read-only mounts
+Guest /tmp: 256 MiB tmpfs
+Guest /dev/shm: mount attempt failed because the mountpoint directory was absent in this initramfs; the four selected tests did not use /dev/shm. The guest root filesystem and all test-created paths remained in guest RAM.
+Guest limits: core=0; file_size=16 MiB; processes=64; open_files=128; CPU=150 seconds; virtual_memory=1 GiB
+Host QEMU limits: core=0; file_size=32 MiB; open_files=256; CPU=180 seconds; virtual_memory=3 GiB; wall_timeout=180 seconds
+Guest payload: runtime Python package (99 project Python source files), exact F3-C6 integration test module, Python 3.12.3 stdlib/interpreter, pytest 9.2.0, pluggy 1.7.0, iniconfig, py.py shim, packaging and Pygments; no complete repository mount
+Source manifest: records/evidence/W1_13_B1_F3_C6_SOURCE_HASHES_2026-12-06.txt (99 runtime Python files + exact test module)
+Source manifest SHA-256: f646d9a369533a893868aed470cbc350f8469e00d6cf449437cf62f211a07fbd
+Successful initramfs SHA-256: f33f8557cd34c9e5b5ac40ce1170e21d911e659083eed4ce0fc759f0c62717bd
+Preparation-attempt-1 initramfs SHA-256: 7a6964f882dfd2f85d482f286ec75ec156c218d36adb93d3e0ad447aae82f00b
+Successful guest console: records/evidence/W1_13_B1_F3_C6_VM_CONSOLE_2026-12-06.txt
+Preparation console: records/evidence/W1_13_B1_F3_C6_VM_CONSOLE_PREP1_2026-12-06.txt
+Successful QEMU command:
+  ulimit -c 0; ulimit -f 65536; ulimit -n 256; ulimit -t 180; ulimit -v 3145728
+  timeout --signal=TERM --kill-after=10s 180s qemu-system-x86_64 -machine pc,accel=kvm -cpu qemu64,-svm -smp 2 -m 2048 -nodefaults -no-user-config -display none -monitor none -serial file:<RAM-only-run-dir>/guest-console-r2.log -net none -no-reboot -sandbox on,obsolete=deny,elevateprivileges=deny -kernel /boot/vmlinuz-6.14.0-37-generic -initrd <RAM-only-run-dir>/initramfs.cpio.gz -append 'console=ttyS0,115200 rdinit=/init panic=-1'
+Exact guest test command:
+  python3 -m pytest -q -p no:cacheprovider --disable-warnings \
+    tests/integration/test_f3_c6_blob_path_handling.py::test_f3_c6_raw_blob_symlink_is_rejected \
+    tests/integration/test_f3_c6_blob_path_handling.py::test_f3_c6_chunk_blob_symlink_is_rejected \
+    tests/integration/test_f3_c6_blob_path_handling.py::test_f3_c6_raw_blob_fifo_is_rejected_without_blocking \
+    tests/integration/test_f3_c6_blob_path_handling.py::test_f3_c6_chunk_blob_fifo_is_rejected_without_blocking
+Guest result: 4 passed in 0.07s; MAINSPACE_B1_F3_C6_GUEST_EXIT=0; QEMU exit=0
+Successful guest console SHA-256: 945b856f4e78c1605d303e3e707bde8acd1f4b2da54eacc2ffbd88c87eb45bbe
+Successful initramfs SHA-256: f33f8557cd34c9e5b5ac40ce1170e21d911e659083eed4ce0fc759f0c62717bd
+Preparation attempt 1: guest booted but the initramfs lacked /bin/mount and its BusyBox applet links. Mount commands did not run, devtmpfs was not mounted, Python could not initialize its random source, and the exact pytest command was not reached. Zero tests were collected. The guest was stopped from the host after confirming the failure; this is a preparation failure, not a test result. Console SHA-256 is recorded with its evidence file.
+Successful attempt note: the /dev/shm tmpfs mount failed because /dev/shm was not created in the initramfs; the other mounts and Python preflight succeeded, and the selected tests passed. No selected test depends on /dev/shm. No host path was exposed to the guest.
+Final result: Guest powered off; post-run process inspection found no remaining qemu-system process.

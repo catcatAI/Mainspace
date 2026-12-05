@@ -1,6 +1,6 @@
 # W1.13-B1 F3 — Bounded CAS Filesystem Verification
 
-**Status:** DESIGNATED FILESYSTEM TEST BATCH PASS; F3-C6 RAW/CHUNK BLOB SYMLINK COVERAGE REMAINS OPEN  
+**Status:** INITIAL SIX-TEST FILESYSTEM BATCH PASS; F3-C6 FOUR-CASE RAW/CHUNK SYMLINK/FIFO FOLLOW-UP SCOPED ACCEPTED
 **Date:** 2026-12-05  
 **Normative standard:** `records/W1_13_B1_F3_BOUNDED_ARTIFACT_ACCEPTANCE_STANDARD_2026-12-05.md`  
 **Execution profile:** `records/evidence/W1_13_B1_F3_VM_PROFILE_2026-12-05.txt`
@@ -52,7 +52,7 @@ The six-test batch does establish that the authored raw/chunk/manifest/tamper/si
 
 ## 4. VM containment and execution history
 
-The exact profile, QEMU arguments, resource limits, kernel/initramfs hashes and console log are in `records/evidence/W1_13_B1_F3_VM_PROFILE_2026-12-05.txt`, `W1_13_B1_F3_VM_HASHES_2026-12-05.txt` and `W1_13_B1_F3_VM_CONSOLE_2026-12-05.log`.
+The exact profile, QEMU arguments, resource limits, kernel/initramfs hashes and console log are in `records/evidence/W1_13_B1_F3_VM_PROFILE_2026-12-05.txt`, `W1_13_B1_F3_VM_HASHES_2026-12-05.txt` and `W1_13_B1_F3_VM_CONSOLE_2026-12-05.txt`.
 
 One earlier boot reached `/init` but Python could not start because a resolved dynamic-loader library target was missing from the first initramfs. Guest exit was 127 and zero tests were collected. The initramfs was corrected and rebuilt; that attempt is a preparation failure, not a test result, and is retained in the VM profile for transparency.
 
@@ -68,8 +68,13 @@ No host kernel configuration, driver, firmware, device node, physical disk or ha
 
 ## 6. Decision and next work
 
-The approved six-test filesystem batch passes. Keep F3-C6 raw/chunk blob symlink/non-regular-file coverage explicitly OPEN; do not overstate F3 as fully closed until that gap is tested in a separately approved target.
+The six-test filesystem batch recorded in this document passed. At the time of this original record, F3-C6 raw/chunk blob symlink/non-regular-file coverage was still open. That gap has since been closed for the four exact raw/chunk symlink/FIFO variants under separate authorization; see section 7 and the dedicated F3-C6 execution record. Do not generalize this scoped closure to all filesystem race or path traversal safety.
 
-Proceed with W1.13-B1 F2 publication-to-Registry lease handoff implementation as the next engineering slice. F2 filesystem/process/GC acceptance tests require their own explicit disposable-target approval; this F3 authorization does not extend to F2.
+F2 publication-to-Registry lease handoff has since been accepted within its separately approved ten-test disposable-VM scope; see records/W1_13_B1_F2_DISPOSABLE_VM_EXECUTION_2026-12-06.md. The F3-C6 follow-up was separately authorized and accepted (4 passed); its execution record and matrix are records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md and records/W1_13_B1_F3_C6_DISPOSABLE_INTEGRATION_MATRIX_2026-12-06.md. This record's original F3 approval was not reused.
 
 No module extraction, commit or push was performed.
+
+
+## 7. F3-C6 follow-up closure (2026-12-06)
+
+The direct raw/chunk blob symlink and FIFO gap described above was closed within a separate, explicit authorization. The four exact node IDs in `tests/integration/test_f3_c6_blob_path_handling.py` passed in a RAM-only disposable QEMU/KVM guest (4 passed in 0.07s). See `records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md` for exact commands, environment deviations, hashes and evidence. This scoped result does not establish peak RSS boundedness, general path traversal/race freedom or L5/hardware safety. F3-C6 is closed for the four tested raw/chunk symlink/FIFO variants; F6 persisted catalog fixtures remain the next B1 gate.

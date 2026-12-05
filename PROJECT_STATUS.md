@@ -226,4 +226,4 @@ PARTIAL / NEXT. No L5/kernel/VM/hardware tests; no commit/push.
 - `TransactionRecord` 加入 schema_version、owner_id、previous_record_digest、record_digest；`InMemoryTransactionJournal` 對每個 resource 建立 deterministic hash chain，replay 驗證 schema、owner、previous digest、record digest、sequence、payload、phase 與 fencing。
 - Duplicate PREPARE 綁定原 owner/fencing epoch；新 owner 不可用同一 transaction ID 偷換 PREPARE，但仍可按規則以較高 epoch ABORT orphan PREPARE。Checkpoint prefix digest 納入擴充後的完整 record。
 - 注入 in-memory PREPARE/COMMIT append 後 response loss，驗證以同 transaction ID 重試可恢復同一終態且不重複 capacity projection。另以 white-box memory fault injection 驗證損毀 terminal tail fail-closed。合併指定 W1.11 純記憶體驗收：**100 passed in 0.15s**；selected `py_compile`、`git diff --check` 通過。
-- 此為 D1 in-memory conformance；不代表 durable hash chain、fsync、storage-side fencing、torn-write 或跨程序 replay。W1.11 仍 PARTIAL / NEXT；未 commit/push。
+- D1 純記憶體 reference-model acceptance 已 ACCEPTED；不代表 durable hash chain、fsync、storage-side fencing、真實 torn-write 或跨程序 replay。D2–D5 durable backend 尚未核准或實作；W1.11 仍 PARTIAL / NEXT；未 commit/push。

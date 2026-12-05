@@ -165,5 +165,6 @@ bind the expanded record schema. This is still volatile in-memory conformance,
 not durable WAL or storage-side fencing. Injected response loss after in-memory PREPARE/COMMIT append and verified
 same-transaction-ID retry without duplicate sequence/projection. Latest selected
 W1.11 pure-memory regression set: **100 passed**. Corrupted terminal-tail
-memory injection is rejected rather than skipped; it is not a real torn-write test. D1 remains partial; D2+ stay blocked on Storage
-Fabric/FsService backend contracts and separate disposable-target approval.
+memory injection is rejected rather than skipped; it is not a real torn-write test. D1 is ACCEPTED for the pure-memory reference model only; D2+ stay blocked on
+Storage Fabric/FsService backend contracts and separate disposable-target
+approval.

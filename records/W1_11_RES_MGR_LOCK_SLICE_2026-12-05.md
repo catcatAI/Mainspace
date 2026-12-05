@@ -580,9 +580,9 @@ Static inspection of the current ResMgr wiring found:
   terminal tail is rejected by record-digest validation rather than skipped.
 - Combined selected W1.11 pure-memory regression set: **100 passed in 0.15s**.
   Selected `py_compile` and `git diff --check` passed.
-- This is D1 reference-model conformance only. Hash chaining in Python memory is
-  not durable storage, tamper-proof storage, fsync, storage-side fencing or a
-  real crash/torn-write test. The response-loss injection happens after an
+- D1 is accepted as a pure-memory reference-model baseline only. Hash chaining
+  in Python memory is not durable storage, tamper-proof storage, fsync,
+  storage-side fencing or a real crash/torn-write test. The response-loss injection happens after an
   in-memory append returns; the corrupted-tail case is white-box memory
   injection, not a torn or uncertain disk write. W1.11 remains PARTIAL / NEXT; no filesystem, L5,
   VM or hardware tests; no commit or push.

@@ -92,8 +92,8 @@
 1. P1 純軟體 Resource Priority Arbiter 已完成（合成壓力輸入、分級預算、遲滯與恢復；不呼叫 OS scheduler）。
 2. P2 Presentation Supervisor 軟體模型已完成：last-known-good SceneFrame、system fallback surface、bounded/coalescing frame queue、App stall/recovery。
 3. P3 軟體 frame lifecycle/deadline 與 priority-inversion 模擬已完成：有界工作佇列、deadline miss/expired/deferred 分類、每 App 最新 frame coalescing、合成 priority inheritance；P1/P2/P3 聚焦回歸 42 passed。見 records/PRESENTATION_P3_FRAME_DEADLINE_2026-12-05.md。
-4. P4a 多資源預算模型已完成：CPU time、memory capacity/bandwidth、storage bandwidth/IOPS/queue slots、network bandwidth；依 contention domain 保留 OS/Presentation minimum，剩餘依優先級與同級公平分配；儲存/記憶體/網路壓力進入 P1 壓力狀態機。聚焦回歸 55 passed。見 records/PRESENTATION_P4A_MULTI_RESOURCE_BUDGET_2026-12-05.md。
-5. P4b injected metrics provider 與可重播 dry-run decision stream（先使用 synthetic/replay provider，不讀取 host metrics）。
+4. P4a 多資源預算模型已完成：CPU time、memory capacity/bandwidth、storage bandwidth/IOPS/queue slots、network bandwidth；依 contention domain 保留 OS/Presentation minimum，剩餘依優先級與同級公平分配；儲存/記憶體/網路壓力進入 P1 壓力狀態機。聚焦回歸 57 passed。見 records/PRESENTATION_P4A_MULTI_RESOURCE_BUDGET_2026-12-05.md。
+5. P4b synthetic/replay metrics provider 與 versioned dry-run decision stream 已完成：同一 snapshot 串接 P1/P4a/P2/P3；domain pressure、resource allocation、CPU class budget、presentation continuity 與 scheduler 結果均可追溯；bounded trace 有 overflow/drop accounting。聚焦回歸 71 passed。見 records/PRESENTATION_P4B_REPLAYABLE_DECISION_PIPELINE_2026-12-05.md。
 6. Asset schema / CAS asset loader / license provenance。
 7. CPU-only in-memory rasterizer（先定 pixel format、clipping、z-order、transform、font/text boundary）。
 8. Theme / design token / typography / motion system。
@@ -106,6 +106,10 @@
 ### D. Unified AI Mainspace
 
 依 `plans/UNIFIED_AI_MAINSPACE_MIGRATION.md` 的 U0–U8 執行。原專案只作來源研究；不得整庫複製。先把狀態、生命週期、神經核心、學習、記憶、模型適配拆成不同工作包，逐個完成依賴與契約審查。
+
+### E. Mainspace Storage Fabric
+
+依 `docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md` 與 `plans/MAINSPACE_STORAGE_FABRIC_PLAN.md` 執行 SF0–SF8。目標是使用者面對統一虛擬儲存空間、OS 主動做可解釋的資料配置；底層仍保留實體裝置與故障域邊界。第一階段只做靜態審查、純記憶體 inventory/planner/migration simulation。不得自動接管、格式化、分割、RAID、條帶化或搬移日用主機上的實體磁碟資料。
 
 ## 7. 工作包完成定義（DoD）
 

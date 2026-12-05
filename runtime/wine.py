@@ -18,36 +18,37 @@ def wine_available() -> bool:
     return shutil.which("wine") is not None
 
 
-_DXVK_SEARCH_PATHS = [
-    "/path/to/SteamLibrary/steamapps/common/Proton 11.0/files/lib/wine/dxvk",
-    "/path/to/proton/files/lib/wine/dxvk",
-    "$XDG_DATA_HOME/Steam/steamapps/common/Proton - Experimental/files/lib/wine/dxvk",
-]
+def _dxvk_search_paths() -> list[str]:
+    """Return conventional DXVK/Proton locations without scanning user or mount trees."""
+    data_home = os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
+    steam_roots = (
+        os.path.join(data_home, "Steam"),
+        os.path.expanduser("~/.steam/steam"),
+        os.path.expanduser("~/.var/app/com.valvesoftware.Steam/.local/share/Steam"),
+    )
+    candidates = [
+        os.path.join(root, "steamapps", "common", "Proton - Experimental", "files", "lib", "wine", "dxvk")
+        for root in steam_roots
+    ]
+    candidates.extend(("/usr/lib/dxvk", "/usr/share/dxvk", "/opt/dxvk"))
+    return candidates
 
 
 def find_dxvk_dir() -> str | None:
-    """尋找 DXVK 安裝目錄（含 x86_64-windows/d3d11.dll）。"""
-    import os as _os
-    candidates = list(_DXVK_SEARCH_PATHS)
-    # also scan env
-    env_dir = _os.environ.get("DXVK_DIR")
+    """尋找 DXVK 安裝目錄（含 x86_64-windows/d3d11.dll）。
+
+    DXVK_DIR 可指定自訂位置。預設只檢查已知安裝路徑，不遞迴掃描
+    /home、/media 或其他使用者資料/可移除磁碟樹。
+    """
+    candidates = []
+    env_dir = os.environ.get("DXVK_DIR")
     if env_dir:
-        candidates.insert(0, env_dir)
+        candidates.append(env_dir)
+    candidates.extend(_dxvk_search_paths())
     for base in candidates:
-        p = _os.path.join(base, "x86_64-windows", "d3d11.dll")
-        if _os.path.exists(p):
+        dll = os.path.join(base, "x86_64-windows", "d3d11.dll")
+        if os.path.isfile(dll):
             return base
-    # generic scan of common roots
-    for root in ("/media", "/home", "/opt"):
-        if not _os.path.isdir(root):
-            continue
-        for dirpath, dirnames, filenames in _os.walk(root):
-            if "dxvk" in dirpath and "x86_64-windows" in dirpath:
-                if "d3d11.dll" in filenames:
-                    return _os.path.dirname(dirpath)
-            # limit depth
-            if dirpath.count(_os.sep) - root.count(_os.sep) > 6:
-                dirnames[:] = []
     return None
 
 

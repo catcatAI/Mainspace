@@ -41,14 +41,29 @@ F_TRUNC = 8
 
 
 class FsService:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, max_read_bytes: int = 1 << 20,
+                 max_write_bytes: int = 1 << 20, max_file_bytes: int = 64 << 20,
+                 max_dir_entries: int = 4096, max_path_bytes: int = 4096,
+                 max_path_components: int = 128) -> None:
         self._lock = threading.RLock()
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        self.max_read_bytes = max(1, int(max_read_bytes))
+        self.max_write_bytes = max(1, int(max_write_bytes))
+        self.max_file_bytes = max(1, int(max_file_bytes))
+        self.max_dir_entries = max(1, int(max_dir_entries))
+        self.max_path_bytes = max(1, int(max_path_bytes))
+        self.max_path_components = max(1, int(max_path_components))
 
     def _resolve(self, rel: str) -> Path | None:
-        # Normalize and confine to root
+        # Normalize and confine to root. This path-based model is not TOCTOU-safe.
+        if not isinstance(rel, str) or "\x00" in rel:
+            return None
         rel = rel.lstrip("/").replace("\\", "/")
+        if len(rel.encode("utf-8", errors="replace")) > self.max_path_bytes:
+            return None
+        if len([part for part in rel.split("/") if part not in ("", ".")]) > self.max_path_components:
+            return None
         p = (self.root / rel).resolve()
         try:
             p.relative_to(self.root)
@@ -105,6 +120,8 @@ class FsService:
             if call.method == READ:
                 handle = call.args[0]
                 max_len = call.args[1] or 65536
+                if isinstance(max_len, bool) or not isinstance(max_len, int) or max_len < 0 or max_len > self.max_read_bytes:
+                    return GateResult(status=code_of(MsError.MS_E_NOTSUP))
                 if ht is None:
                     return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
                 entry = ht.inspect(handle)
@@ -117,8 +134,14 @@ class FsService:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 p = Path(obj.data["path"])
                 pos = obj.data.get("pos", 0)
-                raw = p.read_bytes()
-                data = raw[pos:pos + max_len]
+                try:
+                    if p.is_dir():
+                        return GateResult(status=code_of(MsError.MS_E_IO))
+                    with p.open("rb") as stream:
+                        stream.seek(pos)
+                        data = stream.read(max_len)
+                except OSError:
+                    return GateResult(status=code_of(MsError.MS_E_IO))
                 obj.data["pos"] = pos + len(data)
                 return GateResult(status=0, out_len=len(data), payload=data)
 
@@ -136,17 +159,30 @@ class FsService:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 p = Path(obj.data["path"])
                 data = call.payload
+                if len(data) > self.max_write_bytes or call.args[1] not in (0, 1):
+                    return GateResult(status=code_of(MsError.MS_E_NOTSUP))
                 pos = obj.data.get("pos", 0)
-                if call.args[1] == 1:  # append mode flag
-                    with p.open("ab") as f:
-                        f.write(data)
-                    obj.data["pos"] = p.stat().st_size
-                else:
-                    # write at current position
-                    raw = p.read_bytes() if p.exists() else b""
-                    new = raw[:pos] + data + raw[pos + len(data):]
-                    p.write_bytes(new)
-                    obj.data["pos"] = pos + len(data)
+                try:
+                    if p.is_dir():
+                        return GateResult(status=code_of(MsError.MS_E_IO))
+                    current_size = p.stat().st_size if p.exists() else 0
+                    if call.args[1] == 1:  # append mode flag
+                        end_pos = current_size + len(data)
+                    else:
+                        end_pos = max(current_size, pos + len(data))
+                    if end_pos > self.max_file_bytes:
+                        return GateResult(status=code_of(MsError.MS_E_NOSPACE))
+                    mode = "r+b" if p.exists() else "w+b"
+                    with p.open(mode) as stream:
+                        if call.args[1] == 1:
+                            stream.seek(0, os.SEEK_END)
+                            obj.data["pos"] = end_pos
+                        else:
+                            stream.seek(pos)
+                            obj.data["pos"] = pos + len(data)
+                        stream.write(data)
+                except OSError:
+                    return GateResult(status=code_of(MsError.MS_E_IO))
                 return GateResult(status=0, out_len=len(data), aux=len(data))
 
             if call.method == STAT:
@@ -224,10 +260,18 @@ class FsService:
                 if not p.exists() or not p.is_dir():
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 entries = []
-                for child in sorted(p.iterdir()):
-                    st = child.stat()
-                    entries.append({"name": child.name, "is_dir": child.is_dir(), "size": st.st_size})
+                try:
+                    children = sorted(p.iterdir(), key=lambda child: child.name)
+                    for index, child in enumerate(children):
+                        if index >= self.max_dir_entries:
+                            return GateResult(status=code_of(MsError.MS_E_NOSPACE))
+                        st = child.stat()
+                        entries.append({"name": child.name, "is_dir": child.is_dir(), "size": st.st_size})
+                except OSError:
+                    return GateResult(status=code_of(MsError.MS_E_IO))
                 payload = json.dumps(entries).encode()
+                if len(payload) > self.max_read_bytes:
+                    return GateResult(status=code_of(MsError.MS_E_NOSPACE))
                 return GateResult(status=0, out_len=len(payload), payload=payload)
 
             if call.method == CLOSE:

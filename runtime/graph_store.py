@@ -15,7 +15,7 @@ from threading import RLock
 from typing import Any
 from types import MappingProxyType
 
-from runtime.cas import CASStore
+from runtime.cas import CASRootLease, CASStore
 from runtime.graph_codec import canonical_json
 from runtime.graph import (
     ApplicationGraph, DependencyCycleError, DeferredDependency, ExecutionPlan,
@@ -131,11 +131,21 @@ class CASGraphCatalog(GraphMetadataProvider):
     _cache: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
     _lock: RLock = field(default_factory=RLock, repr=False)
     shard_read_count: int = 0
+    _publication_lease: CASRootLease | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def publish(cls, graph: ApplicationGraph, store: CASStore) -> "CASGraphCatalog":
+        """Publish an immutable catalog and retain it until ownership is handed off.
+
+        The returned object owns a temporary publication lease. Callers should
+        keep it alive until a Registry snapshot or another durable root has
+        taken ownership, then call close() (or use it as a context manager).
+        """
         with store.write_transaction():
-            return cls._publish_locked(graph, store)
+            catalog = cls._publish_locked(graph, store)
+            # Acquire the root lease before the shared GC write barrier exits.
+            catalog._publication_lease = store.acquire_root_lease(catalog.catalog_hash)
+            return catalog
 
     @classmethod
     def _publish_locked(cls, graph: ApplicationGraph, store: CASStore) -> "CASGraphCatalog":
@@ -166,6 +176,29 @@ class CASGraphCatalog(GraphMetadataProvider):
         catalog_hash = store.put_blob(_canonical_bytes(root))
         return cls(store, catalog_hash, snapshot.revision,
                    snapshot.snapshot_hash, MappingProxyType(dict(shard_hashes)))
+
+    @property
+    def publication_lease_active(self) -> bool:
+        with self._lock:
+            return self._publication_lease is not None and not self._publication_lease.closed
+
+    def close(self) -> None:
+        """Release only this catalog object's publication lease, if any.
+
+        Runtime leases acquired independently by GraphRuntime are not owned by
+        this object and are never released here.
+        """
+        with self._lock:
+            lease = self._publication_lease
+            self._publication_lease = None
+        if lease is not None:
+            lease.close()
+
+    def __enter__(self) -> "CASGraphCatalog":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
 
     @classmethod
     def open(cls, store: CASStore, catalog_hash: str) -> "CASGraphCatalog":

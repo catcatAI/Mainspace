@@ -169,27 +169,35 @@ class ApplicationRegistry:
             raise ValueError("application_id must be non-empty")
         if not isinstance(version, str) or not version or len(version) > 128:
             raise ValueError("version must be a non-empty label up to 128 characters")
-        definition = self._resolve_definition(catalog_hash, root_node_id)
-        with self._locked():
-            old_digest = self._read_pointer()
-            snapshot = self._read_snapshot(old_digest)
-            entry = snapshot["applications"].get(application_id)
-            if entry is None:
-                entry = {"active_version": version, "previous_active_version": None, "versions": {}}
-                snapshot["applications"][application_id] = entry
-            existing = entry["versions"].get(version)
-            if existing:
-                same = all(existing.get(k) == definition.get(k)
-                           for k in ("catalog_hash", "root_node_id", "plan_hash"))
-                if same:
-                    return dict(existing)
-                raise ApplicationRegistryError(
-                    f"version is immutable once registered: {application_id}@{version}"
-                )
-            entry["versions"][version] = definition
-            snapshot["revision"] += 1
-            self._publish(old_digest, snapshot)
-            return dict(definition)
+        try:
+            temporary_lease = self.store.acquire_root_lease(catalog_hash)
+        except (ValueError, OSError) as exc:
+            raise ApplicationRegistryError("catalog root is missing or cannot be leased") from exc
+
+        # The Registry owns a separate temporary lease before any catalog
+        # resolution. Keep it through persistent snapshot pin + pointer replace.
+        with temporary_lease:
+            definition = self._resolve_definition(catalog_hash, root_node_id)
+            with self._locked():
+                old_digest = self._read_pointer()
+                snapshot = self._read_snapshot(old_digest)
+                entry = snapshot["applications"].get(application_id)
+                if entry is None:
+                    entry = {"active_version": version, "previous_active_version": None, "versions": {}}
+                    snapshot["applications"][application_id] = entry
+                existing = entry["versions"].get(version)
+                if existing:
+                    same = all(existing.get(k) == definition.get(k)
+                               for k in ("catalog_hash", "root_node_id", "plan_hash"))
+                    if same:
+                        return dict(existing)
+                    raise ApplicationRegistryError(
+                        f"version is immutable once registered: {application_id}@{version}"
+                    )
+                entry["versions"][version] = definition
+                snapshot["revision"] += 1
+                self._publish(old_digest, snapshot)
+                return dict(definition)
 
     def register(self, application_id: str, catalog_hash: str, root_node_id: str) -> dict[str, Any]:
         """Compatibility API: register the application as version '1'."""

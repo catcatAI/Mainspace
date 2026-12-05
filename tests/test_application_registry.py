@@ -29,6 +29,7 @@ def test_registry_persists_application_definition_and_reopens_pinned_plan(tmp_pa
     registry = ApplicationRegistry(store)
 
     entry = registry.register("engineering", catalog.catalog_hash, app.node_id)
+    catalog.close()  # Registry snapshot now owns the durable reference.
     assert entry["catalog_hash"] == catalog.catalog_hash
     assert entry["root_node_id"] == app.node_id
     assert entry["plan_hash"] == catalog.resolve(app.node_id).plan_hash
@@ -51,6 +52,7 @@ def test_registry_root_recursively_protects_catalog_shards_and_artifacts_from_gc
     app, library, catalog, artifact_hash = _published_application(store)
     registry = ApplicationRegistry(store)
     registry.register("keep-me", catalog.catalog_hash, app.node_id)
+    catalog.close()
 
     report = store.gc()
     assert store.has_blob(catalog.catalog_hash)
@@ -65,6 +67,7 @@ def test_unregister_releases_registry_reference_and_gc_can_collect_catalog(tmp_p
     app, _, catalog, artifact_hash = _published_application(store)
     registry = ApplicationRegistry(store)
     registry.register("temporary", catalog.catalog_hash, app.node_id)
+    catalog.close()
 
     assert registry.unregister("temporary")
     assert not registry.unregister("temporary")
@@ -111,6 +114,7 @@ def test_supervisor_starts_fresh_runtime_from_registered_plan(tmp_path):
     assert supervisor.invoke(instance_id, "scale", 6) == 24
     assert supervisor.snapshot()["instances"][0]["plan_hash"] == registry.get("calc")["plan_hash"]
     supervisor.close_all()
+    catalog.close()
 
 
 def test_concurrent_registry_writers_do_not_lose_application_entries(tmp_path):
@@ -131,6 +135,8 @@ def test_concurrent_registry_writers_do_not_lose_application_entries(tmp_path):
             future.result()
 
     assert set(ApplicationRegistry(store).list()["applications"]) == {"first", "second"}
+    catalog_a.close()
+    catalog_b.close()
     store.gc()
     assert store.has_blob(catalog_a.catalog_hash)
     assert store.has_blob(catalog_b.catalog_hash)
@@ -155,6 +161,7 @@ def test_registry_keeps_v1_and_v2_and_switches_only_new_instances(tmp_path):
     app2, lib2, cat2, _, factor2 = _published_version(store, "2.0", 3)
     registry = ApplicationRegistry(store)
     registry.register_version("calc", "1.0", cat1.catalog_hash, app1.node_id)
+    cat1.close()
 
     def factory_for(library, factor):
         def factory(catalog, plan):
@@ -173,6 +180,7 @@ def test_registry_keeps_v1_and_v2_and_switches_only_new_instances(tmp_path):
     assert supervisor.invoke(old_id, "scale", 5) == 10
 
     registry.register_version("calc", "2.0", cat2.catalog_hash, app2.node_id)
+    cat2.close()
     registry.activate_version("calc", "2.0")
     new_id = supervisor.start_registered(registry, "calc", factory_for(lib2, factor2), dispatch)
     assert supervisor.invoke(old_id, "scale", 5) == 10
@@ -191,11 +199,13 @@ def test_registry_rollback_and_failed_activation_leave_active_unchanged(tmp_path
     app2, _, cat2, _, _ = _published_version(store, "2", 3)
     registry = ApplicationRegistry(store)
     registry.register_version("calc", "1", cat1.catalog_hash, app1.node_id)
+    cat1.close()
     before = registry.get("calc")
     with pytest.raises(ApplicationRegistryError, match="not registered"):
         registry.activate_version("calc", "missing")
     assert registry.get("calc")["active_version"] == before["active_version"]
     registry.register_version("calc", "2", cat2.catalog_hash, app2.node_id)
+    cat2.close()
     registry.activate_version("calc", "2")
     assert registry.rollback("calc")["catalog_hash"] == cat1.catalog_hash
     assert registry.get("calc")["active_version"] == "1"
@@ -209,6 +219,8 @@ def test_gc_keeps_all_registered_versions_then_active_runtime_lease(tmp_path):
     registry = ApplicationRegistry(store)
     registry.register_version("calc", "1", cat1.catalog_hash, app1.node_id)
     registry.register_version("calc", "2", cat2.catalog_hash, app2.node_id)
+    cat1.close()
+    cat2.close()
     registry.activate_version("calc", "2")
 
     # A live v1 Runtime leases its immutable catalog even after the registry
@@ -248,6 +260,7 @@ def test_registry_reads_legacy_v1_snapshot_and_migrates_on_mutation(tmp_path):
     registry.pointer_path.write_text(digest + "\n", encoding="utf-8")
     assert registry.get("legacy")["selected_version"] == "1"
     registry.register("another", catalog.catalog_hash, app.node_id)
+    catalog.close()
     migrated = json.loads(store.get_blob(registry.list()["registry_hash"]))
     assert migrated["format"] == "mainspace.application-registry/2"
     assert migrated["revision"] == 8
@@ -259,8 +272,10 @@ def test_registered_version_is_immutable_and_active_version_cannot_be_removed(tm
     app2, _, cat2, _, _ = _published_version(store, "2", 3)
     registry = ApplicationRegistry(store)
     registry.register_version("calc", "1.0", cat1.catalog_hash, app1.node_id)
+    cat1.close()
     with pytest.raises(ApplicationRegistryError, match="immutable"):
         registry.register_version("calc", "1.0", cat2.catalog_hash, app2.node_id)
+    cat2.close()
     with pytest.raises(ApplicationRegistryError, match="active"):
         registry.remove_version("calc", "1.0")
     assert registry.get("calc")["catalog_hash"] == cat1.catalog_hash
@@ -273,6 +288,8 @@ def test_supervisor_can_explicitly_start_a_non_active_retained_version(tmp_path)
     registry = ApplicationRegistry(store)
     registry.register_version("calc", "1", cat1.catalog_hash, app1.node_id)
     registry.register_version("calc", "2", cat2.catalog_hash, app2.node_id)
+    cat1.close()
+    cat2.close()
     registry.activate_version("calc", "2")
 
     def factory(catalog, plan):

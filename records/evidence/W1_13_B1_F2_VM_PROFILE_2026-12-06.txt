@@ -1,0 +1,42 @@
+Mainspace W1.13-B1 F2 disposable VM profile
+VM ID: mainspace-b1-f2-vm-20261206-r1
+Authorization: explicit user approval in conversation on 2026-12-06 for this one-shot F2 integration batch only
+Hypervisor: QEMU emulator 8.2.2, KVM acceleration
+Guest kernel: Linux 6.14.0-37-generic, loaded as guest kernel; host kernel not modified
+Kernel SHA-256: 39cc3d97d415d99523754af0203f3951fa3bfdace5f3387926ccf2a7fd4fc8f0
+Machine: QEMU PC machine; chipset/ACPI and legacy controller functions emulated; no guest storage media attached
+CPU: qemu64 with SVM disabled; 2 vCPUs
+RAM: 2048 MiB
+Display: none; serial console only
+Network: none (-net none; no NIC, bridge, tap, user networking or host network interface)
+Guest storage: none; no disk/block device; initramfs and root filesystem resident in guest RAM
+Host sharing: none; no 9p, virtiofs, shared folder, host filesystem mount or writable Host path exposed to Guest
+Physical passthrough: none; no USB, PCI, VFIO, GPU, NVMe, SATA or other physical-device passthrough
+QEMU sandbox: on; obsolete interfaces denied; privilege elevation denied
+Guest /tmp: 256 MiB tmpfs
+Guest /dev/shm: 64 MiB tmpfs
+Guest /proc and /sys: read-only mounts
+Guest limits: core=0; file_size=32 MiB; processes=64; open_files=128; CPU=150 seconds; virtual_memory=1 GiB
+Host QEMU limits: core=0; file_size=64 MiB; open_files=256; CPU=180 seconds; virtual_memory=3 GiB; wall_timeout=180 seconds
+Guest payload: runtime Python package (101 project Python source files across runtime and exact test selection), Python 3.12.3 stdlib/interpreter, pytest 9.2.0, pluggy 1.7.0, iniconfig 2.3.1, packaging and Pygments; no complete repository mount
+Source hash manifest: records/evidence/W1_13_B1_F2_SOURCE_HASHES_2026-12-06.txt
+Source manifest SHA-256: 229714e82a780cd974f21b0af401866fa9d9cf7cd72ffae0279fb654484d06c4
+Initramfs path during run: /dev/shm/mainspace-b1-f2-vm-20261206-r1/initramfs.cpio.gz
+Corrected initramfs SHA-256: 77ec3db41bdd54691ff18432382bc360c436c10cc2f09bf26ca0e7c985dcacb8
+CPIO: newc; 2385 entries including trailer; virtual console/null/tty devices encoded in archive without creating Host device nodes
+Exact guest test command:
+  python3 -m pytest -q -p no:cacheprovider --disable-warnings
+  [7 explicit tests/integration/test_f2_catalog_registry_lease.py node IDs: I1, I3, I4, I5, I6, I7, I9]
+  [3 explicit tests/test_application_registry.py node IDs: I2, I8 registration reopen, I8 immutable payload]
+Guest result: 10 passed in 0.47s; MAINSPACE_B1_F2_GUEST_EXIT=0
+Successful QEMU host interval: 2026-12-06T00:45:24+08:00 to 2026-12-06T00:45:27+08:00
+Successful QEMU process exit: 0
+Successful guest console: records/evidence/W1_13_B1_F2_VM_CONSOLE_2026-12-06.txt
+Successful guest console SHA-256: 6de088398c0a02c0f50306fdb787f722b470c8a31dced1ef0bf570cf67f49e1b
+Preparation deviation 2 console SHA-256: 1df134929d811f649ae8e9e5036da3b1b8903b626c8926d445e44772910f7a27
+Final result: guest powered off; post-run process check found no remaining qemu-system-x86_64 process.
+Preparation deviation 1: initial VM boot 2026-12-06T00:42:37+08:00 to 00:42:39+08:00 reached /init, but Python preflight failed because the initramfs omitted the sibling _pytest package. Guest exit 125; exact pytest command was not reached and zero tests were collected. QEMU exit 0; post-run process check found no remaining QEMU process. The initial initramfs SHA-256 was 7c6be77bd96a20d7d88f1542e3f802d844a0a6d7f311c4bd14f35b0014ef8972; console evidence is records/evidence/W1_13_B1_F2_VM_CONSOLE_PREP1_2026-12-06.txt (SHA-256 c0d43d6619e4a2718bdd00bc37f261fbc4a37681da72a0e17256b5504af55e55). This is an environment-preparation failure, not an F2 test result.
+Preparation deviation 2: second VM boot 2026-12-06T00:44:24+08:00 to 00:44:26+08:00 reached /init and imported the _pytest package, but pytest preflight then failed because its legacy py.py compatibility shim was omitted from the image. Guest exit 125; the exact pytest command was not reached and zero tests were collected. QEMU exit 0; no QEMU process survived. Console evidence is records/evidence/W1_13_B1_F2_VM_CONSOLE_PREP2_2026-12-06.txt (SHA-256 1df134929d811f649ae8e9e5036da3b1b8903b626c8926d445e44772910f7a27). The corrected payload now includes the py.py shim. The successful third boot used the final initramfs hash above; both preparation attempts are excluded from the test count.
+QEMU command:
+  ulimit -c 0; ulimit -f 131072; ulimit -n 256; ulimit -t 180; ulimit -v 3145728
+  timeout --signal=TERM --kill-after=10s 180s qemu-system-x86_64 -machine pc,accel=kvm -cpu qemu64,-svm -smp 2 -m 2048 -nodefaults -no-user-config -display none -monitor none -serial file:<RAM-only-run-dir>/guest-console.log -net none -no-reboot -sandbox on,obsolete=deny,elevateprivileges=deny -kernel /boot/vmlinuz-6.14.0-37-generic -initrd <RAM-only-run-dir>/initramfs.cpio.gz -append 'console=ttyS0,115200 rdinit=/init panic=-1'

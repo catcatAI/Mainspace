@@ -1,6 +1,6 @@
 # W1.13-B1 F2 — Catalog Publication Lease Handoff Acceptance Standard
 
-**Status:** SPECIFIED — IMPLEMENTATION AND TESTS NOT STARTED  
+**Status:** ACCEPTED — PURE + GOLDEN 11 PASSED; DISPOSABLE-VM INTEGRATION 10 PASSED; STATIC/API/CALL-SITE REVIEW COMPLETE
 **Date:** 2026-12-05  
 **Source audit:** `research/MAINSPACE_B1_CATALOG_PUBLICATION_OWNERSHIP_AUDIT_2026-12-05.md`  
 **Scope:** Temporary CAS root-lease ownership from graph catalog publication through ApplicationRegistry durable snapshot publication.
@@ -40,8 +40,20 @@ The required tests are enumerated in `research/MAINSPACE_B1_CATALOG_PUBLICATION_
 8. exact retry is idempotent and releases leases;
 9. lock order and bounded completion.
 
-## 4. Acceptance decision
+## 4. Current implementation progress
 
-F2 is ACCEPTED only when F2-C1 through F2-C12 pass, including the complete disposable-target integration matrix. Pure in-memory tests alone cannot close F2.
+- `CASGraphCatalog.publish()` now acquires a publication-owned root lease before leaving the shared CAS write transaction; the returned catalog exposes idempotent `close()` and context-manager release.
+- `ApplicationRegistry.register_version()` now acquires a separate temporary root lease before catalog resolution and holds it through Registry snapshot pin + pointer replacement; acquisition failure fails closed.
+- Existing filesystem-backed tests now explicitly close publication handles after Registry/Runtime/persistent-root handoff or after their read-only assertions. These tests are syntax-compiled only and are not executed on the daily host.
+- New pure contract tests: `tests/test_graph_catalog_lease_contract.py`, **7 passed**.
+- Static/API/call-site review is recorded in `records/W1_13_B1_F2_STATIC_API_CALLSITE_REVIEW_2026-12-06.md`; production and test publication call sites were audited, and explicit publication-handle closes were added where ownership transfers or assertions finish.
+- The pure fake-store contract + pure golden compatibility subset passed together: **11 passed in 0.06s**. This includes seven fake-store lease tests and four serialization/API golden tests; it performs no filesystem/GC/process I/O.
+- Dedicated real-CAS integration cases I1/I3/I4/I5/I6/I7/I9 plus selected I2/I8 tests executed in the separately approved QEMU/KVM disposable guest: 10 passed in 0.47s. Exact node IDs, source snapshot, containment profile, preparation deviations and console evidence are in records/W1_13_B1_F2_DISPOSABLE_VM_EXECUTION_2026-12-06.md. I3 proves the Registry temporary lease alone protects the root during a competing GC sweep; I5 proves process-exit lease release; I6 proves corrupt-shard fail-closed behavior and subsequent collection; I7 proves real CAS pin compensation after injected pointer-write failure. Pure fake-store + golden subset reran: 11 passed in 0.06s.
 
-B1 module extraction remains blocked until F2 is accepted or the master plan explicitly records a reviewed alternative with equivalent safety.
+## 5. Acceptance decision
+
+**F2 is ACCEPTED for the scoped Linux CAS flock/GC/Registry publication and process-lifetime lease handoff behavior.** F2-C1 through F2-C10 passed the implementation, pure-contract and ten-test disposable-VM matrix; F2-C11 passed the four pure golden fixtures; F2-C12 passed the approved isolated-target boundary. The seven fake-store lease tests plus four golden fixtures passed again (11 passed in 0.06s). The ten real-CAS/GC/process integration tests passed in the disposable guest (10 passed in 0.47s). See records/W1_13_B1_F2_DISPOSABLE_VM_EXECUTION_2026-12-06.md.
+
+This acceptance does not establish durable leases, storage-side fencing, WAL/fsync crash recovery, torn-write recovery, general filesystem race freedom, L5 isolation or hardware safety. W1.11-G2/W2.16 remains a separate gate.
+
+B1 module extraction remains blocked by F6 persisted malformed/valid catalog fixtures and final importer/public compatibility gates. F3-C6 raw/chunk blob path coverage has since been accepted within its separate four-test disposable-VM scope. F2 acceptance does not by itself authorize extraction.

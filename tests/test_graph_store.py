@@ -11,6 +11,15 @@ def make_node(name, kind=NodeKind.LIBRARY):
     return GraphNode.create(kind, name, "1.0")
 
 
+def _publish_and_open(graph, store):
+    """Transfer the temporary publisher lease to an unleased read-only view."""
+    published = CASGraphCatalog.publish(graph, store)
+    try:
+        return CASGraphCatalog.open(store, published.catalog_hash)
+    finally:
+        published.close()
+
+
 def test_catalog_roundtrip_fetches_only_required_and_deferred_target_shards(tmp_path):
     store = CASStore(tmp_path / "graph-cas")
     graph = ApplicationGraph()
@@ -33,6 +42,7 @@ def test_catalog_roundtrip_fetches_only_required_and_deferred_target_shards(tmp_
     assert lazy_leaf.node_id not in nodes
     assert lazy.node_id in nodes  # deferred target identity is pinned
     assert reopened.loaded_shards <= set(published.shards)
+    published.close()
 
 
 def test_catalog_loads_deferred_subgraph_only_when_requested(tmp_path):
@@ -43,7 +53,7 @@ def test_catalog_loads_deferred_subgraph_only_when_requested(tmp_path):
     leaf = graph.add_node(make_node("deferred-leaf"))
     graph.connect(app, lazy, Relation.LOADS)
     graph.connect(lazy, leaf, Relation.USES)
-    catalog = CASGraphCatalog.open(store, CASGraphCatalog.publish(graph, store).catalog_hash)
+    catalog = _publish_and_open(graph, store)
 
     nodes, adjacency = catalog.resolve_metadata(app.node_id)
     assert lazy.node_id in nodes
@@ -73,6 +83,7 @@ def test_catalog_rejects_tampered_shard(tmp_path):
     reopened = CASGraphCatalog.open(store, catalog.catalog_hash)
     with pytest.raises(GraphError, match="shard missing or hash mismatch"):
         reopened.node(app.node_id)
+    catalog.close()
 
 
 def test_catalog_snapshot_is_immutable_across_registry_mutations(tmp_path):
@@ -87,6 +98,8 @@ def test_catalog_snapshot_is_immutable_across_registry_mutations(tmp_path):
         old_catalog.node(later.node_id)
     assert new_catalog.node(later.node_id) == later
     assert old_catalog.graph_hash != new_catalog.graph_hash
+    old_catalog.close()
+    new_catalog.close()
 
 
 def test_catalog_resolver_matches_in_memory_plan_hash(tmp_path):
@@ -101,7 +114,7 @@ def test_catalog_resolver_matches_in_memory_plan_hash(tmp_path):
     graph.connect(lazy, leaf, Relation.USES)
 
     memory_plan = graph.resolve(app.node_id)
-    catalog = CASGraphCatalog.open(store, CASGraphCatalog.publish(graph, store).catalog_hash)
+    catalog = _publish_and_open(graph, store)
     catalog_plan = catalog.resolve(app.node_id)
 
     assert catalog_plan.plan_hash == memory_plan.plan_hash
@@ -124,7 +137,7 @@ def test_catalog_resolver_scales_with_reachable_metadata_not_total_nodes(tmp_pat
     for index in range(10_000):
         graph.add_node(make_node(f"unrelated-{index:05d}"))
 
-    catalog = CASGraphCatalog.open(store, CASGraphCatalog.publish(graph, store).catalog_hash)
+    catalog = _publish_and_open(graph, store)
     plan = catalog.resolve(app.node_id)
 
     assert len(plan.node_index) == 2
@@ -141,7 +154,7 @@ def test_catalog_resolver_rejects_cycles_and_version_conflicts(tmp_path):
     a = graph.add_node(make_node("catalog-cycle-a"))
     graph.connect(app, a, Relation.REQUIRES)
     graph.connect(a, app, Relation.REQUIRES)
-    catalog = CASGraphCatalog.open(store, CASGraphCatalog.publish(graph, store).catalog_hash)
+    catalog = _publish_and_open(graph, store)
     from runtime.graph import DependencyCycleError
     with pytest.raises(DependencyCycleError):
         catalog.resolve(app.node_id)
@@ -152,7 +165,7 @@ def test_catalog_resolver_rejects_cycles_and_version_conflicts(tmp_path):
     v2 = graph2.add_node(GraphNode.create(NodeKind.LIBRARY, "catalog-shared", "2.0"))
     graph2.connect(root, v1, Relation.REQUIRES)
     graph2.connect(root, v2, Relation.REQUIRES)
-    catalog2 = CASGraphCatalog.open(store, CASGraphCatalog.publish(graph2, store).catalog_hash)
+    catalog2 = _publish_and_open(graph2, store)
     with pytest.raises(Exception, match="conflicting versions"):
         catalog2.resolve(root.node_id)
 
@@ -183,7 +196,7 @@ def test_catalog_plan_runtime_activates_deferred_subgraph_from_cas(tmp_path):
     graph.connect(feature, leaf, Relation.REQUIRES)
     graph.connect(feature, optional, Relation.LOADS)
 
-    catalog = CASGraphCatalog.open(store, CASGraphCatalog.publish(graph, store).catalog_hash)
+    catalog = _publish_and_open(graph, store)
     plan = catalog.resolve(app.node_id)
     runtime = GraphRuntime(plan)
     assert plan.metadata_provider is catalog
@@ -220,14 +233,14 @@ def test_catalog_runtime_activation_is_pinned_to_published_catalog(tmp_path):
         NodeKind.LIBRARY, "pinned-catalog-lib", "1", content_hash=digest,
     ))
     graph.connect(app, lazy, Relation.LOADS)
-    old_catalog = CASGraphCatalog.open(store, CASGraphCatalog.publish(graph, store).catalog_hash)
+    old_catalog = _publish_and_open(graph, store)
     old_plan = old_catalog.resolve(app.node_id)
     old_runtime = GraphRuntime(old_plan)
     old_runtime.bind_lazy(lazy.node_id, store, lambda data: (lambda: data))
 
     # Publishing another revision must not alter the old catalog-backed runtime.
     graph.add_node(make_node("later-unrelated"))
-    new_catalog = CASGraphCatalog.open(store, CASGraphCatalog.publish(graph, store).catalog_hash)
+    new_catalog = _publish_and_open(graph, store)
     assert new_catalog.catalog_hash != old_catalog.catalog_hash
     assert old_runtime.call(old_runtime.handle(lazy.node_id)) == blob
     assert old_plan.metadata_provider is old_catalog
@@ -245,6 +258,7 @@ def test_catalog_root_pin_keeps_graph_shards_and_artifacts_alive(tmp_path):
     graph.connect(app, lib, Relation.REQUIRES)
     catalog = CASGraphCatalog.publish(graph, store)
     store.pin_root(catalog.catalog_hash)
+    catalog.close()
 
     orphan_hash = store.put_blob(b"orphan")
     result = store.gc()
@@ -269,6 +283,7 @@ def test_unpin_allows_graph_metadata_and_artifact_collection(tmp_path):
     store.pin_root(catalog.catalog_hash)
     assert store.unpin_root(catalog.catalog_hash)
     assert not store.unpin_root(catalog.catalog_hash)
+    catalog.close()
 
     store.gc()
     assert not store.has_blob(catalog.catalog_hash)
@@ -289,6 +304,7 @@ def test_multiple_pinned_catalogs_preserve_shared_artifact_until_last_unpin(tmp_
         catalogs.append(CASGraphCatalog.publish(graph, store))
     for catalog in catalogs:
         store.pin_root(catalog.catalog_hash)
+        catalog.close()
 
     store.unpin_root(catalogs[0].catalog_hash)
     store.gc()
@@ -308,6 +324,7 @@ def test_catalog_shard_index_is_immutable(tmp_path):
     reopened = CASGraphCatalog.open(store, catalog.catalog_hash)
     with pytest.raises(TypeError):
         reopened.shards["ff"] = "0" * 64
+    catalog.close()
 
 
 def test_runtime_lease_keeps_unpinned_catalog_alive_until_close(tmp_path):
@@ -323,6 +340,7 @@ def test_runtime_lease_keeps_unpinned_catalog_alive_until_close(tmp_path):
     graph.connect(app, lib, Relation.REQUIRES)
     catalog = CASGraphCatalog.publish(graph, store)
     runtime = GraphRuntime(catalog.resolve(app.node_id))
+    catalog.close()  # Runtime now owns an independent lease.
 
     store.gc()
     assert store.has_blob(catalog.catalog_hash)
@@ -347,6 +365,7 @@ def test_two_runtimes_hold_independent_catalog_leases(tmp_path):
     catalog = CASGraphCatalog.publish(graph, store)
     first = GraphRuntime(catalog.resolve(app.node_id))
     second = GraphRuntime(catalog.resolve(app.node_id))
+    catalog.close()  # Both runtimes now own independent leases.
 
     first.close()
     store.gc()
@@ -366,6 +385,7 @@ def test_runtime_context_manager_releases_catalog_lease(tmp_path):
     catalog = CASGraphCatalog.publish(graph, store)
 
     with GraphRuntime(catalog.resolve(app.node_id)) as runtime:
+        catalog.close()  # Runtime lease replaces publication lease.
         assert not runtime._lease.closed
         store.gc()
         assert store.has_blob(catalog.catalog_hash)
@@ -401,6 +421,7 @@ def test_runtime_lease_is_visible_to_gc_in_another_process(tmp_path):
     process.start()
     try:
         assert ready.wait(5)
+        catalog.close()  # Child process now owns the only transient lease.
         store.gc()
         assert store.has_blob(catalog.catalog_hash)
     finally:
@@ -436,3 +457,4 @@ def test_catalog_persists_presentation_node_kinds_and_descriptive_relations(tmp_
     assert set(hard_adjacency) == {shell.node_id}
     assert hard_adjacency[shell.node_id] == ()
     assert reopened.resolve(shell.node_id).ordered_node_ids == (shell.node_id,)
+    published.close()

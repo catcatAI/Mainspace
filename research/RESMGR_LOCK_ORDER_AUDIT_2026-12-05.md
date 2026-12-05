@@ -41,3 +41,18 @@
 ## Status
 
 Static audit complete. No lock inversion is currently proven in the inspected child-manager implementations. A real callback-under-global-lock deadlock scenario is possible through user-supplied callbacks, and public child-manager escape hatches leave synchronization unenforced. No code changes are made in this audit batch.
+
+
+## Follow-up implementation note — 2026-12-05
+
+This audit is a historical static snapshot of the code inspected at audit time.
+Subsequent W1.11 slices changed the state described above: child managers are
+now held behind ResMgr read-only views; migration and Scrubber callback paths
+were split into bounded/validated phases; Update verifier callbacks run outside
+the parent lock; and in-process child operation journals plus automatic
+reconciliation adapters now cover Snapshot, GC, Update and Migration. An
+optional in-memory transaction journal can be consumed by a read-only ResMgr
+reconciliation adapter. These changes do not make the journal durable or
+process-shared, and do not replace the production lease/fencing/WAL acceptance
+gates. See `records/W1_11_RES_MGR_LOCK_SLICE_2026-12-05.md` for the sequence and
+exact validation scope.

@@ -22,7 +22,7 @@
 ## 進行中
 
 - Mainspace 工程路線、依賴圖與成熟度狀態的統一治理。
-- G0：從 import-only map 擴展至 call/data/lifecycle/resource/security dependency inventory；已完成 Supervisor 模組邊界與 lock ownership 修正、ResMgr accounting 第一輪缺陷修正；舊 Runtime 持久化限制與 Mainspace Object/Handle/Gate 所有權缺口已盤點；B2.1 HandleTable、B2.2 namespace ownership、B2.3 object reference ledger、B2.4 Gate operation leases、B2.5 bounded job drain、B2.6 fail-closed Policy/Gate enforcement、B2.7 service finalizers/MemService accounting、B2.8 第一輪 Mainspace/HandleTable/Policy/Sticky/Metrics/MemService/FS/ResMgr 同步與併發測試已實作；child-manager lock-order audit、FS finalizer/path-level lock 與跨程序協定仍未完成；B2.9 已修正 FS/Object OPEN 的授權失敗回滾與重複路徑 OPEN；B2.10 加入 ObjectService least-privilege OPEN。
+- G0/W1.11：已完成 ResMgr child-manager lock/callback 靜態盤點，建立 `docs/RESMGR_OWNERSHIP_AND_LOCK_PROTOCOL.md`；`ResMgr.run_migration()` 改為每個 scheduler tick 各自持有/釋放 parent RLock，避免整段 migration 長時間佔用全域鎖。純記憶體聚焦測試 5 passed。child manager 公開屬性已改為唯讀 detached views；注入 scheduler 已改為空實例 clone 並拒絕預載 jobs；Scrubber callback 已完成 staged repair 第一版；legacy bool callback 外部副作用仍不可回滾；跨程序 lease/fencing 仍未完成；Snapshot/GC parent-accounting callback failure 已改為 fail-closed（純記憶體 pre-effect fault injection 5 項）；Snapshot/GC 已加入 in-process operation ID 帳務 ledger，並以 effect-then-raise 故障注入驗證 retry 不重複扣帳；ledger 尚不 durable/process-shared。W1.11 維持 PARTIAL / NEXT，FS-C2 仍阻擋。既有 B2.1–B2.10 成果與缺口詳見主計畫及對應 records。
 - Unified AI 原版來源的 U0 逐模組靜態盤點；目前只完成部分元件觀察。
 - Presentation Asset Pipeline、CPU rasterizer、Theme、Window Manager、Accessibility 尚待實作。
 
@@ -121,4 +121,109 @@
 
 **目前全域 NEXT：W1.11 — ResMgr child-manager ownership、callback 外移、lock-order 與跨程序協定收斂。** 此項阻擋 B3 模組拆分與 FS-C2 FsService backend injection。其後須完成 W1.12 ABI golden compatibility，再依核准批次執行 B0–B7 模組拆分；詳細依賴、狀態與後續順序以主計畫為準。
 
-本次僅整併文件排序與索引，未執行測試、runtime、Guest、VM、KVM 或硬體操作；未 commit/push。
+本次文件排序整併未執行 runtime、Guest、VM、KVM 或硬體操作；未 commit/push。
+
+
+- W1.11 第一個實作切片：`run_migration()` 逐 tick 釋放 ResMgr parent lock；新增兩項純記憶體測試，`python3 -m pytest -q tests/test_resmgr_concurrency.py` **5 passed in 0.06s**；`py_compile` 與 `git diff --check` 通過。新增 `docs/RESMGR_OWNERSHIP_AND_LOCK_PROTOCOL.md` 與 `records/W1_11_RES_MGR_LOCK_SLICE_2026-12-05.md`。此為局部鎖持有時間改善，不是完整 W1.11、thread-safe child encapsulation 或跨程序安全驗證。未執行 tests/l5、filesystem/kernel integration、VM 或硬體測試。
+
+- W1.11 第二個切片：ResMgr 子管理器改由私有欄位持有，舊公開屬性改回傳 allowlisted read-only detached views；回傳物件為 deep copy，不能經由舊屬性修改 owner state。聚焦 ResMgr/Migration/Update/Scrub/GC 測試 **102 passed in 0.19s**；其中既有測試包含 tmp_path 暫存檔測試，並非核心/硬體驗證。Python underscore privacy 不構成對惡意反射的安全邊界；外部注入 MigrationScheduler 仍有 reference alias，尚待處理。
+
+- W1.11 第三個切片：注入的 MigrationScheduler 現在必須為空，ResMgr 會 clone 設定並重新綁定 decisions path；預載 jobs 直接拒絕，避免外部保留 alias 或繞過 ResMgr 安裝 accounting callbacks。新增 alias 隔離與預載 job 拒絕測試。
+
+
+### W1.11 latest slice — Scrubber callback two-phase protocol
+
+Scrubber callbacks now run outside the ResMgr parent lock. Per-blob generation tokens and in-flight reservations prevent duplicate/stale state commits; `scrub_all()` advances through bounded ticks. Preferred staged Scrubber repair now validates target and replica generations before applying immutable proposals; legacy bool callback side effects remain non-rollbackable. ResMgr KeyRotation now owns detached KeyedObject copies and mirrors only terminal results to caller objects. In-memory lease/fencing and transaction-journal reference models now test expiry, monotonic epochs, prepare/commit/abort and committed-only replay. The lease model remains standalone; the transaction journal is now available through a read-only ResMgr reconciliation adapter, but neither is cross-process or durable; production storage-side fencing, WAL, checkpoint and crash recovery remain unimplemented. Latest explicit pure-memory W1.11 tests: 35 passed (Scrubber, ResMgr concurrency, KeyRotation ownership, lease and transaction-journal reference models); `run_key_rotation()` now releases the parent lock between ticks. No kernel/hardware integration. Global NEXT remains W1.11.
+
+
+- W1.11 第七切片：新增純記憶體 `runtime/resmgr_recovery.py`。Checkpoint 綁定 resource/schema/sequence/last committed sequence/journal-prefix digest/projection/checksum；候選與已發布狀態分離；只接受交易終態邊界，恢復時驗證完整 journal、prefix、checksum 與 projection，再套用 checkpoint 後的 committed suffix。新增 CapacityProjection 容量守恆不變式（used/reserved 非負且總和不超 capacity），未發布候選忽略、保留 WAL 重播與重複 recovery 均可驗證。故障矩陣涵蓋 prepare 前/後、commit 後 projection 前、abort、checkpoint 發布中斷、已發布但 journal 未清理、重複 recovery、sequence/checksum/prefix corruption、未終態 checkpoint 與容量違規；純記憶體 lease/transaction/recovery 測試 **23 passed**，py_compile、git diff --check 通過。這不是 durable WAL 或真實 crash recovery：沒有 fsync、torn-write、durable fencing、storage-side fencing、hash-chain 或 on-disk atomic checkpoint；真實 terminal append 中斷與 uncertain commit outcome 尚未驗證。沒有執行 L5、namespace、mount、Landlock、seccomp、KVM、VM 或硬體測試；未 commit/push。
+
+- W1.11 第七切片後的合併聚焦驗收：Scrubber staged repair、ResMgr concurrency、KeyRotation ownership、lease/fencing、transaction journal、checkpoint/recovery 純記憶體測試 **46 passed in 0.10s**；指定 runtime/test `py_compile`、`git diff --check` 通過。這仍只是軟體與參考模型驗證，不代表跨程序、durability、核心隔離或硬體安全。
+
+
+- W1.11 第八／九切片：交易 Journal 加入程序內 RLock，序號、transaction index 與 append 序列化；舊 Owner Lease 過期後，新 Owner 可用更高 fencing epoch 將孤立 PREPARE 明確 ABORT，但不可替舊 epoch 的 PREPARE COMMIT；replay 對 COMMIT 要求 epoch 相同，對 ABORT 接受不低於 prepare epoch。新增 `CapacityTransactionCoordinator`，在單一程序／單一 coordinator 實例內序列化 capacity projection、守恆檢查與 commit；兩筆各 60 bytes 的競爭交易不能同時提交到 100 bytes 容量，失敗者仍保持 PREPARE 並可明確 ABORT。另驗證 duplicate requests、獨立交易序號連續、reservation→used 轉換。這是純記憶體模型；直接繞過 coordinator 呼叫 journal、不同 coordinator instance、跨程序與持久化仍不受保護。
+
+
+- W1.11 第八／九切片後合併聚焦驗收：Scrubber staged repair、ResMgr concurrency、Lease/Fencing、Transaction Journal、Checkpoint/Recovery、Capacity Coordinator、KeyRotation ownership **54 passed in 0.12s**；指定 `py_compile` 與 `git diff --check` 通過。W1.11 仍 PARTIAL / NEXT；pause/cancel/finalizer/child-accounting 更完整競態、跨程序權威、durable WAL、storage-side fencing 與真正 crash recovery 仍未完成。
+
+
+- W1.11 第十切片：修正 SnapshotStore/GCManager 在 parent accounting callback 失敗時仍發布/刪除 child state 的問題；新增純記憶體故障注入 5 項。與 Scrubber、ResMgr concurrency、lease、transaction、recovery 合併聚焦測試 **56 passed in 0.13s**。size-only callback 的 side-effect-then-raise 仍有不確定結果，需 operation token/shared transaction；W1.11 維持 PARTIAL / NEXT。無 L5、filesystem integration、VM 或硬體測試；未 commit/push。
+
+- W1.11 第十一切片：SnapshotStore/GCManager 增加 `accounting_operation_fn(operation_id, signed_delta)`；ResMgr 以 parent RLock 保護 in-process operation ledger，將 operation ID 綁定 domain + delta，重複操作不重複改帳，payload 不同則拒絕。Snapshot create 可由呼叫端提供穩定 operation ID，成功 replay 回傳原 Snapshot，payload mismatch 拒絕；delete terminal replay idempotent。GC register 同 blob ID/size replay idempotent，sweep/release 以 blob ID + transition 建立穩定 operation ID。新增 effect-then-raise 故障注入，模擬父帳本已提交但 callback 回應遺失，驗證 Snapshot create/delete、GC register/sweep retry 不重複扣帳。最新指定純記憶體 W1.11 合併回歸 **63 passed**；py_compile、git diff --check 通過。此 ledger 仍是 volatile、單一 ResMgr instance，沒有持久化、跨程序共享、journal compaction 或 crash recovery；legacy size-only callbacks 仍較弱。W1.11 仍 PARTIAL / NEXT；無 L5、核心整合、VM 或硬體測試，未 commit/push。
+
+- W1.11 第十二切片：UpdateManager 接入穩定帳務 operation IDs（reserve、commit、reservation release、committed compensation），ResMgr 共用 in-process ledger 並綁定 action + amount。effect-then-raise 測試驗證 stage reserve 重試不重複預留；commit 已套用帳務但 callback 回應遺失時，補償操作恢復舊 generation、釋放 reservation，conservation 維持成立。最新指定純記憶體 W1.11 回歸 **65 passed**；selected py_compile、git diff --check 通過。補償失敗仍缺 durable journal/reconciliation；MigrationScheduler callback commit/rollback ownership 是下一個生命週期目標。W1.11 仍 PARTIAL / NEXT，無 L5/核心/VM/硬體測試，未 commit/push。
+
+- W1.11 第十三切片：MigrationScheduler 加入 scheduler-assigned monotonic job generation、operation-aware commit/rollback callback IDs。ResMgr callback 在改變 tier 前驗證目前 tier，防止舊 job 直接覆蓋不同 owner 已變更的狀態。Scheduler 不再於 commit callback 成功前宣告 `committed=True`；commit effect-then-raise 會進入 rollback。rollback callback 失敗不再吞掉，改進入 `ROLLING_BACK`，保留預期終態並在後續 tick 使用相同 operation ID 重試；callback 成功後才清除 staged bytes 並發布 FAILED/CANCELLED。重複 cancel idempotent。故障注入覆蓋 commit effect-then-raise 後 tier 還原、rollback response loss 後 retry、重複 cancel 與 generation 遞增。rollback recovery 在 global migration pause 期間仍可繼續，不會被一般搬移工作暫停餓死。最新指定純記憶體 W1.11 回歸 **69 passed**；selected py_compile、git diff --check 通過。重要剩餘限制：`tick_migrations()` 仍在 parent RLock 內執行 callback，只有 `run_migration()` 在 ticks 之間釋放鎖；需要 prepare/execute/finalize 才能安全移出 callback。跨程序 durable fencing/accounting 仍未完成。W1.11 仍 PARTIAL / NEXT；無 L5、namespace、mount、Landlock、seccomp、KVM、VM、filesystem integration 或硬體測試，未 commit/push。
+
+- W1.11 第十四切片：MigrationScheduler callback 改為 ResMgr Prepare/Execute/Finalize 三階段。Prepare 在 parent lock 內產生綁定 job ID、generation、phase、operation ID 的 action；Execute 在 parent lock 外執行 extension callback，且只傳入 detached deep-copy job snapshot；Finalize 重新取得 parent lock，驗證 generation/token 後才發布狀態。ResMgr tier mutation 與 event recording 移入 finalize hooks。`tick_migrations()`、`run_migration()`、`cancel_migration()` 均走 deferred callback 路徑。commit callback 在 cancel/state supersession 後才回來時，不會發布成功，而會安排 rollback compensation；stale/replaced generation action 拒絕。commit/rollback callback 均有 lock ownership assertion。最新指定純記憶體 W1.11 回歸 **73 passed**；selected py_compile、git diff --check 通過。限制：standalone `MigrationScheduler.tick()` 保留同步相容模式；operation IDs 沒有 durable/shared ledger，外部不可逆副作用仍需 callback 自身冪等/補償；不代表 crash consistency 或跨程序 fencing。W1.11 仍 PARTIAL / NEXT；無 L5、namespace、mount、Landlock、seccomp、KVM、VM、filesystem integration 或硬體測試，未 commit/push。
+
+
+### W1.11 fifteenth slice — shared operation lifecycle
+
+Implemented `runtime/operation_lifecycle.py` and integrated the shared
+in-process lifecycle authority into ResMgr migration finalizers and
+Update/Snapshot/GC accounting. Operation identity is payload-bound; exact
+replay is idempotent; ambiguous effects remain APPLYING and block blind replay;
+compensation relationships and retryable compensation failures are explicit. Final selected pure-memory lifecycle/finalizer validation
+passed (26 tests); a separate broader selection passed 40 but included
+`tests/test_migration.py` using `tmp_path`, which is recorded as a test-boundary
+deviation. No L5/kernel/VM/hardware test was run. This remains volatile and
+process-local, not durable or crash-atomic; W1.11 remains PARTIAL / NEXT.
+
+
+### W1.11 sixteenth slice — cross-subsystem reconciliation
+
+Added immutable child observations and read-only reconciliation findings in
+`runtime/operation_reconciliation.py`, plus the ResMgr reconciliation entry
+point. It detects ambiguous APPLYING operations, missing/orphan evidence,
+payload/state mismatches, compensation-link errors and transaction phase
+conflicts. Only all-CONSISTENT reports are safe to continue. Focused pure-memory
+selection passed (12 tests); selected `py_compile` and `git diff --check` passed.
+Child adapters remain caller-supplied; no automatic recovery, durable journal,
+WAL, crash consistency or cross-process fencing is claimed. W1.11 remains
+PARTIAL / NEXT. No L5/kernel/VM/hardware tests; no commit/push.
+
+
+### W1.11 第十七切片 — 自動 Child Evidence Adapters（2026-12-05）
+
+- 新增 `runtime/child_operation_journal.py`：immutable append-only event history、operation ID payload binding、duplicate suppression；明確限定 in-process / volatile。
+- SnapshotStore：create/reserve、delete/release 歷史；已刪除 Snapshot 的 create replay fail-closed，避免重建物件卻重複使用舊帳務 operation。
+- GCManager：blob reserve/release 與獨立 physical collect event；blob/candidate 刪除後仍保留 collection 歷史。
+- UpdateManager：透過 ResMgr accounting callback 記錄 reserve/release/commit/rollback compensation，含 compensation link 與 generation state。
+- Migration：ResMgr finalizer 記錄 generation-bound commit/rollback，rollback 連結原 commit。
+- 新增 `ResMgr.child_operation_history()` 與自動收集模式 `reconcile_operation_lifecycle()`；明確 observation 注入介面仍保留。Compensated operation 必須同時具備原 effect 與 compensation 的 child evidence，否則不允許 safe-to-continue。
+- 純記憶體聚焦測試：**17 passed in 0.05s**；selected `py_compile`、`git diff --check` 通過。
+- 限制：child journals / lifecycle ledger 都是 volatile、單 ResMgr instance；transaction phase 尚未自動連接，沒有 durable WAL/fsync、process-shared authority、跨程序 fencing、crash recovery 或跨子系統原子 commit。W1.11 仍 PARTIAL / NEXT。
+- 未執行 tmp_path/filesystem 測試、broad suite、L5、namespace、mount、Landlock、seccomp、KVM、VM 或硬體測試；未 commit/push。
+
+
+### W1.11 第十八切片 — Transaction Journal Reconciliation Adapter（2026-12-05）
+
+- `ResMgr.reconcile_operation_lifecycle()` 新增 optional `transaction_journal` / `transaction_resource_id`；先執行完整 journal replay 驗證，再自動抽取 operation binding 與最新 transaction phase。
+- Transaction payload 綁定 operation_id/domain/action/amount；檢查 PREPARE/COMMIT/ABORT、payload digest、sequence、fencing epoch；orphan、payload mismatch、重複 transaction claim、phase conflict fail-closed。
+- 純記憶體聚焦測試：**22 passed in 0.06s**；selected `py_compile`、`git diff --check` 通過。
+- 限制：目前只是 optional read-only adapter；ResMgr accounting mutation 尚未統一透過 transaction coordinator。journal 仍為 in-memory、非 process-shared、非 durable；無 WAL/fsync、storage-side fencing、uncertain-commit recovery 或跨子系統原子交易。W1.11 仍 PARTIAL / NEXT。
+- 未執行 filesystem/tmp_path、broad suite、L5、namespace、mount、Landlock、seccomp、KVM、VM 或硬體測試；未 commit/push。
+
+
+### W1.11 第十九切片 — Cross-subsystem Reconciliation Failure Matrix（2026-12-05）
+
+- 新增 `tests/test_operation_reconciliation_matrix.py`，對 Snapshot、GC、Update、Migration 四個 child domain 分別驗證 missing evidence 與 payload mismatch；另驗證 compensation 無法掩蓋 original/compensation evidence 缺失，以及 orphan child evidence。
+- 合併指定 W1.11 純記憶體驗收：**95 passed in 0.16s**（lifecycle、reconciliation integration/matrix、transaction、recovery、lease/fencing、finalizer failure matrix、Scrubber staged protocol）。
+- selected `py_compile`、`git diff --check` 通過。
+- 此為軟體契約與 fault matrix，不驗證 durable journal、跨程序 ownership、核心隔離、filesystem integration、VM 或硬體安全。W1.11 仍 PARTIAL / NEXT；未 commit/push。
+
+
+### W1.11 Durable Operation Authority — D0 contract baseline（2026-12-05）
+
+- 新增 `docs/RESMGR_DURABLE_OPERATION_AUTHORITY_CONTRACT.md`，SPECIFIED D0：定義 operation/transaction record schema、stable operation identity、durable lease epoch、storage-side fencing、WAL terminal commit、deterministic participant projections、compensation、checkpoint/recovery、crash/failure matrix 與 D0–D6 實施順序。
+- D1 僅允許純記憶體 conformance/crash injection；D2–D5 需等待 Storage Fabric/FsService backend contract，且必須另行核准 disposable isolated storage target。日用主機禁止實體儲存寫入、kernel/VM/hardware integration。
+- 此為規格凍結起點，不是 durable backend 實作；目前 in-memory models 不符合 production gate。W1.11 仍 PARTIAL / NEXT，FS-C2 繼續 BLOCKED。
+
+
+### W1.11 第二十切片 — Transaction Record Schema / Hash-chain Conformance（2026-12-05）
+
+- `TransactionRecord` 加入 schema_version、owner_id、previous_record_digest、record_digest；`InMemoryTransactionJournal` 對每個 resource 建立 deterministic hash chain，replay 驗證 schema、owner、previous digest、record digest、sequence、payload、phase 與 fencing。
+- Duplicate PREPARE 綁定原 owner/fencing epoch；新 owner 不可用同一 transaction ID 偷換 PREPARE，但仍可按規則以較高 epoch ABORT orphan PREPARE。Checkpoint prefix digest 納入擴充後的完整 record。
+- 注入 in-memory PREPARE/COMMIT append 後 response loss，驗證以同 transaction ID 重試可恢復同一終態且不重複 capacity projection。另以 white-box memory fault injection 驗證損毀 terminal tail fail-closed。合併指定 W1.11 純記憶體驗收：**100 passed in 0.15s**；selected `py_compile`、`git diff --check` 通過。
+- 此為 D1 in-memory conformance；不代表 durable hash chain、fsync、storage-side fencing、torn-write 或跨程序 replay。W1.11 仍 PARTIAL / NEXT；未 commit/push。

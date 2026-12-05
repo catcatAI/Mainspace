@@ -129,7 +129,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W1.8 | B2.7 service finalizer/MemService accounting | IMPLEMENTED + TESTED | accounting reconciliation |
 | W1.9 | B2.8 synchronization/race/fault tests | PARTIAL/TESTED（第一輪完成） | ResMgr child-manager/跨程序/ABI golden 尚有缺口 |
 | W1.10 | B2.9 OPEN rollback / B2.10 least privilege / B2.11 callback lock boundary / B2.12 bounded FS I/O | IMPLEMENTED + TESTED（指定軟體測試） | 不代表 FS path boundary 安全 |
-| W1.11 | ResMgr child-manager ownership、callback 外移、lock order、跨程序協定 | BLOCKED / NEXT | 先明確 snapshot/2-phase commit/lease，再拆分 B3 |
+| W1.11 | ResMgr child-manager ownership、callback 外移、lock order、跨程序協定 | PARTIAL / NEXT | 已完成第十七／十八切片：Snapshot/GC/Update/Migration 的 immutable in-process operation history、自動 observation adapters 與 ResMgr automatic reconciliation；另可讀取外部提供的 in-memory transaction journal，先驗證完整 replay/fencing，再自動比對 operation binding 與 PREPARE/COMMIT/ABORT phase。補償必須同時證明原 effect 與反向 effect；仍缺 accounting mutation 經 transaction coordinator 的統一提交、durable/process-shared authority、WAL/fsync、storage-side fencing、torn-write/uncertain-commit recovery、跨崩潰原子交易與自動修復。第十九切片擴充跨四個子系統的 missing/payload/orphan/compensation 故障矩陣，合併指定 W1.11 純記憶體驗收 100 passed；另新增 `docs/RESMGR_DURABLE_OPERATION_AUTHORITY_CONTRACT.md`，凍結 D0–D6 的 durable authority 契約與硬體安全放行順序。第二十切片開始 D1：in-memory TransactionRecord 加入 schema/owner/previous digest/record digest，逐資源 hash chain 與 replay 驗證，checkpoint prefix 同步綁定；並注入 in-memory PREPARE/COMMIT append 後 response loss，驗證同 transaction ID retry 不重複序號或容量投影；並以白箱 memory fault injection 驗證損毀 terminal tail 會 fail-closed；合併指定 W1.11 純記憶體驗收更新為 100 passed。這些模型與規格不代表 durability 或跨程序安全。
 | W1.12 | B2 ABI golden compatibility K01–K05 | OPEN | Gate bytes/IDs/rights/errors/legacy callers 全部固定 |
 | W1.13 | Module extraction B0–B7 | DEFERRED | 僅在 W1.9–W1.12、依賴圖與相容測試完成後，按批拆分；不可大規模搬檔 |
 | W1.14 | G0 Mainspace ownership audit / FS Object / lock-order follow-up | PARTIAL | 完成跨程序 ownership、callback、path-level lock 與 lifecycle owner 清單 |
@@ -262,14 +262,15 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 
 ## 4. 現在真正的下一步（全專案只允許一個主工作包）
 
-**NEXT = W1.11：ResMgr child-manager ownership / callback / lock-order contract closure。**
+**NEXT = W1.11：ResMgr child-manager ownership / callback / lock-order contract closure（第二十切片後仍未完成）。**
 
 理由：
-1. B2.11 已把部分 callback 移出 ResMgr 全域鎖，但 Migration 自訂 copier 仍被 facade 拒絕，兩階段協定尚未完成。
-2. 子管理器公開屬性可能繞過 ResMgr 序列化；不先釐清 owner/snapshot/commit，就不能安全拆分 B3。
+1. B2.11 已把部分 callback 移出 ResMgr 全域鎖；Migration 自訂 copier 仍被 facade 拒絕，直到安全的 staged-copy/commit 協定成立。
+2. 子管理器公開屬性已改為 detached read-only views；第十五切片建立共用 operation lifecycle，第十六切片建立 read-only reconciliation contract，第十七切片完成 Snapshot/GC/Update/Migration 的 in-process history adapters 與自動對帳；但 transaction journal 自動連接、durable operation authority、跨 child record 與 parent accounting 的崩潰後對帳、跨程序重試冪等仍未完成，不能據此放行 B3。
 3. FS-C2 的 FileDescription finalizer/backend injection 依賴清楚的生命週期 owner 與鎖序，因此被 W1.11 阻擋。
 4. W1.12 ABI golden tests 是 W1 放行的另一個必要條件；可在 W1.11 設計完成後同波次處理，但不得跳過。
-5. 模組拆分 B0–B7 必須等待這些契約與依賴證據，不可先搬檔再補規格。
+5. Lease/fencing、transaction journal 與 checkpoint/recovery 目前只有純記憶體參考模型；第十八切片已可讀取外部 in-memory transaction journal 並自動驗證 phase/payload/fencing，但 accounting mutation 尚未統一經 transaction coordinator，所有 evidence/ledger 仍不 durable/process-shared；production durable authority、WAL/fsync、storage-side fencing、torn-write 與 uncertain-commit recovery 仍是 W1.11 放行門檻。
+6. 模組拆分 B0–B7 必須等待這些契約與依賴證據，不可先搬檔再補規格。
 
 **W1.11 完成後順序：**
 - W1.12 B2 ABI golden compatibility + W1.9 剩餘 concurrency/fault matrix。
@@ -306,6 +307,8 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md | W2.7–W2.16 | Storage Fabric 架構規格 |
 | docs/TRANSLATION_ABI_BOUNDARY_CONTRACT.md | W6.2–W6.4 | Guest/Host ABI 邊界規格 |
 | docs/PROJECT_DOCUMENTATION_GOVERNANCE.md | W0.4 | 文件分區與成熟度語意 |
+| docs/RESMGR_OWNERSHIP_AND_LOCK_PROTOCOL.md | W1.11 | ResMgr owner、lock order、callback 與跨程序邊界草案；未完成前不代表接受 |
+| docs/RESMGR_DURABLE_OPERATION_AUTHORITY_CONTRACT.md | W1.11 | Durable operation authority、WAL、fencing、projection、compensation、checkpoint/recovery 與 crash matrix；SPECIFIED，未實作 |
 | research/IMPLEMENTATION_GAP_REPORT.md | W0.3、W3–W8 | 設計/實作差距來源；定期對照本表 |
 | research/MAINSPACE_CODE_AUDIT_2026-12-05.md | W0.1、W1、W6 | 安全與程式碼缺口證據 |
 | research/HARDWARE_ACCESS_INVENTORY.md | W0.1、W6、W7、W8 | 硬體存取入口證據 |

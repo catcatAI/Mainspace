@@ -81,3 +81,89 @@
 ### ResMgr lock/callback audit update (2026-12-05)
 
 See `research/RESMGR_LOCK_ORDER_AUDIT_2026-12-05.md`. ResMgr's RLock currently serializes facade calls; reviewed child managers do not have internal locks. Reentrant internal callbacks are same-thread and compatible with RLock, but user-provided migration copier/update verifier execute under the global lock and can create cross-thread wait deadlocks. Direct public child attributes bypass serialization. Freeze this callback/encapsulation contract before extracting B3 packages.
+
+
+### W1.11 implementation progress (2026-12-05)
+
+`docs/RESMGR_OWNERSHIP_AND_LOCK_PROTOCOL.md` now records the current owner and
+lock protocol, including the explicit absence of cross-process fencing.
+`ResMgr.run_migration()` now releases the parent RLock between scheduler ticks;
+focused in-memory tests cover completion/accounting and a zero-tick budget. This
+now also exposes allowlisted detached read-only child views instead of live
+child objects. This does not defend against deliberate access to Python private
+attributes. Injected schedulers are cloned and must be empty; pre-populated
+instances are rejected to preserve ResMgr accounting ownership.
+`scrub_all()` now drives bounded ticks and releases the parent lock around staged extension callbacks. W1.11 stays PARTIAL / NEXT; FS-C2 remains blocked.
+
+
+W1.11 update: Scrubber callback boundaries now use detached snapshots, per-blob generation tokens, in-flight exclusion, lock-free callback execution and stale-result discard. Preferred immutable staged repair proposals validate both target and source replica generations before applying bytes; legacy bool repair callbacks can still have irreversible external side effects. ResMgr KeyRotation now owns detached object copies and mirrors only terminal results to compatibility targets. In-memory `LeaseBackend` and `TransactionJournal` reference models exercise fencing, transaction phases and committed-only replay; the lease model remains standalone, while the transaction journal is now available through a read-only ResMgr reconciliation adapter, with no mutation routing or cross-process/durable guarantee; pure-memory checkpoint/recovery now validates terminal-boundary snapshots, journal-prefix digest, published visibility and committed suffix replay; orphan PREPARE can be successor-aborted under a higher epoch; a single-process capacity coordinator serializes check-and-commit to prevent competing overcommit; production storage-side fencing, durable WAL/checkpoint, torn-write and uncertain-append recovery remain absent; later Snapshot/GC operation-token coverage brings the latest selected pure-memory W1.11 regression set to 63 passed. See `docs/RESMGR_OWNERSHIP_AND_LOCK_PROTOCOL.md`.
+
+
+W1.11 follow-up: SnapshotStore/GCManager parent-accounting callbacks now fail
+closed before child-state publication/removal. Pure-memory pre-effect failure
+injection covers create/delete/register/unregister/sweep. Callback
+side-effect-then-raise remains ambiguous under the size-only callback API;
+operation tokens or a shared transaction are still required for production
+retry safety. See `records/W1_11_RES_MGR_LOCK_SLICE_2026-12-05.md`.
+
+
+W1.11 fifteenth slice: `runtime/operation_lifecycle.py` formalizes the shared
+in-process operation identity/state/compensation contract. ResMgr now routes
+Migration finalization and Update/Snapshot/GC accounting through one volatile
+ledger. This does not provide durable commit, process-shared coordination, or
+crash recovery; W1.11 remains open. See
+`records/W1_11_RES_MGR_LOCK_SLICE_2026-12-05.md`.
+
+W1.11 sixteenth slice: `runtime/operation_reconciliation.py` adds a pure-memory
+read-only reconciliation contract for lifecycle authority, child observations,
+compensation links and optional transaction phases. ResMgr exposes
+`reconcile_operation_lifecycle()`; complete child adapters and durable journal
+integration remain open. See
+`records/W1_11_RES_MGR_LOCK_SLICE_2026-12-05.md`.
+
+
+### W1.11 seventeenth–nineteenth slices (2026-12-05)
+
+SnapshotStore, GCManager, UpdateManager and ResMgr Migration finalizers now
+publish immutable in-process child-operation histories. `ResMgr` automatically
+collects their observations and reconciles them against the shared operation
+lifecycle authority. GC physical collection remains visible after the Blob is
+removed; compensation requires evidence for both the original effect and the
+compensating effect. A deleted Snapshot's old create operation cannot resurrect
+it without a new operation identity.
+
+An optional read-only adapter now accepts an `InMemoryTransactionJournal`,
+validates full replay/fencing/payload history, and maps operation-bound
+PREPARE/COMMIT/ABORT phases into reconciliation. This does not route accounting
+mutations through the journal or make it durable. The integrated selected
+W1.11 pure-memory regression set passed **95 tests** (lifecycle, reconciliation
+integration/failure matrix, transaction, recovery, lease/fencing, finalizer
+failure matrix and staged Scrubber). No filesystem/tmp_path, L5, VM or hardware
+tests were run. W1.11 remains PARTIAL / NEXT; durable storage authority, WAL,
+storage-side fencing, uncertain-commit recovery and cross-process coordination
+remain mandatory gates. See `records/W1_11_RES_MGR_LOCK_SLICE_2026-12-05.md`.
+
+
+### W1.11 durable authority contract baseline (D0)
+
+Added `docs/RESMGR_DURABLE_OPERATION_AUTHORITY_CONTRACT.md` as the normative
+SPECIFIED contract for durable operation identity, fenced lease authority,
+WAL/terminal commit, deterministic participant projections, compensation,
+checkpoint/recovery and the crash matrix. D0 is specified only; D1 remains
+pure-memory conformance work. D2–D5 require Storage Fabric/FsService backend
+contracts and separate approval for a disposable isolated storage target. No
+durable backend is implemented, and the daily host remains excluded from
+filesystem/kernel/storage/hardware experiments.
+
+
+### W1.11 durable authority D1 — in-memory record schema baseline
+
+The reference `TransactionRecord` now includes schema version, owner identity,
+previous-record digest and record digest; per-resource replay validates the
+hash chain and rejects cross-epoch duplicate PREPARE. Checkpoint prefix digests
+bind the expanded record schema. This is still volatile in-memory conformance,
+not durable WAL or storage-side fencing. Injected response loss after in-memory PREPARE/COMMIT append and verified
+same-transaction-ID retry without duplicate sequence/projection. Latest selected
+W1.11 pure-memory regression set: **100 passed**. Corrupted terminal-tail
+memory injection is rejected rather than skipped; it is not a real torn-write test. D1 remains partial; D2+ stay blocked on Storage
+Fabric/FsService backend contracts and separate disposable-target approval.

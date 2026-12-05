@@ -185,7 +185,7 @@ def test_resmgr_boot_check(tmp_path):
     r.verify_update(vid)
     r.commit_update(vid)
     # force unverified current
-    r.update_manager.current.verified = False
+    r._update_manager.current.verified = False
     res = r.boot_check_update()
     # may or may not revert depending on retained gens; at least returns dict
     assert isinstance(res, dict)

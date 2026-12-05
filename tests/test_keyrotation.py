@@ -1,4 +1,5 @@
 from runtime.keyrotation import KeyRotationManager, KeyedObject, RotationState
+import pytest
 from runtime.resmgr import ResMgr
 
 
@@ -172,3 +173,48 @@ def test_resmgr_tick_key_rotation(tmp_path):
     jid = res["job_id"]
     progressed = r.tick_key_rotation()
     assert jid in progressed
+
+
+def test_resmgr_rotation_owns_detached_objects_and_mirrors_terminal_result():
+    r = ResMgr(raw_capacity_bytes=10000)
+    original = KeyedObject(obj_id="o1", data=b"secret", key_id="old")
+    caller_list = [original]
+    res = r.rotate_keys(scope="fscrypt", old_key="old", new_key="new", objects=caller_list,
+                        bytes_per_tick=1)
+    jid = res["job_id"]
+    # Mutating either caller-owned container or object cannot alter live job state.
+    caller_list.clear()
+    original.data = b"caller mutation"
+    original.key_id = "caller-key"
+    job = r._key_rotation.jobs[jid]
+    assert len(job.objects) == 1
+    assert job.objects[0].data == b"secret"
+    assert job.objects[0].key_id == "old"
+    assert job.objects[0] is not original
+    assert r.run_key_rotation(jid) == "completed"
+    # Legacy caller-visible terminal result is preserved as a write-back mirror.
+    assert original.key_id == "new"
+    assert original.rotated is True
+    assert original.verified is True
+
+
+def test_resmgr_rotation_mirrors_rollback_without_sharing_live_state():
+    r = ResMgr(raw_capacity_bytes=10000)
+    original = KeyedObject(obj_id="o1", data=b"secret", key_id="old")
+    result = r.rotate_keys(scope="fscrypt", old_key="old", new_key="new",
+                           objects=[original], verify_ok=False)
+    assert r.run_key_rotation(result["job_id"]) == "failed"
+    assert original.key_id == "old"
+    assert original.rotated is False
+    assert original.verified is False
+
+
+def test_resmgr_rotation_rejects_duplicate_object_identity_and_ids():
+    r = ResMgr(raw_capacity_bytes=10000)
+    first = KeyedObject(obj_id="o1", data=b"a")
+    with pytest.raises(ValueError, match="same KeyedObject"):
+        r.rotate_keys(scope="fscrypt", old_key="old", new_key="new", objects=[first, first])
+    with pytest.raises(ValueError, match="obj_id values must be unique"):
+        r.rotate_keys(scope="fscrypt", old_key="old", new_key="new",
+                      objects=[KeyedObject(obj_id="same", data=b"a"),
+                               KeyedObject(obj_id="same", data=b"b")])

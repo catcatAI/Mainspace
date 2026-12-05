@@ -160,7 +160,7 @@ def test_resmgr_gc_register_and_sweep(tmp_path):
 def test_resmgr_gc_collect_after_delay(tmp_path):
     r = ResMgr(tmp_path, raw_capacity_bytes=10000)
     now = 2000.0
-    r.gc.now_fn = lambda: now
+    r._gc.now_fn = lambda: now
     r.gc_register_blob(blob_id="b1", size=100)
     r.gc_add_root("root1", ["b1"])
     r.gc_remove_root("root1")

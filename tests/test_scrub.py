@@ -130,7 +130,7 @@ def test_resmgr_scrub_mismatch_signals(tmp_path):
     r = ResMgr(tmp_path, raw_capacity_bytes=10000)
     r.register_scrub_blob(blob_id="b1", data=b"hello")
     # tamper
-    r.scrubber.blobs["b1"].data = b"tampered"
+    r._scrubber.blobs["b1"].data = b"tampered"
     res = r.scrub_tick()
     assert res[0]["result"] == "isolated"
     # health should have red signal

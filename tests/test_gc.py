@@ -16,8 +16,12 @@ def test_register_negative(tmp_path):
 
 def test_register_duplicate(tmp_path):
     gc = GCManager(capacity_bytes=10000)
-    gc.register_blob(blob_id="b1", size=10)
-    assert gc.register_blob(blob_id="b1", size=10)["ok"] is False
+    first = gc.register_blob(blob_id="b1", size=10)
+    assert first["ok"] is True
+    replay = gc.register_blob(blob_id="b1", size=10)
+    assert replay["ok"] is True
+    assert replay.get("idempotent_replay") is True
+    assert gc.register_blob(blob_id="b1", size=11)["ok"] is False
 
 
 def test_mark_reachable(tmp_path):

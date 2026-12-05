@@ -142,4 +142,5 @@ def test_resmgr_list_snapshots(tmp_path):
 def test_add_used_fn_failure_does_not_crash(tmp_path):
     store = SnapshotStore(capacity_bytes=10000, add_used_fn=lambda sz: (_ for _ in ()).throw(RuntimeError("x")))
     r = store.create(name="s", manifests=[], cost_bytes=10)
-    assert r["ok"] is True
+    assert r["ok"] is False
+    assert "reason" in r

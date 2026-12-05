@@ -177,9 +177,13 @@ class SensorReader:
         }
 
 
-def smoke_sensors() -> dict[str, Any]:
-    """Smoke: read sensors, convert to health signals, verify at least hwmon present."""
-    sr = SensorReader()
+def smoke_sensors(*, reader: SensorReader | None = None) -> dict[str, Any]:
+    """Smoke: read sensors, convert to health signals, verify at least hwmon present.
+
+    A reader may be injected by tests so routine validation never needs host sysfs.
+    The default remains the live host reader for an explicitly requested CLI smoke.
+    """
+    sr = reader if reader is not None else SensorReader()
     readings = sr.read_all()
     signals = sr.to_health_signals(readings)
     hwmon_count = sum(1 for r in readings if r.source == "hwmon")

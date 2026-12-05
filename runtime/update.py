@@ -49,12 +49,14 @@ class UpdateManager:
                  release_fn: Optional[Callable[[int], None]] = None,
                  commit_fn: Optional[Callable[[int], None]] = None,
                  rollback_commit_fn: Optional[Callable[[int], None]] = None,
+                 accounting_operation_fn: Optional[Callable[[str, str, int], None]] = None,
                  retain_generations: int = 3) -> None:
         self.decisions_path = decisions_path
         self.reserve_fn = reserve_fn
         self.release_fn = release_fn
         self.commit_fn = commit_fn
         self.rollback_commit_fn = rollback_commit_fn
+        self.accounting_operation_fn = accounting_operation_fn
         self.retain_generations = retain_generations
         if current_root is None:
             current_root = RootRecord(generation=0, roots={}, prev=None,
@@ -64,6 +66,8 @@ class UpdateManager:
         self._order: list[str] = []
         self.generations: list[RootRecord] = [self.current]
         self._max_gen_retained = retain_generations
+        from runtime.child_operation_journal import ChildOperationJournal
+        self.operation_journal = ChildOperationJournal("update")
 
     # ---- stage ----
     def stage(self, *, roots: dict[str, str], data: bytes, version_id: Optional[str] = None,
@@ -78,7 +82,12 @@ class UpdateManager:
         v = StagedVersion(version_id=vid, roots=dict(roots), data=data, size=sz,
                           stage_hash=h, staged_at=time.time())
         # reserve space (PO_RESERVE) before staging
-        if self.reserve_fn is not None:
+        if self.accounting_operation_fn is not None:
+            try:
+                self.accounting_operation_fn(f"update:{vid}:reserve", "reserve", int(sz))
+            except Exception as e:  # noqa: BLE001
+                return {"ok": False, "reason": f"reserve failed: {e}"}
+        elif self.reserve_fn is not None:
             try:
                 self.reserve_fn(sz)
             except Exception as e:  # noqa: BLE001
@@ -165,16 +174,24 @@ class UpdateManager:
             v.committed_at = time.time()
             v.generation = new_gen
             # space accounting: committed bytes now in U, release reservation
-            if self.commit_fn is not None:
+            if self.accounting_operation_fn is not None:
+                # Mark intent before invoking: callback may commit then lose its response.
+                v.committed_accounted = True
+                self.accounting_operation_fn(f"update:{version_id}:commit", "commit", int(v.size))
+            elif self.commit_fn is not None:
                 self.commit_fn(v.size)
                 v.committed_accounted = True
             self._release_version_reservation(v)
         except Exception as e:  # noqa: BLE001
             # rollback root pointer and any accounting callback already applied
             self.current = self.generations[-2] if len(self.generations) >= 2 else self.generations[0]
-            if v.committed_accounted and self.rollback_commit_fn is not None:
+            if v.committed_accounted:
                 try:
-                    self.rollback_commit_fn(v.size)
+                    if self.accounting_operation_fn is not None:
+                        self.accounting_operation_fn(
+                            f"update:{version_id}:rollback-commit", "rollback_commit", int(v.size))
+                    elif self.rollback_commit_fn is not None:
+                        self.rollback_commit_fn(v.size)
                     v.committed_accounted = False
                 except Exception:  # noqa: BLE001
                     pass
@@ -214,10 +231,13 @@ class UpdateManager:
                 if prev_root is None:
                     return {"ok": False, "reason": "prev generation not retained"}
                 if v.committed_accounted:
-                    if self.rollback_commit_fn is None:
+                    if self.rollback_commit_fn is None and self.accounting_operation_fn is None:
                         return {"ok": False, "reason": "committed accounting rollback unavailable"}
                     try:
-                        self.rollback_commit_fn(v.size)
+                        if self.accounting_operation_fn is not None:
+                            self.accounting_operation_fn(f"update:{version_id}:rollback-commit", "rollback_commit", int(v.size))
+                        else:
+                            self.rollback_commit_fn(v.size)
                     except Exception as e:  # noqa: BLE001
                         return {"ok": False, "reason": f"accounting rollback failed: {e}"}
                     v.committed_accounted = False
@@ -253,8 +273,14 @@ class UpdateManager:
     def _release_version_reservation(self, version: StagedVersion) -> None:
         if version.reservation_released:
             return
-        if not self._release(version.size):
-            raise RuntimeError("reservation release failed")
+        try:
+            if self.accounting_operation_fn is not None:
+                self.accounting_operation_fn(
+                    f"update:{version.version_id}:release-reservation", "release", int(version.size))
+            elif not self._release(version.size):
+                raise RuntimeError("reservation release failed")
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"reservation release failed: {exc}") from exc
         version.reservation_released = True
 
     def _release(self, size: int) -> bool:

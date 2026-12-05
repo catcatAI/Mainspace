@@ -37,44 +37,67 @@ class GCManager:
                  delay_seconds: float = GC_DELAY_SECONDS,
                  add_used_fn: Optional[Any] = None,
                  remove_used_fn: Optional[Any] = None,
-                 now_fn: Optional[Any] = None) -> None:
+                 now_fn: Optional[Any] = None,
+                 accounting_operation_fn: Optional[Any] = None) -> None:
         self.capacity_bytes = int(capacity_bytes)
         self.decisions_path = decisions_path
         self.delay_seconds = float(delay_seconds)
         self.add_used_fn = add_used_fn
         self.remove_used_fn = remove_used_fn
+        self.accounting_operation_fn = accounting_operation_fn
         self.now_fn = now_fn or (lambda: time.time())
         self.blobs: dict[str, GCBlob] = {}
         self.roots: dict[str, set[str]] = {}   # root_id -> set of blob_ids
         self.candidates: dict[str, GCCandidate] = {}
         self._reachable: set[str] = set()
         self.stats = {"marked": 0, "swept": 0, "collected": 0, "freed_bytes": 0}
+        from runtime.child_operation_journal import ChildOperationJournal
+        self.operation_journal = ChildOperationJournal("gc")
 
     # ---- blob registry ----
     def register_blob(self, *, blob_id: str, size: int) -> dict[str, Any]:
         if blob_id in self.blobs:
-            return {"ok": False, "reason": "already registered"}
+            existing = self.blobs[blob_id]
+            if existing.size == int(size):
+                return {"ok": True, "blob_id": blob_id, "size": existing.size,
+                        "idempotent_replay": True}
+            return {"ok": False, "reason": "blob_id reused with different size"}
         if size < 0:
             return {"ok": False, "reason": "negative size"}
-        self.blobs[blob_id] = GCBlob(blob_id=blob_id, size=int(size))
-        if self.add_used_fn is not None:
+        if self.accounting_operation_fn is not None:
+            try:
+                self.accounting_operation_fn(f"gc:{blob_id}:reserve", int(size))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": f"GC accounting reserve failed: {exc}"}
+        elif self.add_used_fn is not None:
             try:
                 self.add_used_fn(size)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": f"GC accounting reserve failed: {exc}"}
+        self.operation_journal.append(f"gc:{blob_id}:reserve", "delta", int(size),
+                                      from_state="absent", to_state="blob_reserved")
+        # Publish the blob only after parent accounting accepts its cost.
+        self.blobs[blob_id] = GCBlob(blob_id=blob_id, size=int(size))
         return {"ok": True, "blob_id": blob_id, "size": size}
 
     def unregister_blob(self, blob_id: str) -> bool:
         # only for blobs never tracked; prefer sweep+collect
         if blob_id in self.blobs:
             b = self.blobs[blob_id]
-            del self.blobs[blob_id]
-            self.candidates.pop(blob_id, None)
-            if self.remove_used_fn is not None:
+            if self.accounting_operation_fn is not None:
+                try:
+                    self.accounting_operation_fn(f"gc:{blob_id}:release", -int(b.size))
+                except Exception:  # noqa: BLE001
+                    return False
+            elif self.remove_used_fn is not None:
                 try:
                     self.remove_used_fn(b.size)
                 except Exception:  # noqa: BLE001
-                    pass
+                    return False
+            self.operation_journal.append(f"gc:{blob_id}:release", "delta", -int(b.size),
+                                          from_state="blob_tracked", to_state="blob_unregistered")
+            del self.blobs[blob_id]
+            self.candidates.pop(blob_id, None)
             return True
         return False
 
@@ -163,15 +186,24 @@ class GCManager:
             if bid in self.candidates:
                 continue
             # unreachable -> candidate, credit capacity immediately
+            if self.accounting_operation_fn is not None:
+                try:
+                    self.accounting_operation_fn(f"gc:{bid}:release", -int(blob.size))
+                except Exception:  # noqa: BLE001
+                    continue
+            elif self.remove_used_fn is not None:
+                try:
+                    self.remove_used_fn(blob.size)
+                except Exception:  # noqa: BLE001
+                    # Do not publish a reclaim candidate when its capacity
+                    # credit was rejected by the parent ledger.
+                    continue
+            self.operation_journal.append(f"gc:{bid}:release", "delta", -int(blob.size),
+                                          from_state="blob_tracked", to_state="reclaim_candidate")
             cand = GCCandidate(blob_id=bid, size=blob.size, candidate_at=now)
             self.candidates[bid] = cand
             newly_swept.append(bid)
             self.stats["swept"] += 1
-            if self.remove_used_fn is not None:
-                try:
-                    self.remove_used_fn(blob.size)
-                except Exception:  # noqa: BLE001
-                    pass
             self._record("gc.sweep", trigger="sweep", inputs={
                 "blob_id": bid, "size": blob.size,
             }, from_state="reachable", to_state="candidate", result="swept",
@@ -184,7 +216,11 @@ class GCManager:
         collected: list[str] = []
         for bid, cand in list(self.candidates.items()):
             if now >= cand.candidate_at + self.delay_seconds:
-                # physical free
+                # Physical collection is a separate historical lifecycle event;
+                # it does not alter the earlier capacity-accounting operation.
+                self.operation_journal.append(f"gc:{bid}:collect:{int(cand.candidate_at)}", "collect",
+                                              int(cand.size), from_state="candidate",
+                                              to_state="physically_collected")
                 if bid in self.blobs:
                     del self.blobs[bid]
                 del self.candidates[bid]

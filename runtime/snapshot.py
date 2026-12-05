@@ -36,33 +36,65 @@ class Snapshot:
 class SnapshotStore:
     def __init__(self, *, capacity_bytes: int, decisions_path: Any = None,
                  add_used_fn: Optional[Any] = None,
-                 remove_used_fn: Optional[Any] = None) -> None:
+                 remove_used_fn: Optional[Any] = None,
+                 accounting_operation_fn: Optional[Any] = None) -> None:
         self.capacity_bytes = int(capacity_bytes)
         self.decisions_path = decisions_path
         self.add_used_fn = add_used_fn
         self.remove_used_fn = remove_used_fn
+        self.accounting_operation_fn = accounting_operation_fn
         self.snapshots: dict[str, Snapshot] = {}
         self._order: list[str] = []
+        self._create_operations: dict[str, tuple[tuple[Any, ...], str]] = {}
+        self._deleted_snapshots: set[str] = set()
+        from runtime.child_operation_journal import ChildOperationJournal
+        self.operation_journal = ChildOperationJournal("snapshot")
 
     # ---- create ----
     def create(self, *, name: str, manifests: list[str], cost_bytes: int,
                retention: str = RETENTION_MANUAL, owner: str = "",
-               now: Optional[float] = None) -> dict[str, Any]:
+               now: Optional[float] = None,
+               operation_id: Optional[str] = None) -> dict[str, Any]:
         if cost_bytes < 0:
             return {"ok": False, "reason": "negative cost"}
         now = now if now is not None else time.time()
+        create_payload = (name, tuple(manifests), int(cost_bytes), retention, owner)
+        if operation_id is not None and operation_id in self._create_operations:
+            prior_payload, existing_id = self._create_operations[operation_id]
+            if prior_payload != create_payload:
+                return {"ok": False, "reason": "operation_id reused with different snapshot payload"}
+            existing = self.snapshots.get(existing_id)
+            if existing is not None:
+                return {"ok": True, "snapshot_id": existing_id,
+                        "cost_bytes": existing.cost_bytes,
+                        "created_at": existing.created_at, "idempotent_replay": True}
+            return {"ok": False, "reason": "create operation already completed but snapshot is no longer present",
+                    "snapshot_id": existing_id}
         sid = f"snap-{uuid.uuid4().hex[:8]}"
         snap = Snapshot(snapshot_id=sid, name=name, manifests=list(manifests),
                         retention=retention, owner=owner, created_at=now,
                         cost_bytes=int(cost_bytes))
+        # A caller may supply operation_id to retry an ambiguous create.
+        accounting_id = operation_id or f"snapshot:{sid}:reserve"
         # deduct potential cost up front (enters U)
-        if self.add_used_fn is not None:
+        if self.accounting_operation_fn is not None:
+            try:
+                self.accounting_operation_fn(accounting_id, int(cost_bytes))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": f"snapshot accounting reserve failed: {exc}",
+                        "operation_id": accounting_id}
+        elif self.add_used_fn is not None:
             try:
                 self.add_used_fn(cost_bytes)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": f"snapshot accounting reserve failed: {exc}"}
+        # Publish only after the parent accounting callback succeeds.
+        self.operation_journal.append(accounting_id, "delta", int(cost_bytes),
+                                      from_state="absent", to_state="snapshot_created")
         self.snapshots[sid] = snap
         self._order.append(sid)
+        if operation_id is not None:
+            self._create_operations[operation_id] = (create_payload, sid)
         self._record("snapshot.create", trigger="create", inputs={
             "snapshot_id": sid, "name": name, "cost_bytes": cost_bytes,
             "retention": retention, "manifests": len(manifests),
@@ -87,14 +119,27 @@ class SnapshotStore:
     def delete(self, snapshot_id: str) -> dict[str, Any]:
         snap = self.snapshots.get(snapshot_id)
         if snap is None:
+            if snapshot_id in self._deleted_snapshots:
+                return {"ok": True, "snapshot_id": snapshot_id, "already_deleted": True}
             return {"ok": False, "reason": "unknown snapshot"}
         # manual snapshots: caller confirms; auto can be pruned
-        if self.remove_used_fn is not None:
+        accounting_id = f"snapshot:{snapshot_id}:release"
+        if self.accounting_operation_fn is not None:
+            try:
+                self.accounting_operation_fn(accounting_id, -int(snap.cost_bytes))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": f"snapshot accounting release failed: {exc}",
+                        "operation_id": accounting_id}
+        elif self.remove_used_fn is not None:
             try:
                 self.remove_used_fn(snap.cost_bytes)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": f"snapshot accounting release failed: {exc}"}
+        # Preserve immutable evidence before the live object is removed.
+        self.operation_journal.append(accounting_id, "delta", -int(snap.cost_bytes),
+                                      from_state="snapshot", to_state="snapshot_deleted")
         del self.snapshots[snapshot_id]
+        self._deleted_snapshots.add(snapshot_id)
         self._order = [s for s in self._order if s != snapshot_id]
         self._record("snapshot.delete", trigger="delete", inputs={
             "snapshot_id": snapshot_id, "name": snap.name, "cost_bytes": snap.cost_bytes,

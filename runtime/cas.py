@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import fcntl
 import tempfile
 from contextlib import contextmanager
@@ -130,6 +131,39 @@ class CASStore:
         if not p.exists():
             return None
         return p.read_bytes()
+
+    def get_blob_bounded(self, digest: str, max_bytes: int) -> bytes | None:
+        """Read one raw CAS blob with a hard in-memory byte ceiling.
+
+        This intentionally addresses raw blobs only; chunk-manifest streaming
+        requires a separate bounded reader and is not silently reassembled here.
+        """
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("blob digest must be a lowercase SHA-256 hex string")
+        if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 0:
+            raise ValueError("max_bytes must be a non-negative integer")
+        path = self._blob_path(digest)
+        flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        try:
+            fd = os.open(path, flags)
+        except FileNotFoundError:
+            return None
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("CAS blob is not a regular file")
+            if info.st_size > max_bytes:
+                raise ValueError("CAS blob exceeds bounded read limit")
+            with os.fdopen(fd, "rb") as stream:
+                fd = -1
+                payload = stream.read(max_bytes + 1)
+            if len(payload) > max_bytes:
+                raise ValueError("CAS blob grew beyond bounded read limit")
+            return payload
+        finally:
+            if fd >= 0:
+                os.close(fd)
 
     def has_blob(self, digest: str) -> bool:
         return self._blob_path(digest).exists()

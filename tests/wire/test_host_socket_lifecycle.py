@@ -8,6 +8,7 @@ import stat
 
 from runtime.mainspace import Mainspace
 from runtime.wire.host import WireHost
+from runtime.wire.identity import SameUidPeerIdentityPolicy
 
 
 def test_wire_host_refuses_existing_socket_without_mutating_it(tmp_path):
@@ -16,7 +17,8 @@ def test_wire_host_refuses_existing_socket_without_mutating_it(tmp_path):
     owner.bind(str(path))
     try:
         before = os.lstat(path)
-        host = WireHost(Mainspace(), str(path))
+        mainspace = Mainspace()
+        host = WireHost(mainspace, str(path), identity_policy=SameUidPeerIdentityPolicy(mainspace))
         try:
             host.start()
         except FileExistsError:
@@ -33,7 +35,8 @@ def test_wire_host_refuses_existing_socket_without_mutating_it(tmp_path):
 def test_wire_host_refuses_existing_regular_file_without_mutating_it(tmp_path):
     path = tmp_path / "not-a-socket"
     path.write_bytes(b"preserve-existing-owner")
-    host = WireHost(Mainspace(), str(path))
+    mainspace = Mainspace()
+    host = WireHost(mainspace, str(path), identity_policy=SameUidPeerIdentityPolicy(mainspace))
     try:
         host.start()
     except FileExistsError:
@@ -45,7 +48,8 @@ def test_wire_host_refuses_existing_regular_file_without_mutating_it(tmp_path):
 
 def test_wire_host_stop_removes_its_owned_socket_path(tmp_path):
     path = tmp_path / "owned.sock"
-    host = WireHost(Mainspace(), str(path))
+    mainspace = Mainspace()
+    host = WireHost(mainspace, str(path), identity_policy=SameUidPeerIdentityPolicy(mainspace))
     host.start()
     owned = os.lstat(path)
     assert stat.S_ISSOCK(owned.st_mode)
@@ -55,7 +59,8 @@ def test_wire_host_stop_removes_its_owned_socket_path(tmp_path):
 
 def test_wire_host_stop_preserves_replacement_path(tmp_path):
     path = tmp_path / "replace-me.sock"
-    host = WireHost(Mainspace(), str(path))
+    mainspace = Mainspace()
+    host = WireHost(mainspace, str(path), identity_policy=SameUidPeerIdentityPolicy(mainspace))
     host.start()
     owned = os.lstat(path)
     path.unlink()

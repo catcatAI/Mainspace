@@ -50,8 +50,10 @@ def test_guest_reconnect_after_host_restart(tmp_path):
     h = _open(guest, b"before.txt")
     guest.call(GateCall(gate_id=GATE_FS, method=CLOSE, args=[h, 0, 0, 0]))
 
-    # 關掉 host（socket 消失），確認「斷線後呼叫」會失敗而不是靜默
-    sup.stop(mode="force")
+    # 使用可乾淨完成的 drain 停機；force 依 Supervisor 契約必定
+    # 標記 STOPPED_UNCLEAN，並禁止下一個 runtime generation 啟動。
+    stop_result = sup.stop(mode="drain", timeout_ms=5000)
+    assert stop_result["clean"] is True, stop_result
     try:
         guest.call(GateCall(gate_id=GATE_FS, method=FSTAT, args=[h, 0, 0, 0]))
         raised = False

@@ -20,6 +20,7 @@ from runtime.resmgr import ResMgr
 from runtime.broker.power import PowerAdapter
 from runtime.mainspace import Mainspace
 from runtime.wire.host import WireHost
+from runtime.wire.identity import SameUidPeerIdentityPolicy
 from runtime.services.objects import GATE_OBJECT, make_handler as make_obj_handler
 from runtime.services.fs import GATE_FS, FsService
 from runtime.services.mem import GATE_MEM, MemService, ResMgrMemoryAccountingPort
@@ -160,7 +161,10 @@ class Supervisor:
 
         # S5: cross-process wire host (daemon/IPC) — optional but default on
         try:
-            self.wire_host = WireHost(self.mainspace, self.socket_path, job_id="boot")
+            self.wire_host = WireHost(
+                self.mainspace, self.socket_path,
+                identity_policy=SameUidPeerIdentityPolicy(self.mainspace),
+            )
             self.wire_host.start()
         except OSError:
             self.wire_host = None

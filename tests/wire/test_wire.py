@@ -5,6 +5,7 @@ from runtime.mainspace import Mainspace
 from runtime.services.fs import FsService, GATE_FS, OPEN, READ, WRITE, CLOSE, SEEK, F_READ, F_WRITE, F_CREATE
 from runtime.wire.host import WireHost
 from runtime.wire.guest import WireGuest
+from runtime.wire.identity import SameUidPeerIdentityPolicy
 
 
 def test_wire_roundtrip():
@@ -13,8 +14,8 @@ def test_wire_roundtrip():
     fs = FsService(__import__("pathlib").Path(tmp) / "sandbox")
     ms.register_service(GATE_FS, fs.make_handler(ms))
     ms.create_job("guest")
-    sock_path = os.path.join(tempfile.gettempdir(), "ms-test.sock")
-    host = WireHost(ms, sock_path, job_id="guest")
+    sock_path = os.path.join(tmp, "ms-test.sock")
+    host = WireHost(ms, sock_path, identity_policy=SameUidPeerIdentityPolicy(ms))
     host.start()
     time.sleep(0.2)
     try:

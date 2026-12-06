@@ -1,0 +1,35 @@
+Mainspace W1.13-B2-A3.3 peer identity/socket access disposable VM profile
+VM ID: mainspace-b2-a3-3-vm-20261206-r1
+Authorization: explicit user approval in conversation on 2026-12-06 for exactly the eight node IDs listed in records/B2_A3_3_PEER_IDENTITY_AND_SOCKET_ACCESS_2026-12-06.md
+Hypervisor: QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20), KVM acceleration
+Guest kernel: Linux 6.14.0-37-generic, booted as Guest kernel; Host kernel not modified
+Kernel SHA-256: 39cc3d97d415d99523754af0203f3951fa3bfdace5f3387926ccf2a7fd4fc8f0
+Machine: QEMU PC machine; emulated chipset/ACPI only; no guest storage media attached
+CPU: qemu64 with SVM disabled; 2 vCPUs
+RAM: 2048 MiB
+Display: none; serial console only
+Network: none (-net none; no NIC, bridge, tap, user networking or host network interface)
+Guest storage: none; no disk/block device; initramfs/root filesystem resident in Guest RAM
+Host sharing: none; no 9p, virtiofs, shared folder, host filesystem mount or writable Host path exposed to Guest
+Physical passthrough: none; no USB, PCI, VFIO, GPU, NVMe, SATA or other physical-device passthrough
+QEMU sandbox: on; obsolete interfaces denied; privilege elevation denied
+Guest /dev: devtmpfs mounted in Guest RAM
+Guest /proc and /sys: read-only mounts
+Guest /tmp: 256 MiB tmpfs
+Guest /dev/shm: 64 MiB tmpfs
+Guest limits: core=0; file_size=8 MiB; processes=64; open_files=128; CPU=150 seconds; virtual_memory=1 GiB
+Host QEMU limits: core=0; file_size=32 MiB; open_files=256; CPU=180 seconds; virtual_memory=3 GiB; wall_timeout=180 seconds
+Guest payload: runtime Python package excluding runtime/l5; exactly four approved socket test modules; Python 3.12.3 runtime/stdlib; pytest 9.2.0 and required dependencies. No complete repository mount.
+Source manifest: records/evidence/B2_A3_3_SOURCE_HASHES_2026-12-06.txt
+Source manifest SHA-256: c8533e5be9d3bb360c5a0e400c2f46be2ef8690c0ea50047090b2218dc858cc6
+Successful initramfs SHA-256: 6c507949b53232884f276d3b30c6aefe1e9e6124aa071874aac18ec95b682a1e
+Successful guest console: records/evidence/B2_A3_3_VM_CONSOLE_2026-12-06.txt
+Successful guest console SHA-256: 4d20361f753f33c93c30c17cda4cff5a960aa903a5aa25f8e9a1c72fc83d6411
+Preparation boot 1 console SHA-256: 15aa16f2d977424d688a12f80c99cf2c29ca5ee5b764ed190fa316deb014007a
+Attempt 2 console SHA-256: 318a4c29df6c2191ab17a0688ee79f50f8c89ecd1469d3f21bda305d75171500
+Exact final Guest command: python3 -m pytest -q -p no:cacheprovider --disable-warnings followed by the eight explicit node IDs listed in the execution record.
+Final result: 8 passed, 1 warning in 3.38s; MAINSPACE_B2_A3_3_GUEST_EXIT=0; QEMU exit=0.
+QEMU command:
+  ulimit -c 0; ulimit -f 65536; ulimit -n 256; ulimit -t 180; ulimit -v 3145728
+  timeout --signal=TERM --kill-after=10s 180s qemu-system-x86_64 -machine pc,accel=kvm -cpu qemu64,-svm -smp 2 -m 2048 -nodefaults -no-user-config -display none -monitor none -serial file:<RAM-only-run-dir>/guest-console-r3.log -net none -no-reboot -sandbox on,obsolete=deny,elevateprivileges=deny -kernel /boot/vmlinuz-6.14.0-37-generic -initrd <RAM-only-run-dir>/initramfs-r3.cpio.gz -append 'console=ttyS0,115200 rdinit=/init panic=-1'
+Build directory was RAM-only under /dev/shm and removed after evidence capture. Post-run process check found no remaining qemu-system-x86_64 process.

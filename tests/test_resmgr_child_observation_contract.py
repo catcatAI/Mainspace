@@ -80,7 +80,7 @@ def test_resmgr_verifier_runs_on_detached_snapshot_and_cannot_mutate_live_versio
 
 
 def test_resmgr_child_state_access_uses_owner_apis_not_mutable_child_maps():
-    source = Path("runtime/resmgr.py").read_text()
+    source = Path("runtime/resmgr.py").read_text() + Path("runtime/resmgr_migration.py").read_text()
     forbidden = (
         "_migration_scheduler.jobs", "_key_rotation.jobs", "_scrubber.blobs",
         "_scrubber._order", "_update_manager.versions",

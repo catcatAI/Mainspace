@@ -32,7 +32,7 @@ def make_supervisor(monkeypatch, *, wire_stopped=True):
     sup.session_mgr = SessionManager()
     sup.session_mgr.open("boot")
     sup.wire_host = FakeWireHost(events, stopped=wire_stopped)
-    sup.paths = {"decisions": object(), "checkpoint": object(),
+    sup.paths = {"decisions": None, "checkpoint": object(),
                  "journal": object(), "events": object(), "status": object()}
     sup._lock_fd = 123
     sup._lock_identity = (1, 2)

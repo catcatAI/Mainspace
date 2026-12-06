@@ -14,7 +14,8 @@ from runtime.color_management import (
 )
 from runtime.presentation import AssetRef, Rect
 from runtime.presentation_asset_pipeline import (
-    FrameAssetStatus, PresentationAssetPipelineError, PresentationAssetPreparer,
+    FrameAssetStatus, PresentationAssetLimits, PresentationAssetPipelineError,
+    PresentationAssetPreparer,
 )
 from runtime.resource_priority import PresentationMode, ResourceBudget, ServiceClass
 from runtime.scene import DrawCommand, SceneFrame
@@ -85,13 +86,13 @@ def budget(kib=4):
     )
 
 
-def preparer(items, *, worker=None, limits=None):
+def preparer(items, *, worker=None, limits=None, pipeline_limits=None):
     worker = worker or FakeWorker()
     decoder = AssetDecodeService(FakeDecoder())
     coordinator = AssetAsyncCoordinator(worker, decoder, limits=limits)
     value = PresentationAssetPreparer(
         AssetCatalog(tuple(items)), coordinator,
-        ColorTransformService(CPUColorTransformer()),
+        ColorTransformService(CPUColorTransformer()), limits=pipeline_limits,
     )
     return value, coordinator, worker
 
@@ -239,3 +240,127 @@ def test_duplicate_frame_asset_node_ids_are_rejected_before_lease_publication():
     with pytest.raises(PresentationAssetPipelineError, match="node IDs must be unique"):
         pipeline.begin_frame("shell", duplicate)
     assert coordinator.lease_count == 0
+
+
+def test_frame_prepared_pixel_budget_fails_excess_assets_to_explicit_fallback():
+    first = manifest("first")
+    second = manifest("second")
+    pipeline, coordinator, worker = preparer(
+        (first, second),
+        pipeline_limits=PresentationAssetLimits(
+            max_assets_per_frame=4, max_prepared_bytes_per_frame=8,
+        ),
+    )
+    scene = SceneFrame("desktop", 1, (
+        DrawCommand("first", Rect(0, 0, 2, 1), 0, 1.0, ref(first)),
+        DrawCommand("second", Rect(2, 0, 2, 1), 1, 1.0, ref(second)),
+    ))
+    prepared = pipeline.begin_frame("shell", scene)
+    assert prepared.status is FrameAssetStatus.PENDING
+    assert tuple(prepared.handles) == ("first",)
+    assert prepared.fallbacks["second"].error_code == "AssetBudgetExceeded"
+    assert coordinator.lease_count == 1
+    pipeline.pump(budget())
+    ready = pipeline.poll_frame(prepared)
+    assert ready.status is FrameAssetStatus.READY_WITH_FALLBACK
+    assert len(ready.assets) == 1
+
+
+def test_frame_asset_count_budget_rejects_before_any_lease_or_generation_change():
+    first = manifest("first")
+    second = manifest("second")
+    pipeline, coordinator, worker = preparer(
+        (first, second),
+        pipeline_limits=PresentationAssetLimits(max_assets_per_frame=1),
+    )
+    scene = SceneFrame("desktop", 1, (
+        DrawCommand("first", Rect(0, 0, 2, 1), 0, 1.0, ref(first)),
+        DrawCommand("second", Rect(2, 0, 2, 1), 1, 1.0, ref(second)),
+    ))
+    with pytest.raises(PresentationAssetPipelineError, match="asset count"):
+        pipeline.begin_frame("shell", scene)
+    assert coordinator.lease_count == 0
+    assert coordinator.scene_generation_count == 0
+    assert worker.started == []
+
+
+def test_unknown_dimension_manifest_uses_decoder_maximum_for_frame_preflight():
+    item = AssetManifest(
+        "unknown-size", "1", DIGEST, "image/png", len(PAYLOAD), LICENSE,
+        color_space="srgb",
+    )
+    pipeline, coordinator, _ = preparer(
+        (item,), pipeline_limits=PresentationAssetLimits(
+            max_assets_per_frame=4, max_prepared_bytes_per_frame=8,
+        ),
+    )
+    prepared = pipeline.begin_frame("shell", frame(ref(item, width=None, height=None)))
+    assert prepared.status is FrameAssetStatus.READY_WITH_FALLBACK
+    assert prepared.fallbacks["wallpaper"].error_code == "AssetBudgetExceeded"
+    assert coordinator.lease_count == 0
+
+
+def test_all_fallback_new_generation_stales_prior_asset_work():
+    item = manifest()
+    pipeline, coordinator, _ = preparer((item,))
+    old = pipeline.begin_frame("shell", frame(ref(item), generation=1))
+    bad_ref = ref(item, content_hash="0" * 64)
+    fallback_frame = pipeline.begin_frame("shell", frame(bad_ref, generation=2))
+    assert fallback_frame.status is FrameAssetStatus.READY_WITH_FALLBACK
+    assert pipeline.poll_frame(old).status is FrameAssetStatus.STALE
+    assert coordinator.lease_count == 0
+
+
+def test_asset_free_new_generation_fences_older_asset_jobs():
+    item = manifest()
+    pipeline, coordinator, _ = preparer((item,))
+    old = pipeline.begin_frame("shell", frame(ref(item), generation=1))
+    empty_frame = SceneFrame("desktop", 2, ())
+    prepared = pipeline.begin_frame("shell", empty_frame)
+    assert prepared.status is FrameAssetStatus.READY
+    assert pipeline.poll_frame(old).status is FrameAssetStatus.STALE
+    assert coordinator.lease_count == 0
+
+
+def test_coordinator_capacity_backpressure_does_not_stale_last_admitted_frame():
+    first = manifest("first")
+    second = manifest("second")
+    pipeline, coordinator, _ = preparer(
+        (first, second),
+        limits=AssetAsyncLimits(max_pending_jobs=1, max_retained_jobs=1, max_inflight=1),
+    )
+    old = pipeline.begin_frame("shell", frame(ref(first), generation=1))
+    blocked = pipeline.begin_frame("shell", frame(ref(second), generation=2))
+    assert blocked.status is FrameAssetStatus.BACKPRESSURED
+    assert coordinator.lease_count == 1
+    assert coordinator.scene_generation_count == 1
+    assert pipeline.poll_frame(old).status is FrameAssetStatus.PENDING
+    assert pipeline.poll_frame(blocked) is blocked
+
+    pipeline.release_frame(old)
+    retried = pipeline.begin_frame("shell", frame(ref(second), generation=2))
+    assert retried.status is FrameAssetStatus.PENDING
+    assert pipeline.poll_frame(old).status is FrameAssetStatus.STALE
+
+
+def test_partial_frame_admission_keeps_successful_assets_and_marks_capacity_fallback():
+    first = manifest("first")
+    second = manifest("second")
+    pipeline, coordinator, _ = preparer(
+        (first, second),
+        limits=AssetAsyncLimits(max_pending_jobs=1, max_retained_jobs=2, max_inflight=1),
+    )
+    scene = SceneFrame("desktop", 1, (
+        DrawCommand("first", Rect(0, 0, 2, 1), 0, 1.0, ref(first)),
+        DrawCommand("second", Rect(2, 0, 2, 1), 1, 1.0, ref(second)),
+    ))
+    prepared = pipeline.begin_frame("shell", scene)
+    assert prepared.status is FrameAssetStatus.PENDING
+    assert tuple(prepared.handles) == ("first",)
+    assert prepared.fallbacks["second"].error_code == "AssetAsyncCapacityError"
+    assert coordinator.lease_count == 1
+    pipeline.pump(budget())
+    ready = pipeline.poll_frame(prepared)
+    assert ready.status is FrameAssetStatus.READY_WITH_FALLBACK
+    assert tuple(ready.assets) == ("first",)
+    assert tuple(ready.fallbacks) == ("second",)

@@ -46,16 +46,24 @@ class AssetRef:
             not isinstance(self.version, str) or not self.version.strip()
         ):
             raise PresentationContractError("asset version must be non-empty when provided")
-        if not _HASH.fullmatch(self.content_hash):
+        if not isinstance(self.content_hash, str) or not _HASH.fullmatch(self.content_hash):
             raise PresentationContractError("asset content_hash must be SHA-256")
         if isinstance(self.byte_length, bool) or not isinstance(self.byte_length, int) or self.byte_length < 0:
             raise PresentationContractError("asset byte_length must be a non-negative integer")
         for name in ("width", "height", "duration_ms"):
             value = getattr(self, name)
-            if value is not None and (isinstance(value, bool) or value <= 0):
-                raise PresentationContractError(f"{name} must be positive when provided")
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, int) or value <= 0
+            ):
+                raise PresentationContractError(f"{name} must be a positive integer when provided")
         if (self.width is None) != (self.height is None):
             raise PresentationContractError("asset width and height must be provided together")
+        if not isinstance(self.alt_text, str) or len(self.alt_text) > 4096:
+            raise PresentationContractError("asset alt_text must be a string of at most 4096 characters")
+        for name in ("color_space", "license_id"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise PresentationContractError(f"asset {name} must be non-empty when provided")
 
 
 @dataclass(frozen=True)

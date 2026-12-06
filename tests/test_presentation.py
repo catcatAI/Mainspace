@@ -82,3 +82,17 @@ def test_audio_policy_and_accessibility_are_explicit_and_bounded():
         AudioPolicy(max_voices=0)
     with pytest.raises(PresentationContractError, match="text_scale"):
         AccessibilityProfile(text_scale=4)
+
+
+def test_asset_ref_rejects_malformed_optional_metadata_types():
+    from runtime.presentation import AssetRef, PresentationContractError
+    import pytest
+    digest = "a" * 64
+    with pytest.raises(PresentationContractError, match="positive integer"):
+        AssetRef("asset", digest, "image/png", 1, width="wide", height=1)
+    with pytest.raises(PresentationContractError, match="alt_text"):
+        AssetRef("asset", digest, "image/png", 1, alt_text=object())
+    with pytest.raises(PresentationContractError, match="color_space"):
+        AssetRef("asset", digest, "image/png", 1, color_space=" ")
+    with pytest.raises(PresentationContractError, match="license_id"):
+        AssetRef("asset", digest, "image/png", 1, license_id=7)

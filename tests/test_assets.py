@@ -228,3 +228,16 @@ def test_graph_asset_node_rejects_manifest_or_hash_mismatch():
 def test_manifest_parser_rejects_duplicate_json_keys():
     with pytest.raises(AssetError, match="duplicate"):
         AssetManifest.from_bytes(b'{"schema_version":1,"schema_version":1}')
+
+
+def test_asset_catalog_resolves_asset_ref_and_rejects_supplied_alt_text_mismatch():
+    item = manifest(alt_text="")
+    catalog = AssetCatalog((item,))
+    from runtime.presentation import AssetRef
+    good = AssetRef(item.asset_id, item.content_hash, item.media_type,
+                    item.byte_length, version=item.version)
+    assert catalog.resolve_ref(good) is item
+    bad = AssetRef(item.asset_id, item.content_hash, item.media_type,
+                   item.byte_length, alt_text="unexpected label", version=item.version)
+    with pytest.raises(AssetIntegrityError, match="alt_text"):
+        catalog.resolve_ref(bad)

@@ -409,3 +409,17 @@ def test_failed_admission_for_existing_scene_does_not_advance_generation_or_rele
     assert c.poll(old).status is AssetLoadStatus.PENDING
     assert c.lease_count == 1
     assert c.scene_generation_count == 1
+
+
+def test_new_generation_same_asset_keeps_coalesced_job_alive_after_old_lease_fence():
+    c, worker = coordinator()
+    old = submit(c, manifest("same"), scene="scene-a", generation=1)
+    new = submit(c, manifest("same"), scene="scene-a", generation=2,
+                 consumer="new-frame")
+    assert c.poll(old).status is AssetLoadStatus.STALE
+    assert c.poll(new).status is AssetLoadStatus.PENDING
+    assert c.lease_count == 1
+    assert c.retained_job_count == 1
+    c.pump(budget())
+    assert c.poll(new).status is AssetLoadStatus.READY
+    assert len(worker.started) == 1

@@ -7,7 +7,7 @@ from types import MappingProxyType
 from typing import Mapping
 
 from runtime.asset_async import (
-    AssetAsyncCoordinator, AssetAsyncStaleError, AssetLoadStatus,
+    AssetAsyncCapacityError, AssetAsyncCoordinator, AssetAsyncError, AssetLoadStatus,
     AssetRequestHandle,
 )
 from runtime.asset_decode import DecodedImage, DecodedPixelFormat
@@ -30,6 +30,21 @@ class FrameAssetStatus(str, Enum):
     READY = "ready"
     READY_WITH_FALLBACK = "ready_with_fallback"
     STALE = "stale"
+    BACKPRESSURED = "backpressured"
+
+
+@dataclass(frozen=True)
+class PresentationAssetLimits:
+    # The coordinator retains at most 256 jobs by default. Half is reserved
+    # for the active frame and half for its replacement candidate.
+    max_assets_per_frame: int = 128
+    max_prepared_bytes_per_frame: int = 16 * 1024 * 1024
+
+    def __post_init__(self) -> None:
+        for name in ("max_assets_per_frame", "max_prepared_bytes_per_frame"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise PresentationAssetPipelineError(f"{name} must be a positive integer")
 
 
 @dataclass(frozen=True)
@@ -75,6 +90,7 @@ class PreparedFrameAssets:
     fallbacks: Mapping[str, PreparedAssetFallback]
     pending_nodes: tuple[str, ...]
     status: FrameAssetStatus
+    prepared_byte_limit: int = 16 * 1024 * 1024
 
     def __post_init__(self) -> None:
         if not isinstance(self.frame, SceneFrame):
@@ -85,6 +101,10 @@ class PreparedFrameAssets:
         object.__setattr__(self, "pending_nodes", tuple(self.pending_nodes))
         if not isinstance(self.status, FrameAssetStatus):
             raise PresentationAssetPipelineError("invalid prepared frame status")
+        if (isinstance(self.prepared_byte_limit, bool)
+                or not isinstance(self.prepared_byte_limit, int)
+                or self.prepared_byte_limit < 1):
+            raise PresentationAssetPipelineError("prepared_byte_limit must be positive")
 
 
 class PresentationAssetPreparer:
@@ -93,7 +113,8 @@ class PresentationAssetPreparer:
     def __init__(self, catalog: AssetCatalog, coordinator: AssetAsyncCoordinator,
                  color_transform: ColorTransformService, *,
                  working_space: ColorSpaceId = ColorSpaceId.LINEAR_SRGB,
-                 working_alpha_mode: AlphaMode = AlphaMode.PREMULTIPLIED) -> None:
+                 working_alpha_mode: AlphaMode = AlphaMode.PREMULTIPLIED,
+                 limits: PresentationAssetLimits | None = None) -> None:
         if not isinstance(catalog, AssetCatalog):
             raise PresentationAssetPipelineError("catalog must be AssetCatalog")
         if not isinstance(coordinator, AssetAsyncCoordinator):
@@ -104,19 +125,25 @@ class PresentationAssetPreparer:
             raise PresentationAssetPipelineError("working_space must be ColorSpaceId")
         if not isinstance(working_alpha_mode, AlphaMode):
             raise PresentationAssetPipelineError("working_alpha_mode must be AlphaMode")
+        if limits is not None and not isinstance(limits, PresentationAssetLimits):
+            raise PresentationAssetPipelineError("limits must be PresentationAssetLimits")
         self.catalog = catalog
         self.coordinator = coordinator
         self.color_transform = color_transform
         self.working_space = working_space
         self.working_alpha_mode = working_alpha_mode
+        self.limits = limits or PresentationAssetLimits()
 
     @staticmethod
-    def _scene_key(application_id: str, scene_id: str) -> str:
+    def _scene_key(application_id: str, scene_id: str,
+                   lease_scope_id: str | None = None) -> str:
         if not isinstance(application_id, str) or not application_id.strip():
             raise PresentationAssetPipelineError("application_id is required")
         if not isinstance(scene_id, str) or not scene_id.strip():
             raise PresentationAssetPipelineError("scene_id is required")
-        key = f"{application_id}:{scene_id}"
+        if lease_scope_id is not None and (not isinstance(lease_scope_id, str) or not lease_scope_id.strip()):
+            raise PresentationAssetPipelineError("lease_scope_id must be a non-empty string")
+        key = f"{application_id}:{scene_id}" if lease_scope_id is None else f"{application_id}:{scene_id}:{lease_scope_id}"
         if len(key) > 256:
             raise PresentationAssetPipelineError("application/scene key exceeds 256 characters")
         return key
@@ -131,14 +158,15 @@ class PresentationAssetPreparer:
             command.z_index, label, reason[:256], error_code[:64],
         )
 
-    def begin_frame(self, application_id: str, frame: SceneFrame) -> PreparedFrameAssets:
+    def begin_frame(self, application_id: str, frame: SceneFrame, *,
+                    lease_scope_id: str | None = None) -> PreparedFrameAssets:
         if not isinstance(frame, SceneFrame):
             raise PresentationAssetPipelineError("frame must be SceneFrame")
         if not isinstance(frame.commands, tuple) or any(
             not isinstance(command, DrawCommand) for command in frame.commands
         ):
             raise PresentationAssetPipelineError("frame commands must be a tuple of DrawCommand values")
-        scene_key = self._scene_key(application_id, frame.scene_id)
+        scene_key = self._scene_key(application_id, frame.scene_id, lease_scope_id)
         unique_commands: list[DrawCommand] = []
         seen_nodes: set[str] = set()
         for command in frame.commands:
@@ -155,43 +183,74 @@ class PresentationAssetPreparer:
         if has_assets and frame.generation < 1:
             raise PresentationAssetPipelineError("asset-backed frames require a positive generation")
 
+        asset_commands = tuple(command for command in unique_commands if command.asset is not None)
+        if len(asset_commands) > self.limits.max_assets_per_frame:
+            raise PresentationAssetPipelineError("frame asset count exceeds configured limit")
         handles: dict[str, AssetRequestHandle] = {}
         fallbacks: dict[str, PreparedAssetFallback] = {}
-        for command in unique_commands:
-            if command.asset is None:
-                continue
+        estimated_prepared_bytes = 0
+        capacity_blocked = False
+        for command in asset_commands:
             manifest = None
             try:
                 manifest = self.catalog.resolve_ref(command.asset)
+                estimated_bytes = (
+                    manifest.width * manifest.height * 4
+                    if manifest.width is not None
+                    else self.coordinator.decoder.limits.max_decoded_bytes
+                )
+                if (estimated_bytes > self.limits.max_prepared_bytes_per_frame
+                        or estimated_prepared_bytes + estimated_bytes
+                        > self.limits.max_prepared_bytes_per_frame):
+                    raise AssetBudgetExceeded("frame prepared-pixel byte budget exhausted")
+                # Separate manifest/decoder policy failures from coordinator
+                # admission backpressure; only the latter blocks frame promotion.
+                self.coordinator.decoder.validate_manifest(manifest)
+            except AssetError as exc:
+                fallbacks[command.node_id] = self._fallback(
+                    command, str(exc), type(exc).__name__,
+                    manifest.alt_text if manifest is not None else None,
+                )
+                continue
+
+            try:
                 handle = self.coordinator.submit(
                     manifest, scene_id=scene_key,
                     scene_generation=frame.generation,
                     consumer_id=command.node_id,
                 )
                 handles[command.node_id] = handle
+                estimated_prepared_bytes += estimated_bytes
+            except AssetAsyncCapacityError as exc:
+                capacity_blocked = True
+                fallbacks[command.node_id] = self._fallback(
+                    command, str(exc), type(exc).__name__, manifest.alt_text,
+                )
             except AssetError as exc:
                 fallbacks[command.node_id] = self._fallback(
-                    command, str(exc), type(exc).__name__,
-                    manifest.alt_text if manifest is not None else None,
+                    command, str(exc), type(exc).__name__, manifest.alt_text,
                 )
 
-        # If no request was admitted, this frame is either asset-free or consists
-        # entirely of explicit fallbacks. Fence older async work only after that
-        # outcome is known. Successful submit() calls publish newer generations
-        # after their own admission checks, so a rejected request cannot stale the
-        # previously admitted generation.
-        if not handles and frame.generation > 0:
+        # Asset-free frames and permanent all-fallback frames can fence old work.
+        # Pure admission backpressure cannot: keep the last-known-good generation
+        # alive and let the caller retry begin_frame when capacity becomes available.
+        if (not handles and frame.generation > 0 and not capacity_blocked
+                and lease_scope_id is None):
             try:
                 self.coordinator.advance_scene_generation(scene_key, frame.generation)
             except AssetError as exc:
                 raise PresentationAssetPipelineError(str(exc)) from exc
 
         pending = tuple(sorted(handles))
-        status = FrameAssetStatus.PENDING if pending else (
-            FrameAssetStatus.READY_WITH_FALLBACK if fallbacks else FrameAssetStatus.READY
+        status = (
+            FrameAssetStatus.BACKPRESSURED if capacity_blocked and not handles
+            else FrameAssetStatus.PENDING if pending
+            else FrameAssetStatus.READY_WITH_FALLBACK if fallbacks
+            else FrameAssetStatus.READY
         )
         return PreparedFrameAssets(
             application_id, scene_key, frame, handles, {}, fallbacks, pending, status,
+            self.limits.max_prepared_bytes_per_frame,
         )
 
     def pump(self, budget: ResourceBudget):
@@ -201,7 +260,7 @@ class PresentationAssetPreparer:
     def poll_frame(self, prepared: PreparedFrameAssets) -> PreparedFrameAssets:
         if not isinstance(prepared, PreparedFrameAssets):
             raise PresentationAssetPipelineError("poll_frame requires PreparedFrameAssets")
-        if prepared.status is FrameAssetStatus.STALE:
+        if prepared.status in {FrameAssetStatus.STALE, FrameAssetStatus.BACKPRESSURED}:
             return prepared
         assets = dict(prepared.assets)
         fallbacks = dict(prepared.fallbacks)
@@ -240,6 +299,14 @@ class PresentationAssetPreparer:
                     decoded.width, decoded.height, decoded.rgba8,
                     source_space, AlphaMode.STRAIGHT,
                 )
+                current_prepared_bytes = sum(
+                    len(item.pixels.rgba8) for item in assets.values()
+                )
+                if (current_prepared_bytes + len(source.rgba8)
+                        > prepared.prepared_byte_limit):
+                    raise PresentationAssetPipelineError(
+                        "prepared frame pixel byte budget exhausted"
+                    )
                 transformed = self.color_transform.transform(
                     source, self.working_space, self.working_alpha_mode,
                 ).buffer
@@ -267,19 +334,29 @@ class PresentationAssetPreparer:
         return PreparedFrameAssets(
             prepared.application_id, prepared.scene_key, prepared.frame,
             prepared.handles, assets, fallbacks, tuple(sorted(pending)), status,
+            prepared.prepared_byte_limit,
         )
 
     def release_frame(self, prepared: PreparedFrameAssets) -> int:
         if not isinstance(prepared, PreparedFrameAssets):
             raise PresentationAssetPipelineError("release_frame requires PreparedFrameAssets")
-        return sum(1 for handle in prepared.handles.values()
-                   if self.coordinator.release(handle))
+        released = sum(1 for handle in prepared.handles.values()
+                       if self.coordinator.release(handle))
+        try:
+            self.coordinator.forget_scene(prepared.scene_key)
+        except AssetAsyncError:
+            # Another generation may still own leases in the legacy shared scene scope.
+            # Frame-scoped supervisor scopes never share this slot.
+            pass
+        return released
 
-    def forget_scene(self, application_id: str, scene_id: str) -> bool:
-        return self.coordinator.forget_scene(self._scene_key(application_id, scene_id))
+    def forget_scene(self, application_id: str, scene_id: str,
+                     *, lease_scope_id: str | None = None) -> bool:
+        return self.coordinator.forget_scene(
+            self._scene_key(application_id, scene_id, lease_scope_id))
 
 
 __all__ = [
-    "PresentationAssetPipelineError", "FrameAssetStatus", "PreparedAsset",
+    "PresentationAssetPipelineError", "FrameAssetStatus", "PresentationAssetLimits", "PreparedAsset",
     "PreparedAssetFallback", "PreparedFrameAssets", "PresentationAssetPreparer",
 ]

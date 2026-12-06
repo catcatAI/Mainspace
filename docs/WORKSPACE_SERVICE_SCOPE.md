@@ -40,7 +40,7 @@ No display affinity, monitor layout, App placement, keyboard focus, Shell z-orde
 - `WorkspaceServiceState` stores service owner ID/generation, ordered records, active WorkspaceRef, monotonic revision, bounded request receipts/cursors and limits.
 - `WorkspaceSnapshot` is immutable and provides exactly the ordered WorkspaceRef tuple and active WorkspaceRef needed by `WindowManagerService.update_workspace_snapshot`.
 - `WorkspaceRequestRef` binds request ID, source owner/generation, Workspace owner/generation, idempotency key, fingerprint, positive source sequence and `workspace-model/1` version.
-- `WorkspaceCapabilityId` is limited to `PO_WORKSPACE_CREATE`, `PO_WORKSPACE_SELECT`, `PO_WORKSPACE_REORDER`, `PO_WORKSPACE_QUERY`.
+- `WorkspaceCapabilityId` is limited to `PO_WORKSPACE_CREATE`, `PO_WORKSPACE_SELECT`, `PO_WORKSPACE_REORDER`. Internal immutable snapshot access is an owner API, not a user query capability in this first slice.
 - `WorkspaceDecision` is a tri-state, request/fingerprint/requester/subject/issuer-generation-bound decision. Missing, stale, mismatched, DENY or DEFER decisions fail closed. No direct PolicyModule call is made.
 - `WorkspaceSelectionAck` carries Workspace owner, exact target ref, source snapshot revision and typed outcome/reason.
 

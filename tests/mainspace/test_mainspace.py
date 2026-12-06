@@ -306,7 +306,7 @@ def test_destroy_job_timeout_keeps_draining_tombstone_and_is_idempotent():
     resume.set()
     worker.join(2)
     assert not worker.is_alive()
-    assert ms.job_states[job] == "DESTROYED"
+    assert ms.job_state(job) == "DESTROYED"
     assert ms.destroy_job(job) is True
 
 
@@ -348,7 +348,7 @@ def test_destroy_job_can_wait_for_lease_with_bounded_deadline():
     destroyer.join(2)
     assert not worker.is_alive() and not destroyer.is_alive()
     assert destroy_result == [True]
-    assert ms.job_states[job] == "DESTROYED"
+    assert ms.job_state(job) == "DESTROYED"
 
 
 def test_unbound_job_cannot_assert_tenant_namespace_identity():

@@ -91,55 +91,54 @@ class MemService:
         return True
 
     def make_handler(self, ms):
-        ms.register_finalizer(ObjectType.SHM, self._finalize_shm)
+        service_port = ms.service_port()
+        service_port.register_finalizer(ObjectType.SHM, self._finalize_shm)
         def dispatch(call: GateCall, ctx: dict) -> GateResult:
             job_id = ctx.get("job_id", "")
-            ht = ms.handle_tables.get(job_id)
+            svc = service_port.for_job(job_id)
 
             if call.method == ALLOC:
                 size = call.args[0]
                 if size <= 0 or size > self.max_total - self.used:
                     return GateResult(status=code_of(MsError.MS_E_NOMEM))
                 slot = self._next_slot
-                obj = ms.create_object(ObjectType.SHM, Namespace.PER_JOB, f"shm-{slot}",
+                obj = svc.create_object(ObjectType.SHM, Namespace.PER_JOB, f"shm-{slot}",
                                        ObjectTraits(regenerable=True, intent=Intent.LATENCY),
-                                       data={"slot": slot, "size": size}, job_id=job_id)
+                                       data={"slot": slot, "size": size})
                 if self.accounting is not None:
                     try:
                         accounted = self.accounting.allocate(obj.obj_id, size)
                     except Exception:  # noqa: BLE001
                         accounted = False
                     if not accounted:
-                        ms.discard_unreferenced_object(obj.obj_id)
+                        svc.discard_unreferenced_object(obj.obj_id)
                         return GateResult(status=code_of(MsError.MS_E_NOMEM))
                     self._accounted_objects.add(obj.obj_id)
                 try:
                     buffer = bytearray(size)
                 except Exception:  # noqa: BLE001
-                    ms.discard_unreferenced_object(obj.obj_id)
+                    svc.discard_unreferenced_object(obj.obj_id)
                     return GateResult(status=code_of(MsError.MS_E_NOMEM))
                 self.slots[slot] = buffer
                 self.used += size
                 self._next_slot += 1
-                h = ms.grant_handle(obj.obj_id, job_id, RIGHT_READ | RIGHT_WRITE | RIGHT_MAP)
+                h = svc.grant_handle(obj.obj_id, RIGHT_READ | RIGHT_WRITE | RIGHT_MAP)
                 if h == 0:
-                    ms.discard_unreferenced_object(obj.obj_id)
+                    svc.discard_unreferenced_object(obj.obj_id)
                     return GateResult(status=code_of(MsError.MS_E_POLICY))
                 return GateResult(status=0, handle_out=h, aux=slot)
 
             if call.method == MAP:
                 handle = call.args[0]
-                if ht is None:
-                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.inspect(handle)
+                entry = svc.inspect_handle(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_MAP):
                     return GateResult(status=code_of(MsError.MS_E_RIGHTS))
-                obj = ms.get_object(entry.object_ref)
+                obj = svc.read_object_data(entry.object_ref)
                 if obj is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                return GateResult(status=0, aux=obj.data["slot"])
+                return GateResult(status=0, aux=obj["slot"])
 
             if call.method == UNMAP:
                 # 軟體層無-op（保留介面）
@@ -147,12 +146,10 @@ class MemService:
 
             if call.method == FREE:
                 handle = call.args[0]
-                if ht is None:
-                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.inspect(handle)
+                entry = svc.inspect_handle(handle)
                 if entry is None:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
-                gr = ms.close_handle(handle, job_id)
+                gr = svc.close_handle(handle, authorization=ctx.get("checked_operation"))
                 return gr
 
             if call.method == WRITE:
@@ -161,17 +158,15 @@ class MemService:
                 if (not isinstance(offset, int) or isinstance(offset, bool)
                         or offset < 0):
                     return GateResult(status=code_of(MsError.MS_E_NOSPACE))
-                if ht is None:
-                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.inspect(handle)
+                entry = svc.inspect_handle(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_WRITE):
                     return GateResult(status=code_of(MsError.MS_E_RIGHTS))
-                obj = ms.get_object(entry.object_ref)
+                obj = svc.read_object_data(entry.object_ref)
                 if obj is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                slot = obj.data["slot"]
+                slot = obj["slot"]
                 buf = self.slots.get(slot)
                 if buf is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
@@ -193,17 +188,15 @@ class MemService:
                         or requested_max_len < 0):
                     return GateResult(status=code_of(MsError.MS_E_NOSPACE))
                 max_len = requested_max_len or 65536
-                if ht is None:
-                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.inspect(handle)
+                entry = svc.inspect_handle(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_READ):
                     return GateResult(status=code_of(MsError.MS_E_RIGHTS))
-                obj = ms.get_object(entry.object_ref)
+                obj = svc.read_object_data(entry.object_ref)
                 if obj is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                slot = obj.data["slot"]
+                slot = obj["slot"]
                 buf = self.slots.get(slot)
                 if buf is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))

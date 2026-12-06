@@ -68,7 +68,7 @@ def test_concurrent_job_destroy_and_gate_rejects_new_work_until_lease_drains():
         release.set()
         assert active.result(timeout=2).ok
 
-    assert ms.job_states[job] == "DESTROYED"
+    assert ms.job_state(job) == "DESTROYED"
     assert ms.get_object(obj.obj_id) is None
 
 
@@ -211,7 +211,10 @@ def test_finalizer_runs_outside_mainspace_metadata_lock():
 
     def finalizer(obj):
         worker = threading.Thread(
-            target=lambda: completed.append(ms.get_object(obj.obj_id) is obj)
+            target=lambda: completed.append(
+                ms.get_object(obj.obj_id) is not None
+                and ms.get_object(obj.obj_id).obj_id == obj.obj_id
+            )
         )
         worker.start()
         worker.join(1)

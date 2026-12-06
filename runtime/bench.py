@@ -133,10 +133,10 @@ def stress_sticky(ms, job: str, rounds: int = 2000, cookie: int = 7) -> dict:
     """sticky 路由 + handle 失效壓測。
 
     語意（對齊真實用法）：
-    - 一個連線（固定 cookie）→ 其無 handle 呼叫（OPEN）綁定 (cookie, 0)，
-      這是路由項目，不隨 close 失效，每個 cookie 最多一筆。
-    - 每輪以 FSTAT（args[0] 為 handle）綁定 (cookie, gen)，close 必須
-      依 generation 失效該筆，因此 sticky 大小不隨輪數成長。
+    - Sticky key includes trusted job ID and HandleTable lifetime identity,
+      plus cookie and handle generation; cookies are not cross-job identities.
+    - Each handle-bearing FSTAT call binds the generation at its declared
+      contract argument index; close invalidates only that job/table/generation.
     """
     hits = 0
     misses = 0
@@ -148,13 +148,13 @@ def stress_sticky(ms, job: str, rounds: int = 2000, cookie: int = 7) -> dict:
         if not h:
             leaked_rounds += 1
             continue
-        before_hits = ms.sticky.stats.get("hit", 0)
-        before_misses = ms.sticky.stats.get("miss", 0)
+        before_hits = ms.sticky.snapshot_stats().get("hit", 0)
+        before_misses = ms.sticky.snapshot_stats().get("miss", 0)
         ms.gate(GateCall(gate_id=GATE_FS, method=FSTAT, args=[h, 0, 0, 0],
                           cookie=cookie), job_id=job)
-        if ms.sticky.stats.get("hit", 0) > before_hits:
+        if ms.sticky.snapshot_stats().get("hit", 0) > before_hits:
             hits += 1
-        if ms.sticky.stats.get("miss", 0) > before_misses:
+        if ms.sticky.snapshot_stats().get("miss", 0) > before_misses:
             misses += 1
         size_before = ms.sticky.size()
         ms.gate(GateCall(gate_id=GATE_FS, method=CLOSE, args=[h, 0, 0, 0]), job_id=job)
@@ -171,7 +171,7 @@ def stress_sticky(ms, job: str, rounds: int = 2000, cookie: int = 7) -> dict:
         "invalidated": invalidated,
         "sticky_size": ms.sticky.size(),
         "max_size": max_size,
-        # 固定 cookie：OPEN 路由項目 (cookie,0) 一筆 + 當輪 handle 項目一筆
+        # The per-job/table cache remains bounded across repeated handle generations.
         "bounded": max_size <= 2,
         "leaked": leaked_rounds != 0 or max_size > 1,
     }

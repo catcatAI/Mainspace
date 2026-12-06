@@ -101,10 +101,18 @@ class HandleTable:
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
+        # Unique lifetime identity prevents stale sticky entries from matching
+        # a newly created HandleTable even if job IDs/handle generations recur.
+        self._identity = uuid.uuid4().hex
         self._entries: dict[int, HandleEntry] = {}
         self._next_index: int = 1
         self._freelist: list[int] = []
         self._active_leases: dict[str, int] = {}
+
+    @property
+    def identity(self) -> str:
+        """Stable immutable identity for this HandleTable lifetime."""
+        return self._identity
 
     @_handle_table_locked
     def grant(self, object_ref: str, rights: int, scope: int = 0) -> int:
@@ -125,14 +133,30 @@ class HandleTable:
             self._entries[idx] = entry
         return entry.encode()
 
-    @_handle_table_locked
-    def lookup(self, handle: int) -> HandleEntry | None:
-        """Legacy mutable lookup; new code should use inspect()."""
+    def _lookup_entry(self, handle: int) -> HandleEntry | None:
+        """Return the owner-held entry; caller must hold ``_lock``."""
         gen, idx = HandleEntry.decode(handle)
         entry = self._entries.get(idx)
         if entry is None or entry.generation != gen:
             return None
         return entry
+
+    @_handle_table_locked
+    def lookup(self, handle: int) -> HandleEntry | None:
+        """Legacy mutable-shaped lookup returning a detached entry copy.
+
+        The return type and readable fields remain compatible, but mutating the
+        returned value no longer mutates HandleTable-owned lifecycle state.
+        New observers should prefer the frozen HandleView from inspect().
+        """
+        entry = self._lookup_entry(handle)
+        if entry is None:
+            return None
+        return HandleEntry(
+            index=entry.index, generation=entry.generation,
+            object_ref=entry.object_ref, rights=entry.rights, scope=entry.scope,
+            flags=entry.flags, refcount=entry.refcount, state=entry.state,
+        )
 
     @staticmethod
     def _view(entry: HandleEntry) -> HandleView:
@@ -146,7 +170,7 @@ class HandleTable:
     @_handle_table_locked
     def inspect(self, handle: int) -> HandleView | None:
         """Return an immutable snapshot; never expose the mutable table entry."""
-        entry = self.lookup(handle)
+        entry = self._lookup_entry(handle)
         return self._view(entry) if entry is not None else None
 
     @_handle_table_locked
@@ -157,7 +181,7 @@ class HandleTable:
     @_handle_table_locked
     def close(self, handle: int) -> tuple[bool, MsError | None]:
         """自願釋放。"""
-        entry = self.lookup(handle)
+        entry = self._lookup_entry(handle)
         if entry is None:
             # 區分「從未存在」vs「曾經存在但已回收」
             gen, idx = HandleEntry.decode(handle)
@@ -180,7 +204,7 @@ class HandleTable:
     @_handle_table_locked
     def revoke(self, handle: int) -> tuple[bool, MsError | None]:
         """強制回收。"""
-        entry = self.lookup(handle)
+        entry = self._lookup_entry(handle)
         if entry is None:
             gen, idx = HandleEntry.decode(handle)
             if idx in self._entries:
@@ -197,7 +221,7 @@ class HandleTable:
     @_handle_table_locked
     def acquire(self, handle: int, required_rights: int = 0) -> tuple[HandleLease | None, MsError | None]:
         """Admit one operation and return a unique lease token."""
-        entry = self.lookup(handle)
+        entry = self._lookup_entry(handle)
         if entry is None:
             gen, idx = HandleEntry.decode(handle)
             if idx in self._entries:
@@ -225,7 +249,7 @@ class HandleTable:
         if active_handle != lease.handle:
             return False
         del self._active_leases[lease.lease_id]
-        entry = self.lookup(lease.handle)
+        entry = self._lookup_entry(lease.handle)
         if entry is None or entry.refcount <= 0:
             return False
         entry.refcount -= 1
@@ -237,7 +261,7 @@ class HandleTable:
 
     @_handle_table_locked
     def check_rights(self, handle: int, required: int) -> bool:
-        entry = self.lookup(handle)
+        entry = self._lookup_entry(handle)
         if entry is None or entry.state != HandleState.VALID:
             return False
         return (entry.rights & required) == required

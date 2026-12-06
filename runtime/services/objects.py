@@ -52,7 +52,8 @@ def _requested_rights(value: int, obj_type: ObjectType) -> int | None:
 
 
 def make_handler(ms: Mainspace):
-    def open_object(call: GateCall, job_id: str, requested: int) -> GateResult:
+    service_port = ms.service_port()
+    def open_object(call: GateCall, svc, requested: int) -> GateResult:
         ot = _enum_value(list(ObjectType), call.args[0])
         ns = _enum_value(list(Namespace), call.args[1])
         if ot is None or ns is None:
@@ -61,34 +62,32 @@ def make_handler(ms: Mainspace):
         if rights is None:
             return GateResult(status=code_of(MsError.MS_E_RIGHTS))
 
-        # UUID names avoid len(ms.objects) races and do not expose table size.
+        # UUID names avoid name-index races and do not expose object-table size.
         name = f"obj-{uuid.uuid4().hex}"
         try:
-            obj = ms.create_object(ot, ns, name, job_id=job_id)
+            obj = svc.create_object(ot, ns, name)
         except PermissionError:
             return GateResult(status=code_of(MsError.MS_E_POLICY))
         except ValueError:
             return GateResult(status=code_of(MsError.MS_E_NOTSUP))
 
-        handle = ms.grant_handle(obj.obj_id, job_id, rights)
+        handle = svc.grant_handle(obj.obj_id, rights)
         if handle == 0:
-            ms.discard_unreferenced_object(obj.obj_id)
+            svc.discard_unreferenced_object(obj.obj_id)
             return GateResult(status=code_of(MsError.MS_E_POLICY))
         return GateResult(status=0, handle_out=handle)
 
     def handler(call: GateCall, ctx: dict) -> GateResult:
         job_id = ctx.get("job_id", "")
+        svc = service_port.for_job(job_id)
         if call.method == METHOD_OPEN:
-            return open_object(call, job_id, RIGHT_READ)
+            return open_object(call, svc, RIGHT_READ)
         if call.method == METHOD_OPEN_WITH_RIGHTS:
-            return open_object(call, job_id, call.args[2])
+            return open_object(call, svc, call.args[2])
         if call.method == METHOD_CLOSE:
-            return ms.close_handle(call.args[0], job_id, policy_checked=True)
+            return svc.close_handle(call.args[0], authorization=ctx.get("checked_operation"))
         if call.method == METHOD_LOOKUP:
-            ht = ms.handle_tables.get(job_id)
-            if ht is None:
-                return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-            entry = ht.inspect(call.args[0])
+            entry = svc.inspect_handle(call.args[0])
             if entry is None:
                 return GateResult(status=code_of(MsError.MS_E_BAD_HANDLE))
             if entry.state == HandleState.FREED:

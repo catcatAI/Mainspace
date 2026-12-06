@@ -132,3 +132,54 @@ def test_unique_operation_lease_rejects_double_release_and_checks_rights():
     assert ht.release(lease) is True
     assert ht.release(lease) is False
     assert ht.inspect(h).refcount == 0
+
+
+def test_legacy_lookup_returns_mutable_detached_entry_copy():
+    ht = HandleTable()
+    handle = ht.grant("owner-object", RIGHT_READ)
+
+    legacy = ht.lookup(handle)
+    assert legacy is not None
+    assert legacy.object_ref == "owner-object"
+    assert legacy.state == HandleState.VALID
+
+    # Preserve the legacy mutable data shape without exposing owner state.
+    legacy.object_ref = "forged-object"
+    legacy.rights = RIGHT_WRITE
+    legacy.state = HandleState.FREED
+    legacy.refcount = 900
+
+    current = ht.inspect(handle)
+    assert current is not None
+    assert current.object_ref == "owner-object"
+    assert current.rights == RIGHT_READ
+    assert current.state == HandleState.VALID
+    assert current.refcount == 0
+
+    fresh = ht.lookup(handle)
+    assert fresh is not None and fresh.object_ref == "owner-object"
+    assert fresh is not legacy
+
+
+def test_internal_handle_transitions_do_not_depend_on_legacy_lookup_copy():
+    ht = HandleTable()
+    handle = ht.grant("transition-object", RIGHT_READ)
+    legacy = ht.lookup(handle)
+    assert legacy is not None
+    legacy.state = HandleState.REVOKING
+
+    lease, error = ht.acquire(handle, RIGHT_READ)
+    assert error is None and lease is not None
+    assert ht.close(handle)[0] is True
+    assert ht.inspect(handle).state == HandleState.CLOSING
+    assert ht.release(lease) is True
+    assert ht.inspect(handle).state == HandleState.FREED
+
+
+def test_handle_table_identity_is_unique_and_read_only():
+    import pytest
+    first = HandleTable()
+    second = HandleTable()
+    assert first.identity and second.identity and first.identity != second.identity
+    with pytest.raises(AttributeError):
+        first.identity = "forged"

@@ -20,8 +20,11 @@ def test_metrics_basic():
 def test_metrics_sticky_cache():
     from runtime.contract.sticky import StickyCache
     sc = StickyCache()
-    sc.stats["hit"] = 5
-    sc.stats["miss"] = 2
+    sc.bind(1, 1, gate_id=1, method=1)
+    for _ in range(5):
+        sc.lookup(1, 1)
+    for cookie in (2, 3):
+        sc.lookup(cookie, 1)
     m = MetricsCollector(sticky_cache=sc)
     snap = m.snapshot()
     assert snap["sticky"]["hit"] == 5

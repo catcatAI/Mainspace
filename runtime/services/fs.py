@@ -72,9 +72,10 @@ class FsService:
         return p
 
     def make_handler(self, ms):
+        service_port = ms.service_port()
         def dispatch(call: GateCall, ctx: dict) -> GateResult:
             job_id = ctx.get("job_id", "")
-            ht = ms.handle_tables.get(job_id)
+            svc = service_port.for_job(job_id)
             if call.method == OPEN:
                 path = call.payload.decode("utf-8", errors="replace")
                 flags = call.args[0]
@@ -93,10 +94,10 @@ class FsService:
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 # Multiple OPEN calls may target the same path; each open description
                 # is a distinct Mainspace object with its own offset/rights.
-                obj = ms.create_object(ObjectType.FILE, Namespace.PER_JOB,
+                obj = svc.create_object(ObjectType.FILE, Namespace.PER_JOB,
                                        f"{p}#open-{uuid.uuid4().hex}",
                                        ObjectTraits(regenerable=False, intent=Intent.DURABLE),
-                                       data={"path": str(p), "flags": flags, "pos": 0}, job_id=job_id)
+                                       data={"path": str(p), "flags": flags, "pos": 0})
                 rights = 0
                 if flags & F_READ:
                     rights |= RIGHT_READ
@@ -104,9 +105,9 @@ class FsService:
                     rights |= RIGHT_WRITE
                 if rights == 0:
                     rights = RIGHT_READ
-                h = ms.grant_handle(obj.obj_id, job_id, rights)
+                h = svc.grant_handle(obj.obj_id, rights)
                 if h == 0:
-                    ms.discard_unreferenced_object(obj.obj_id)
+                    svc.discard_unreferenced_object(obj.obj_id)
                     return GateResult(status=code_of(MsError.MS_E_POLICY))
                 # Filesystem mutation occurs only after both OPEN and Handle-grant policy pass.
                 try:
@@ -117,7 +118,7 @@ class FsService:
                     if flags & F_TRUNC:
                         p.write_bytes(b"")
                 except OSError:
-                    ms.close_handle(h, job_id, policy_checked=True)
+                    svc.close_handle(h)
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 return GateResult(status=0, handle_out=h)
 
@@ -126,18 +127,16 @@ class FsService:
                 max_len = call.args[1] or min(65536, self.max_read_bytes)
                 if isinstance(max_len, bool) or not isinstance(max_len, int) or max_len < 0 or max_len > self.max_read_bytes:
                     return GateResult(status=code_of(MsError.MS_E_NOTSUP))
-                if ht is None:
-                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.inspect(handle)
+                entry = svc.inspect_handle(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_READ):
                     return GateResult(status=code_of(MsError.MS_E_RIGHTS))
-                obj = ms.get_object(entry.object_ref)
+                obj = svc.read_object_data(entry.object_ref)
                 if obj is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                p = Path(obj.data["path"])
-                pos = obj.data.get("pos", 0)
+                p = Path(obj["path"])
+                pos = obj.get("pos", 0)
                 try:
                     if p.is_dir():
                         return GateResult(status=code_of(MsError.MS_E_IO))
@@ -146,22 +145,20 @@ class FsService:
                         data = stream.read(max_len)
                 except OSError:
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                obj.data["pos"] = pos + len(data)
+                svc.update_object_data(entry.object_ref, {"pos": pos + len(data)})
                 return GateResult(status=0, out_len=len(data), payload=data)
 
             if call.method == WRITE:
                 handle = call.args[0]
-                if ht is None:
-                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.inspect(handle)
+                entry = svc.inspect_handle(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
                 if not (entry.rights & RIGHT_WRITE):
                     return GateResult(status=code_of(MsError.MS_E_RIGHTS))
-                obj = ms.get_object(entry.object_ref)
+                obj = svc.read_object_data(entry.object_ref)
                 if obj is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                p = Path(obj.data["path"])
+                p = Path(obj["path"])
                 data = call.payload
                 append_mode = call.args[1]
                 if (len(data) > self.max_write_bytes
@@ -169,7 +166,7 @@ class FsService:
                         or not isinstance(append_mode, int)
                         or append_mode not in (0, 1)):
                     return GateResult(status=code_of(MsError.MS_E_NOTSUP))
-                pos = obj.data.get("pos", 0)
+                pos = obj.get("pos", 0)
                 try:
                     if p.is_dir():
                         return GateResult(status=code_of(MsError.MS_E_IO))
@@ -184,10 +181,10 @@ class FsService:
                     with p.open(mode) as stream:
                         if append_mode == 1:
                             stream.seek(0, os.SEEK_END)
-                            obj.data["pos"] = end_pos
+                            svc.update_object_data(entry.object_ref, {"pos": end_pos})
                         else:
                             stream.seek(pos)
-                            obj.data["pos"] = pos + len(data)
+                            svc.update_object_data(entry.object_ref, {"pos": pos + len(data)})
                         stream.write(data)
                 except OSError:
                     return GateResult(status=code_of(MsError.MS_E_IO))
@@ -208,20 +205,18 @@ class FsService:
 
             if call.method == FSTAT:
                 handle = call.args[0]
-                if ht is None:
-                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.inspect(handle)
+                entry = svc.inspect_handle(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
-                obj = ms.get_object(entry.object_ref)
+                obj = svc.read_object_data(entry.object_ref)
                 if obj is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                p = Path(obj.data["path"])
+                p = Path(obj["path"])
                 if not p.exists():
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 st = p.stat()
                 info = {"size": st.st_size, "mode": st.st_mode,
-                        "is_dir": p.is_dir(), "pos": obj.data.get("pos", 0)}
+                        "is_dir": p.is_dir(), "pos": obj.get("pos", 0)}
                 payload = json.dumps(info).encode("utf-8")
                 return GateResult(status=0, out_len=len(payload), payload=payload)
 
@@ -229,17 +224,15 @@ class FsService:
                 handle = call.args[0]
                 offset = call.args[1]
                 whence = call.args[2]
-                if ht is None:
-                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.inspect(handle)
+                entry = svc.inspect_handle(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
-                obj = ms.get_object(entry.object_ref)
+                obj = svc.read_object_data(entry.object_ref)
                 if obj is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                p = Path(obj.data["path"])
+                p = Path(obj["path"])
                 size = p.stat().st_size if p.exists() else 0
-                pos = obj.data.get("pos", 0)
+                pos = obj.get("pos", 0)
                 if whence == 0:  # SEEK_SET
                     newpos = offset
                 elif whence == 1:  # SEEK_CUR
@@ -250,21 +243,19 @@ class FsService:
                     return GateResult(status=code_of(MsError.MS_E_NOTSUP))
                 if newpos < 0:
                     return GateResult(status=code_of(MsError.MS_E_NOTSUP))
-                obj.data["pos"] = newpos
+                svc.update_object_data(entry.object_ref, {"pos": newpos})
                 return GateResult(status=0, aux=newpos)
 
             if call.method == LISTDIR:
                 # args[0] = handle (directory)
                 handle = call.args[0]
-                if ht is None:
-                    return GateResult(status=code_of(MsError.MS_E_JOB_GONE))
-                entry = ht.inspect(handle)
+                entry = svc.inspect_handle(handle)
                 if entry is None or entry.state != HandleState.VALID:
                     return GateResult(status=code_of(MsError.MS_E_STALE_HANDLE))
-                obj = ms.get_object(entry.object_ref)
+                obj = svc.read_object_data(entry.object_ref)
                 if obj is None:
                     return GateResult(status=code_of(MsError.MS_E_IO))
-                p = Path(obj.data["path"])
+                p = Path(obj["path"])
                 if not p.exists() or not p.is_dir():
                     return GateResult(status=code_of(MsError.MS_E_IO))
                 entries = []
@@ -284,7 +275,7 @@ class FsService:
 
             if call.method == CLOSE:
                 handle = call.args[0]
-                return ms.close_handle(handle, job_id, policy_checked=True)
+                return svc.close_handle(handle, authorization=ctx.get("checked_operation"))
 
             return GateResult(status=code_of(MsError.MS_E_NOTSUP))
         def handler(call: GateCall, ctx: dict) -> GateResult:

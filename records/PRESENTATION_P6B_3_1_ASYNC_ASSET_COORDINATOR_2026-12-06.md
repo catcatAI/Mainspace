@@ -28,7 +28,7 @@ Added `runtime/asset_async.py::AssetAsyncCoordinator` and immutable contracts:
 - 4 in-flight worker tasks; 64 leases per asset;
 - 64 MiB reserved encoded bytes and 64 MiB reserved decoded bytes;
 - 16 worker steps per tick; 256 KiB maximum work bytes per step;
-- 1,024 scene-generation slots.
+- 1,024 scene-generation slots. Admission does not publish a new scene slot until all job/byte capacity checks pass; `forget_scene()` requires zero remaining leases.
 
 Unknown manifest dimensions reserve the decoder's full `max_decoded_bytes`; declared dimensions reserve exact `width * height * 4`. Successful completion shrinks reservation to actual bytes. No silent eviction is used; callers release leases.
 
@@ -40,7 +40,7 @@ Focused async suite:
 pytest -q tests/test_asset_async.py
 ```
 
-**26 passed in 0.06s.**
+**27 passed in 0.06s.**
 
 Expanded cross-Presentation/resource-budget suite:
 
@@ -59,7 +59,7 @@ pytest -q \\
   tests/test_frame_scheduler.py
 ```
 
-**184 passed in 0.27s.** All selected files were scanned and contain no `tmp_path`/`tmpdir` fixtures. Selected `py_compile` and `git diff --check` passed.
+**185 passed in 0.26s.** All selected files were scanned and contain no `tmp_path`/`tmpdir` fixtures. A separate focused asset/decode/loader run passed **74 tests**; a separate nine-file Presentation/resource-priority regression run passed **159 tests**. Selected `py_compile` and `git diff --check` passed.
 
 ## Boundaries
 

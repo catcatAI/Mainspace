@@ -67,6 +67,7 @@ Proposed defaults:
 | Worker steps per pump tick | 16 |
 | Maximum bytes passed to one worker step | 256 KiB |
 | Retained scene-generation slots | 1,024 |
+| Retained scene-generation slots | 1,024 |
 
 Admission reserves:
 
@@ -75,7 +76,7 @@ Admission reserves:
 
 If either reservation or any job/lease count is unavailable, request fails before creating a job or starting worker work. A job's declared dimensions must fit the decoder limits. On successful decode, the decoded reservation shrinks to the exact pixel payload size; encoded reservation is released. On failure/cancel, all reservations are released.
 
-No silent eviction is used to make room. The caller releases leases to free capacity.
+No silent eviction is used to make room. The caller releases leases to free capacity. Scene-generation bookkeeping is separately bounded; `forget_scene(scene_id)` releases a slot only after all leases for that scene have been released.
 
 ## 6. Worker and cooperative budget protocol
 
@@ -130,3 +131,10 @@ The worker is responsible for bounded raw CAS loading and encoded SHA-256/length
 - existing synchronous AssetLoader/AssetDecodeService APIs remain compatible.
 
 All tests use deterministic fake workers and in-memory manifests/payloads. No `tmp_path`, filesystem, native codec, subprocess, network, display, GPU, kernel, VM or hardware tests.
+
+
+## 10. P6b.3.1 implementation acceptance
+
+Implemented in `runtime/asset_async.py::AssetAsyncCoordinator` with immutable handles/outcomes and a fake-worker protocol. The coordinator implements coalescing, lease refcounts, atomic capacity admission, bounded scene-generation slots, stale-generation release, worker start/step/cancel, zero-budget no-op, rotating per-tick work, output validation, explicit fallback and reservation release. `AssetPumpReport.completed_jobs` is a per-pump delta. Failed running tasks request worker cancellation before their reservations are released.
+
+Acceptance: **27 focused async tests passed** and **185 expanded Presentation/resource-budget tests passed**. A separate focused asset/decode/loader run passed 74; a nine-file Presentation/resource-priority run passed 159. Selected compile/diff checks passed. No filesystem/native codec/thread/device/kernel/VM/hardware tests. See `records/W4_9_P6B_3_1_DETERMINISTIC_ASSET_COORDINATOR_2026-12-06.md`. Next: P6b.4 TextRun/GlyphRun shaping budget contract.

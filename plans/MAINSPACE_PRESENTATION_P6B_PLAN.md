@@ -46,8 +46,13 @@ See `research/PRESENTATION_P6B_BOUNDARY_AUDIT_2026-12-06.md`.
 - Integrate `ResourceBudget.asset_decode_budget_kib_per_tick`; zero budget performs no start/step.
 - Validate completion before READY and preserve scene/last-known-good state on failure.
 - Run explicit in-memory tests only; no filesystem/native codec/thread/device tests.
+- Implemented `runtime/asset_async.py::AssetAsyncCoordinator`: bounded job/lease/byte/step/scene-generation admission, coalescing, refcount cancellation, generation fencing, cooperative worker start/step/cancel, rotating fairness, zero-budget no-op, decoded-output validation, explicit fallback and reservation release.
+- Scene-generation registry is bounded to 1,024 slots by default and has explicit `forget_scene()` after all leases are released. Admission failure does not publish a new scene slot or job.
+- `AssetPumpReport.completed_jobs` is a per-pump count; failed running workers receive cancellation; READY pixels remain only while leases exist.
+- Acceptance: **27 focused async tests passed; 185 expanded Presentation/resource-budget tests passed**. Separate focused asset/decode/loader tests: 74 passed; nine-file Presentation/resource-priority run: 159 passed. See `records/PRESENTATION_P6B_3_1_ASYNC_ASSET_COORDINATOR_2026-12-06.md`.
+- No threads, native codecs, filesystem, display/GPU/device/kernel/VM/hardware integration. Last-known-good frame wiring remains a later integration task.
 
-## P6b.4 — Text shaping budget contract
+## P6b.4 — Text shaping budget contract (NEXT)
 
 - Define `TextRun`, `GlyphRun`, glyph cluster/advance/offset and a `TextShaper` protocol.
 - Preserve logical source text and expose script, language, direction and feature settings.

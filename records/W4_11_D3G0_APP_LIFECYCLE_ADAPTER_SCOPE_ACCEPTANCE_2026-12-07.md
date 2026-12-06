@@ -1,7 +1,7 @@
 # W4.11-D3G0 — App Lifecycle Adapter Scope Review Acceptance
 
-**Date:** 2026-12-07  
-**Result:** ACCEPTED — documentation/static-source review only  
+**Date:** 2026-12-07
+**Result:** ACCEPTED — documentation/static-source review only
 **Next:** W4.11-D3G1 — App lifecycle owner export and WindowManager adapter
 
 ## Inspected sources
@@ -29,7 +29,7 @@
 
 ## Accepted decision
 
-D3G1 is limited to a new bounded lifecycle-only Supervisor export and a separate pure-software adapter. The adapter consumes immutable public values only; no private _Instance access, broad diagnostic snapshot, runtime inspection, process telemetry, or process authority. Full snapshot and bounded revisioned event journal are required, with explicit GAP/RESET/BACKPRESSURE and generation fencing. WindowManager consumption remains caller-driven through its existing exact AppInstanceRef lifecycle update boundary.
+D3G1 is limited to a new bounded lifecycle-only Supervisor export and a separate pure-software adapter. The adapter consumes immutable public values only; no private _Instance access, broad diagnostic snapshot, runtime inspection, process telemetry, or process authority. Full snapshot and bounded revisioned event journal are required, with explicit GAP/RESET/BACKPRESSURE and generation fencing. Total retained lifecycle records are capped at 256; capacity rejects new starts rather than evicting terminal identities that WindowManager may still reference. Retirement acknowledgement is deferred to a separately reviewed contract. WindowManager consumption remains caller-driven through its existing exact AppInstanceRef lifecycle update boundary.
 
 Exact identity, revision, replay, retention, security, failure and implementation allowlist are frozen in docs/APP_LIFECYCLE_WINDOW_ADAPTER_SCOPE.md.
 

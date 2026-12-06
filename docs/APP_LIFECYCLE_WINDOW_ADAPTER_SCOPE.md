@@ -1,7 +1,7 @@
 # W4.11-D3G0 — App Lifecycle → WindowManager Adapter Scope
 
-**Status:** ACCEPTED — static source/contract review only  
-**Date:** 2026-12-07  
+**Status:** ACCEPTED — static source/contract review only
+**Date:** 2026-12-07
 **Next:** W4.11-D3G1 — bounded App lifecycle owner export and WindowManager adapter
 
 ## 1. Decision
@@ -73,7 +73,7 @@ Add a narrow public immutable export to runtime/graph/application_supervisor.py 
 3. State changes that affect externally visible lifecycle facts advance a strictly monotonic source revision under the Supervisor condition lock. A transition revision is assigned at the same point its state becomes visible.
 4. A bounded event journal (maximum 256 retained events) supports events_since(cursor). Events carry exact AppInstanceRef, typed state, and source revision. No callbacks are invoked while holding the Supervisor lock.
 5. If a cursor is older than retained history, belongs to another owner generation, or has a revision gap, return an explicit GAP/RESET result; the adapter must recover by taking a full immutable snapshot. Never silently skip events.
-6. Snapshot/event extraction is bounded to at most 32 active instances plus at most 256 retained lifecycle records/events. If retained terminal records exceed the declared bound, return explicit BACKPRESSURE/RESET and require owner-side bounded retention policy; never truncate silently.
+6. Total retained lifecycle records are hard-capped at 256 (including terminal instances); active instances remain capped by the existing 1–32 max_instances. D3G1 must reject a new start reservation with explicit BACKPRESSURE when the retained-record cap is reached. It must not silently evict terminal records: WindowManager may still hold windows bound to those exact AppInstanceRefs. Any future retirement/acknowledgement handshake requires its own scope review; D3G1 does not invent one.
 7. Export reads only Supervisor-owned lifecycle metadata. It must not call snapshot(), inspect application.runtime, call _process_rss_kb(), or perform filesystem/process inspection.
 
 FAILED is a lifecycle state even if runtime close is deferred until in-flight work drains. STOPPED is published only after the Supervisor's existing stop/close path reaches that state. Exporting a state does not initiate or accelerate cleanup.
@@ -95,7 +95,7 @@ The D3G1 adapter is a separate pure-software module. It consumes only the narrow
 
 - Full snapshot is authoritative only for the exact Supervisor owner ID/generation and source revision it carries.
 - A source revision must never move backward within one owner generation.
-- Event journal and adapter retained state are bounded; admission at capacity returns explicit backpressure/reset rather than unbounded growth.
+- Event journal and retained lifecycle records (256 total) and adapter state are bounded; admission at capacity returns explicit backpressure/reset rather than unbounded growth. No terminal record is implicitly evicted; a future retirement handshake is separately gated.
 - A restart/owner-generation change requires full snapshot; old events and cursors are STALE.
 - No partial snapshot may be promoted as complete.
 - No cross-owner atomicity is claimed between Supervisor, adapter, WindowManager, Workspace, Shell Composition, or FocusPolicy.
@@ -136,7 +136,7 @@ Do not modify runtime/window_manager_model.py, runtime/window_manager.py, runtim
 - Supervisor export returns immutable detached lifecycle-only data and never touches runtime/diagnostic/process telemetry.
 - Source revision is monotonic across every externally visible state transition, including start success/failure, invoke failure, stop, and close_all.
 - Exact AppInstanceRef includes stable owner identity and generation; owner-generation rotation invalidates old cursors.
-- Event journal bound, terminal retention bound, cursor gap detection, full-snapshot reset and backpressure are tested.
+- Event journal and 256-record total retention bounds, start backpressure at retention capacity, cursor gap detection and full-snapshot reset are tested; no implicit terminal eviction.
 - Multiple instances of one application remain distinct.
 - Exact event replay is idempotent; conflicting, stale, reordered, foreign-owner and malformed events fail closed.
 - FAILED while in-flight work drains and STOPPED only after close path are represented without invented transitions.

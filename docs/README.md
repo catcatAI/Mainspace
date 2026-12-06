@@ -45,3 +45,4 @@
 - `WINDOW_MANAGER_OWNER_INTEGRATION_READINESS.md` — W4.11-D2C canonical owner readiness matrix, missing service implementations and integration dependency order.
 - `SPATIAL_OWNER_CONTRACT_EXTRACTION_SCOPE.md` — W4.11-D3A0 shared identity/projection type extraction, import direction, compatibility and exact D3A1 allowlist.
 - `SPATIAL_OWNER_CONTRACTS.md` — W4.11-D3A1 neutral `spatial/1` immutable identity/projection values and canonical owner boundaries.
+- `WORKSPACE_SERVICE_SCOPE.md` — W4.11-D3B0 canonical Workspace ownership, bounded create/select/reorder scope and close/delete exclusion.

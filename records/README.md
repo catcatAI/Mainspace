@@ -151,3 +151,5 @@
 - `W4_11_D3A0_SPATIAL_OWNER_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D3A0 neutral spatial contract extraction scope、type set、import direction、compatibility 與 D3A1 source/test allowlist。
 
 - `W4_11_D3A1_SPATIAL_OWNER_CONTRACTS_ACCEPTANCE_2026-12-06.md`：W4.11-D3A1 `spatial/1` shared contract extraction、compatibility import identity、12 tests、139 combined regression 與安全界線。
+
+- `W4_11_D3B0_WORKSPACE_SERVICE_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D3B0 Workspace owner scope、WindowManager membership separation、close/delete membership-drain prerequisite 與 D3B1 allowlist。

@@ -348,3 +348,14 @@ def test_restore_falls_back_to_safe_anchor_when_previous_window_disappears():
     assert result.outcome == FocusOutcomeKind.PREEMPTED
     assert policy.snapshot().current_target == anchor
     assert policy.snapshot().restoration_tokens == ()
+
+
+def test_snapshot_exports_exact_window_manager_source_provenance():
+    state, scope, policy, window, anchor, panel = fixtures()
+    snapshot = policy.snapshot()
+    assert snapshot.window_manager_owner == state.window_owner
+    assert snapshot.window_manager_generation == state.window_owner_generation
+    assert snapshot.window_manager_source_revision == state.revision
+    updated = replace(state, revision=state.revision + 1)
+    policy.update_inputs(wm_state=updated, scope=scope)
+    assert policy.snapshot().window_manager_source_revision == updated.revision

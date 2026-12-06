@@ -55,6 +55,9 @@ class FocusPolicySnapshot:
     scope_revision: int
     receipts: tuple[FocusPolicyReceipt, ...]
     restoration_tokens: tuple[FocusRestorationToken, ...]
+    window_manager_owner: str
+    window_manager_generation: int
+    window_manager_source_revision: int
 
 
 class FocusPolicy:
@@ -143,6 +146,7 @@ class FocusPolicy:
                 self._owner_id, self._generation, self._revision, self._current_target,
                 self._scope.owner_id, self._scope.owner_generation, self._scope.revision,
                 tuple(self._receipts), tuple(self._restoration_tokens),
+                self._wm_state.window_owner, self._wm_state.window_owner_generation, self._wm_state.revision,
             )
 
     def update_inputs(self, *, wm_state: WindowManagerState, scope: FocusScopeSnapshot) -> FocusPolicySnapshot:

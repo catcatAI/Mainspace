@@ -587,3 +587,86 @@ __all__ = [
     "WindowProjectionAck", "WindowProjectionOutcome", "WindowRef", "WindowVisibility",
     "WorkspaceRef", "WorkspaceSelectionRequest",
 ]
+
+
+# Generic interaction geometry contracts; authority and hit-test algorithm live elsewhere.
+class InteractionTargetKind(str, Enum):
+    WINDOW = "window"
+    SHELL_SURFACE = "shell_surface"
+    COMPOSER_REGION = "composer_region"
+
+
+@dataclass(frozen=True, slots=True)
+class InteractionTargetRef:
+    owner_id: str
+    target_id: str
+    generation: int
+    kind: InteractionTargetKind
+
+    def __post_init__(self) -> None:
+        _required(self.owner_id, "interaction target owner")
+        _required(self.target_id, "interaction target id")
+        _positive_generation(self.generation, "interaction target generation")
+        if not isinstance(self.kind, InteractionTargetKind):
+            raise SpatialContractError("interaction target kind must be typed")
+
+
+class HitTestOutcome(str, Enum):
+    HIT = "hit"
+    NO_TARGET = "no_target"
+    DEFERRED = "deferred"
+    STALE = "stale"
+
+
+@dataclass(frozen=True, slots=True)
+class InteractionSceneSnapshot:
+    owner_id: str
+    owner_generation: int
+    revision: int
+    policy_revision: int
+    shell_transaction: ShellCompositionTransactionRef
+    display_mapping: DisplayMappingRef
+
+    def __post_init__(self) -> None:
+        _required(self.owner_id, "interaction scene owner")
+        _positive_generation(self.owner_generation, "interaction scene generation")
+        if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
+            raise SpatialContractError("interaction scene revision must be non-negative")
+        _positive_generation(self.policy_revision, "interaction scene policy revision")
+        if not isinstance(self.shell_transaction, ShellCompositionTransactionRef):
+            raise SpatialContractError("scene requires exact Shell composition transaction")
+        if self.display_mapping != self.shell_transaction.display_mapping:
+            raise SpatialContractError("scene mapping must match exact Shell transaction mapping")
+
+
+@dataclass(frozen=True, slots=True)
+class HitTestResult:
+    scene: InteractionSceneSnapshot
+    outcome: HitTestOutcome
+    target: InteractionTargetRef | None
+    display_mapping: DisplayMappingRef
+    coordinate_space: str
+    x: float
+    y: float
+    modality: str
+    reason: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.scene, InteractionSceneSnapshot):
+            raise SpatialContractError("hit-test result requires exact scene snapshot")
+        if not isinstance(self.outcome, HitTestOutcome):
+            raise SpatialContractError("hit-test outcome must be typed")
+        if self.display_mapping != self.scene.display_mapping:
+            raise SpatialContractError("hit-test mapping differs from scene mapping")
+        _required(self.coordinate_space, "hit-test coordinate space")
+        _required(self.modality, "hit-test modality")
+        _required(self.reason, "hit-test reason")
+        values = (self.x, self.y)
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+               or abs(v) > 1_000_000_000 for v in values):
+            raise SpatialContractError("hit-test point must be finite and bounded")
+        if self.outcome == HitTestOutcome.HIT:
+            if not isinstance(self.target, InteractionTargetRef):
+                raise SpatialContractError("HIT result requires a typed target")
+        elif self.target is not None:
+            raise SpatialContractError("non-HIT result cannot carry a target")

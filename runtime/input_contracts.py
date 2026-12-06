@@ -396,3 +396,304 @@ class StreamCancellation:
         if not isinstance(self.reason, CancellationReason):
             raise InputContractError("cancellation reason must be typed")
         _positive(self.ingress_sequence, "cancellation ingress sequence")
+
+# input/2: additive versioned envelopes. The input/1 values above remain frozen.
+INPUT_CONTRACT_VERSION_V2 = "input/2"
+MAX_BASELINE_ITEMS = 256
+
+
+@dataclass(frozen=True, slots=True)
+class SeatRef:
+    owner_id: str
+    seat_id: str
+    generation: int
+
+    def __post_init__(self) -> None:
+        _text(self.owner_id, "seat owner")
+        _text(self.seat_id, "seat id")
+        _positive(self.generation, "seat generation")
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerRevisionStamp:
+    owner_id: str
+    generation: int
+    revision: int
+
+    def __post_init__(self) -> None:
+        _text(self.owner_id, "provenance owner")
+        _positive(self.generation, "provenance generation")
+        _nonnegative(self.revision, "provenance revision")
+
+
+@dataclass(frozen=True, slots=True)
+class InputDecisionProvenance:
+    decision: OwnerRevisionStamp
+    window_manager: OwnerRevisionStamp
+    shell_owner_id: str
+    shell_generation: int
+    shell_transaction: object
+    focus_policy: OwnerRevisionStamp
+    focus_window_manager: OwnerRevisionStamp
+    focus_scope: OwnerRevisionStamp
+    display_mapping: DisplayMappingRef
+    display_owner_generation: int
+    display_revision: int
+    display_source: OwnerRevisionStamp
+    interaction_scene: OwnerRevisionStamp
+    provider: OwnerRevisionStamp
+    device: OwnerRevisionStamp
+    seat: OwnerRevisionStamp
+    provider_id: str
+    device_id: str
+    seat_id: str
+    source_sequence: int
+    interaction_scene_transaction_sequence: int
+    hit_test_policy_revision: int
+
+    def __post_init__(self) -> None:
+        from runtime.spatial_contracts import ShellCompositionTransactionRef
+        for name, value in (("decision", self.decision), ("WindowManager", self.window_manager),
+                            ("FocusPolicy", self.focus_policy),
+                            ("FocusPolicy consumed WindowManager", self.focus_window_manager),
+                            ("Focus scope", self.focus_scope), ("Display source", self.display_source),
+                            ("Interaction scene", self.interaction_scene), ("Provider", self.provider),
+                            ("Device", self.device), ("Seat", self.seat)):
+            if not isinstance(value, OwnerRevisionStamp):
+                raise InputContractError(f"{name} provenance must be OwnerRevisionStamp")
+        _text(self.shell_owner_id, "Shell owner")
+        _positive(self.shell_generation, "Shell generation")
+        if not isinstance(self.shell_transaction, ShellCompositionTransactionRef):
+            raise InputContractError("shell_transaction must be an exact ShellCompositionTransactionRef")
+        tx = self.shell_transaction
+        if (tx.shell_owner != self.shell_owner_id or tx.shell_owner_generation != self.shell_generation
+                or (tx.window_owner, tx.window_owner_generation, tx.source_revision) !=
+                   (self.window_manager.owner_id, self.window_manager.generation, self.window_manager.revision)):
+            raise InputContractError("Shell transaction and WindowManager provenance disagree")
+        if self.focus_window_manager != self.window_manager:
+            raise InputContractError("FocusPolicy consumed WindowManager provenance is incoherent")
+        if (self.focus_scope.owner_id != self.shell_owner_id or
+                self.focus_scope.generation != self.shell_generation):
+            raise InputContractError("FocusPolicy scope provenance must bind the Shell owner generation")
+        if (not isinstance(self.display_mapping, DisplayMappingRef) or
+                self.display_mapping != tx.display_mapping or
+                self.display_owner_generation != tx.display_mapping_owner_generation or
+                self.display_revision != tx.display_mapping_revision):
+            raise InputContractError("DisplayMapping provenance disagrees with Shell transaction")
+        _positive(self.display_owner_generation, "DisplayMapping owner generation")
+        _nonnegative(self.display_revision, "DisplayMapping revision")
+        _text(self.provider_id, "provenance provider id")
+        _text(self.device_id, "provenance device id")
+        _text(self.seat_id, "provenance seat id")
+        _positive(self.source_sequence, "provenance source sequence")
+        _positive(self.interaction_scene_transaction_sequence, "interaction scene Shell transaction sequence")
+        if self.interaction_scene_transaction_sequence != tx.transaction_sequence:
+            raise InputContractError("interaction scene was not built from the exact Shell transaction")
+        _positive(self.hit_test_policy_revision, "hit-test policy revision")
+        if self.interaction_scene.revision < 0:
+            raise InputContractError("interaction scene revision must be non-negative")
+
+
+@dataclass(frozen=True, slots=True)
+class InputEventEnvelopeV2:
+    event: InputEvent
+    seat: SeatRef
+    provenance: InputDecisionProvenance
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.event, InputEvent):
+            raise InputContractError("v2 envelope wraps an unchanged input/1 InputEvent")
+        if not isinstance(self.seat, SeatRef) or not isinstance(self.provenance, InputDecisionProvenance):
+            raise InputContractError("v2 envelope requires typed SeatRef and provenance")
+        if self.event.device.seat_id != self.seat.seat_id:
+            raise InputContractError("DeviceRef seat_id does not match exact SeatRef")
+        p, d, seat = self.provenance.provider, self.provenance.device, self.provenance.seat
+        if (p.owner_id, p.generation) != (self.event.provider.owner_id, self.event.provider.generation):
+            raise InputContractError("provider generation differs from event provenance")
+        if (d.owner_id, d.generation) != (self.event.device.device_id, self.event.device.generation):
+            raise InputContractError("device generation differs from event provenance")
+        if (seat.owner_id, seat.generation) != (self.seat.owner_id, self.seat.generation):
+            raise InputContractError("seat generation differs from event provenance")
+        if (self.provenance.provider_id, self.provenance.device_id, self.provenance.seat_id, self.provenance.source_sequence) != (
+                self.event.provider.provider_id, self.event.device.device_id, self.seat.seat_id, self.event.sequence):
+            raise InputContractError("provider/device/seat identity or event sequence differs from provenance")
+        if (self.provenance.interaction_scene.owner_id == "" or
+                self.provenance.display_mapping != self.event.mapping and self.event.mapping is not None):
+            raise InputContractError("event mapping and decision provenance disagree")
+
+
+class RoutingOutcomeV2(str, Enum):
+    ACCEPTED = "accepted"
+    NEUTRAL = "neutral"
+    DEFERRED = "deferred"
+    STALE = "stale"
+    REJECTED = "rejected"
+
+
+@dataclass(frozen=True, slots=True)
+class InputRoutingDecisionV2:
+    event_id: str
+    event_sequence: int
+    provider_id: str
+    device_id: str
+    provider_generation: int
+    device_generation: int
+    seat: SeatRef
+    provenance: InputDecisionProvenance
+    outcome: RoutingOutcomeV2
+    target: object | None
+    reason: str
+
+    def __post_init__(self) -> None:
+        _text(self.event_id, "decision event id")
+        _positive(self.event_sequence, "decision event sequence")
+        _text(self.provider_id, "decision provider id")
+        _text(self.device_id, "decision device id")
+        _positive(self.provider_generation, "decision provider generation")
+        _positive(self.device_generation, "decision device generation")
+        if not isinstance(self.seat, SeatRef) or not isinstance(self.provenance, InputDecisionProvenance):
+            raise InputContractError("decision requires typed seat and provenance")
+        if (self.provenance.seat.owner_id, self.provenance.seat.generation) != (self.seat.owner_id, self.seat.generation):
+            raise InputContractError("decision seat generation differs from provenance")
+        if (self.provenance.provider_id, self.provenance.device_id, self.provenance.seat_id,
+                self.provenance.source_sequence, self.provenance.provider.generation,
+                self.provenance.device.generation) != (self.provider_id, self.device_id, self.seat.seat_id,
+                self.event_sequence, self.provider_generation, self.device_generation):
+            raise InputContractError("decision event identity/generations differ from provenance")
+        if not isinstance(self.outcome, RoutingOutcomeV2):
+            raise InputContractError("decision outcome must be typed")
+        _text(self.reason, "decision reason")
+        if self.outcome != RoutingOutcomeV2.ACCEPTED and self.target is not None:
+            raise InputContractError("non-accepted decisions must not carry a target")
+        if self.target is not None:
+            from runtime.spatial_contracts import InteractionTargetRef
+            if not isinstance(self.target, InteractionTargetRef):
+                raise InputContractError("accepted target must be InteractionTargetRef")
+
+
+class ResyncReason(str, Enum):
+    SYN_DROPPED = "syn_dropped"
+    PROVIDER_PAUSE = "provider_pause"
+    PROVIDER_REVOKE = "provider_revoke"
+    TRANSPORT_GAP = "transport_gap"
+    DEVICE_RECOVERY = "device_recovery"
+
+
+class BaselineValidity(str, Enum):
+    COMPLETE = "complete"
+    UNKNOWN = "unknown"
+
+
+class InputCancellationReasonV2(str, Enum):
+    UPSTREAM_STATE_LOSS = "upstream_state_loss"
+    DEVICE_DISCONNECTED = "device_disconnected"
+    DEVICE_REPLACED = "device_replaced"
+    OWNER_LOST = "owner_lost"
+    MAPPING_CHANGED = "mapping_changed"
+    MODAL_PREEMPTION = "modal_preemption"
+    OS_CRITICAL = "os_critical"
+    EXPLICIT = "explicit"
+    SHUTDOWN = "shutdown"
+
+
+@dataclass(frozen=True, slots=True)
+class ModalityBaseline:
+    modality: InputModality
+    validity: BaselineValidity
+    active_items: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.modality, InputModality) or not isinstance(self.validity, BaselineValidity):
+            raise InputContractError("baseline modality and validity must be typed")
+        if not isinstance(self.active_items, tuple) or len(self.active_items) > MAX_BASELINE_ITEMS:
+            raise InputContractError("baseline active_items must be a bounded immutable tuple")
+        for item in self.active_items:
+            _text(item, "baseline item", 128)
+        if len(set(self.active_items)) != len(self.active_items):
+            raise InputContractError("baseline active_items contains duplicates")
+        if self.validity == BaselineValidity.UNKNOWN and self.active_items:
+            raise InputContractError("UNKNOWN baseline cannot claim active items")
+
+
+@dataclass(frozen=True, slots=True)
+class InputStateResync:
+    provider: ProviderRef
+    device: DeviceRef
+    seat: SeatRef
+    clock_domain_id: str
+    lost_sequence_start: int
+    lost_sequence_end: int
+    snapshot_revision: int
+    reason: ResyncReason
+    baselines: tuple[ModalityBaseline, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.provider, ProviderRef) or not isinstance(self.device, DeviceRef):
+            raise InputContractError("resync requires typed provider and device")
+        if self.provider != self.device.provider:
+            raise InputContractError("resync provider does not match device provider")
+        if not isinstance(self.seat, SeatRef) or self.device.seat_id != self.seat.seat_id:
+            raise InputContractError("resync seat does not match device seat identity")
+        _text(self.clock_domain_id, "resync clock domain id")
+        _positive(self.lost_sequence_start, "lost sequence start")
+        _positive(self.lost_sequence_end, "lost sequence end")
+        if self.lost_sequence_end < self.lost_sequence_start:
+            raise InputContractError("lost sequence interval is reversed")
+        _nonnegative(self.snapshot_revision, "resync snapshot revision")
+        if not isinstance(self.reason, ResyncReason):
+            raise InputContractError("resync reason must be typed")
+        if not isinstance(self.baselines, tuple) or len(self.baselines) > len(InputModality):
+            raise InputContractError("resync baselines must be a bounded immutable tuple")
+        if any(not isinstance(x, ModalityBaseline) for x in self.baselines):
+            raise InputContractError("resync baselines must contain ModalityBaseline")
+        if len({x.modality for x in self.baselines}) != len(self.baselines):
+            raise InputContractError("resync baselines contain duplicate modalities")
+        if any(x.modality not in {InputModality.KEYBOARD, InputModality.POINTER, InputModality.TOUCH}
+               for x in self.baselines):
+            raise InputContractError("resync baseline supports only keyboard, pointer buttons and touch contacts")
+
+
+class ResyncReceiptStatus(str, Enum):
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    STALE = "stale"
+    DEFERRED = "deferred"
+
+
+@dataclass(frozen=True, slots=True)
+class InputStateResyncReceipt:
+    provider_generation: int
+    device_generation: int
+    seat_generation: int
+    snapshot_revision: int
+    status: ResyncReceiptStatus
+    stream_fence_generation: int
+    reason: str
+
+    def __post_init__(self) -> None:
+        for name, value in (("provider generation", self.provider_generation),
+                            ("device generation", self.device_generation),
+                            ("seat generation", self.seat_generation),
+                            ("stream fence generation", self.stream_fence_generation)):
+            _positive(value, name)
+        _nonnegative(self.snapshot_revision, "resync receipt snapshot revision")
+        if not isinstance(self.status, ResyncReceiptStatus):
+            raise InputContractError("resync receipt status must be typed")
+        _text(self.reason, "resync receipt reason")
+
+
+@dataclass(frozen=True, slots=True)
+class InputStreamCancellationV2:
+    stream: InputStreamRef
+    seat: SeatRef
+    reason: InputCancellationReasonV2
+    ingress_sequence: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.stream, InputStreamRef) or not isinstance(self.seat, SeatRef):
+            raise InputContractError("v2 cancellation requires typed stream and seat")
+        if self.stream.device.seat_id != self.seat.seat_id:
+            raise InputContractError("cancellation seat does not match stream device")
+        if not isinstance(self.reason, InputCancellationReasonV2):
+            raise InputContractError("v2 cancellation reason must be typed")
+        _positive(self.ingress_sequence, "v2 cancellation ingress sequence")

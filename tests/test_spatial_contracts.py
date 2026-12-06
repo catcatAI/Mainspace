@@ -454,3 +454,26 @@ def test_shell_composition_outcome_values_are_stable():
     assert [item.value for item in shared.ShellCompositionOutcome] == [
         "committed", "duplicate", "rejected", "stale", "unavailable", "backpressure",
     ]
+
+
+def test_generic_interaction_target_and_hit_test_results_are_typed_and_fail_closed():
+    from runtime.spatial_contracts import (
+        DisplayMappingRef, HitTestOutcome, HitTestResult, InteractionSceneSnapshot,
+        InteractionTargetKind, InteractionTargetRef, ShellCompositionTransactionRef,
+    )
+    mapping = DisplayMappingRef("display", "d0", 1)
+    tx = ShellCompositionTransactionRef(
+        "shell-composition/1", "tx-hit", 1, "idem-hit", "b" * 64,
+        "shell", 2, "wm", 3, 8, mapping, 4, 5, None, 6, 7,
+    )
+    scene = InteractionSceneSnapshot("scene", 1, 4, 2, tx, mapping)
+    target = InteractionTargetRef("composer", "region-1", 1, InteractionTargetKind.COMPOSER_REGION)
+    hit = HitTestResult(scene, HitTestOutcome.HIT, target, mapping,
+                        "display_logical", 10, 20, "pointer", "topmost eligible target")
+    assert hit.target is target
+    miss = HitTestResult(scene, HitTestOutcome.NO_TARGET, None, mapping,
+                         "display_logical", 10, 20, "pointer", "outside input region")
+    assert miss.target is None
+    with pytest.raises(shared.SpatialContractError):
+        HitTestResult(scene, HitTestOutcome.STALE, target, mapping,
+                      "display_logical", 10, 20, "pointer", "stale scene")

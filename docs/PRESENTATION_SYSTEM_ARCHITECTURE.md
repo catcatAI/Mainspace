@@ -293,3 +293,26 @@ Scene compilation preserves each node's immutable semantic node and optional val
 ## Frame/resource lease handoff (P6b.6.4)
 
 The in-process PresentationSupervisor can coordinate an optional PresentationAssetPreparer. Candidate frames receive isolated generation-scoped asset lease identities so their admission does not fence the currently visible frame. Pending/backpressured/stale candidates cannot replace last-known-good. Only fully READY candidates can commit; READY_WITH_FALLBACK is rejected while preserving last-known-good and recording fallback diagnostics. Promotion publishes the replacement frame and its immutable prepared-resource view before releasing the old active lease set. Coalesced candidates, STATIC policy, app stall/failure and explicit close release only the candidate resources they own; active resources remain pinned until replacement or close. Asset fallback diagnostics remain attached to app presentation state. This is a lifecycle/ownership model only: it does not render or scan out pixels, provide GPU fences, or guarantee physical monitor continuity.
+
+
+## Bounded P6b integration acceptance (P6b.6.5)
+
+The CPU/in-memory integration matrix exercised 1,200 sequential frame generations, 1,000 candidate coalesces, running-candidate cancellation, cross-application shared AssetKey ownership, partial-admission rollback and handoff of the active immutable prepared-asset mapping into `SoftwareRasterizer.render_scene()`. The selected 12-file regression matrix passed 239 tests. Logical steady-state accounting remained one active lease/job/scene slot after commit and returned to zero on application close. This is coordinator accounting under deterministic fake workers, not process RSS/native allocator or concurrent execution evidence. No native codec/font, GPU/display/driver/kernel/VM/hardware integration is claimed. W4.9 P6b CPU/in-memory reference work is closed; Theme/Design System work is sequenced separately under W4.10.
+
+
+## W4.10 Theme / Design Token schema and resolver (2026-12-06)
+
+`docs/THEME_DESIGN_TOKEN_CONTRACT.md` specifies the first Theme manifest/token contract: immutable theme/token identity and versions, semantic roles, bounded typed values, explicit color-space/alpha semantics, logical-pixel typography/geometry, exact AssetManifest references, fallback policy and authority boundaries.
+
+A2 adds `runtime/theme.py` as a pure-data/in-memory implementation: bounded canonical JSON parsing, strict schema/value validation, required-feature/runtime-contract checks, fallback type/role/cycle/depth validation, and immutable `ResolvedThemeSnapshot`. Its selected suite is `tests/test_theme.py` (31 passed). It does not load CAS assets, integrate a native font engine, adapt SceneNode/DrawCommand, install/switch themes, or render a preview. Color/Typography/Geometry adapters remain W4.10-A3; motion/state semantics remain A4; CPU preview and last-known-good theme replacement remain A5.
+
+The separate W4.10b proposal defines ordinary-user, expert and engineer entry layers with matching documentation entrypoints. These layers alter progressive disclosure and information density only; they do not grant capabilities or change trust, permissions, focus, process/resource priority or system recovery ownership.
+
+
+W4.10-A3 adds `runtime/theme_adapters.py`: semantic color tokens project through `ColorTransformService` to the existing sRGB/straight RGBA8 `SceneNode` contract; typography tokens resolve exact font identities through an injected provider and create the existing `TextRun`; geometry tokens remain `logical_px` and adapt to `Rect` without device-scale inference. The explicit selected regression suite (Theme resolver/adapters, color, text shaping, SceneGraph/clipping) passed 117 tests. Legacy constructors remain unchanged. See `records/W4_10_A3_THEME_TOKEN_ADAPTERS_ACCEPTANCE_2026-12-06.md`.
+
+
+W4.10-A4 adds deterministic, bounded Theme motion/state semantics. `ThemeMotionAdapter` resolves normal motion or explicit Reduced Motion (`instant`, `static`, bounded `fade`) into a data-only plan; it does not schedule animation. `state-v1` covers focus, selected, pressed, disabled, loading, warning, error, recovery and OS-owned-critical. Each state carries a localization/accessibility label key, non-color cue(s), severity and announce policy. `ThemeStateAdapter` describes presentation semantics only; it cannot establish actual focus, trust or OS ownership. The selected seven-file regression matrix passed 144 tests. See `records/W4_10_A4_MOTION_AND_STATE_SEMANTICS_ACCEPTANCE_2026-12-06.md`.
+
+
+W4.10-A5 adds `runtime/theme_preview.py`, a bounded CPU/in-memory preview harness. It resolves Theme color/state/motion adapters into a fixed SceneGraph and uses the existing SoftwareRasterizer for deterministic light/dark/high-contrast fixtures. Reduced Motion must not change preview geometry/pixels. Existing PresentationSupervisor tests cover immutable theme-version frame promotion and stale/backpressure/LKG behavior. A ten-file explicit regression matrix passed 209 tests. Fake font-provider/shaper tests cover exact identity and advance overflow metrics only; no actual glyph rasterization, wrapping, native font/assets, UI accessibility, WindowManager, GPU/display or hardware is included. See `records/W4_10_A5_CPU_THEME_PREVIEW_ACCEPTANCE_2026-12-06.md`.

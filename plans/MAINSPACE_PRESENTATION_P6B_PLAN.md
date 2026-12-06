@@ -1,7 +1,7 @@
 # Mainspace Presentation P6b — Scene clipping, assets, text and color
 
 **Workstream:** W4.9 / P6b  
-**Status:** P6b.0–P6b.6.4 ACCEPTED; NEXT P6b.6.5 bounded integration acceptance
+**Status:** P6b.0–P6b.6.5 ACCEPTED; W4.9 P6b CPU/in-memory integration closed
 **Safety:** CPU-only reference implementation; fake/in-memory providers; no display/GPU/device/kernel/hardware access.
 
 ## Objective
@@ -126,10 +126,13 @@ See `research/PRESENTATION_P6B_BOUNDARY_AUDIT_2026-12-06.md`.
 - No compositor/display/GPU fence/scanout guarantee, native codec/font, thread, kernel, VM or hardware integration. Asset fallback metadata is retained but not yet rasterized as placeholder surfaces.
 - See `records/PRESENTATION_P6B_6_4_FRAME_RESOURCE_LEASE_HANDOFF_2026-12-06.md`.
 
-### P6b.6.5 — Bounded integration acceptance (NEXT)
+### P6b.6.5 — Bounded integration acceptance (ACCEPTED)
 
-- Run the explicit pure/in-memory regression matrix and record resource ceilings and state transitions.
-- No `tmp_path` broad suites, native codec/font engine, display/GPU/driver/kernel/VM/hardware tests.
+- Added 1,200 sequential frame replacements (beyond the default 1,024 scene-slot ceiling), 1,000 candidate coalesces, running-candidate cancellation, cross-application shared-asset ownership, partial-admission atomic rollback and active prepared-asset → SoftwareRasterizer handoff.
+- In steady state after commit: one active lease/job/scene slot, zero queued/inflight work, zero encoded reservation and 8 decoded bytes for the deterministic 2×1 fixture. During handoff no more than two leases/jobs/scopes. Application close returns all coordinator counters to zero.
+- **239 selected pure/in-memory Presentation/P6b tests passed in 0.44s** across glyph/text/raster/scene/clipping/supervisor/asset pipeline/assets/color/resource budget/async. `py_compile` and `git diff --check` passed.
+- Logical coordinator counters are not process RSS or native allocator measurements. Fake worker/decoder only; no concurrent-thread, native codec/font, display/GPU/driver/kernel/VM/hardware tests. Fallback diagnostics are retained but placeholder rendering remains deferred.
+- W4.9 P6b CPU/in-memory integration is closed within these limits. See `records/PRESENTATION_P6B_6_5_BOUNDED_INTEGRATION_ACCEPTANCE_2026-12-06.md`.
 
 ## Cross-cutting invariants
 
@@ -137,4 +140,4 @@ See `research/PRESENTATION_P6B_BOUNDARY_AUDIT_2026-12-06.md`.
 - Preserve last-known-good frame/state under app stalls and asset failures.
 - No unbounded queues, caches, decoded surfaces, font fallback loops or async task accumulation.
 - No hidden decoder I/O, filesystem paths, network access, device handles or native driver calls.
-- Every implementation slice updates this plan, `docs/PRESENTATION_SYSTEM_ARCHITECTURE.md`, `PROJECT_STATUS.md` and an acceptance record.
+- Every implementation slice updates this plan, `docs/PRESENTATION_SYSTEM_ARCHITECTURE.md`, `PROJECT_STATUS.md` and an acceptance record. Next global workstream: W4.10 Theme / Design System; see `plans/MAINSPACE_THEME_DESIGN_SYSTEM_PLAN.md` (A0 static boundary audit).

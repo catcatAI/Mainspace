@@ -1,9 +1,9 @@
 # Mainspace Window Manager — 專項計畫
 
-**Work package:** W4.11  
-**Status:** W4.11-A ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 runtime scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (9 tests); W4.11-D3B0 Workspace service owner scope review NEXT  
-**Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`  
-**Prerequisites:** W4.10a A1/B/C/D/E/F/G/H/I semantic contracts and accepted integrated gate  
+**Work package:** W4.11
+**Status:** W4.11-A ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 runtime scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (12 tests); W4.11-D3B0 Workspace service owner scope review NEXT
+**Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`
+**Prerequisites:** W4.10a A1/B/C/D/E/F/G/H/I semantic contracts and accepted integrated gate
 **Safety:** A-grade daily-host protection remains absolute; no device/kernel/VM/Guest/hardware work in this plan.
 
 ## 1. Goal
@@ -81,7 +81,7 @@ Exact pure-software source/test allowlist, type set, import direction, compatibi
 
 ### W4.11-D3A1 — Shared spatial owner-contract extraction (ACCEPTED)
 
-Implemented `runtime/spatial_contracts.py` (`spatial/1`) and compatibility re-exports across WindowManager model/runtime/G2 replay. Nine new shared-contract tests; G1/D1 71, G2 27, D2B 29; combined explicit regression 136 passed. Canonical mutable owners remain separate. Evidence: `docs/SPATIAL_OWNER_CONTRACTS.md` and `records/W4_11_D3A1_SPATIAL_OWNER_CONTRACTS_ACCEPTANCE_2026-12-06.md`.
+Implemented `runtime/spatial_contracts.py` (`spatial/1`) and compatibility re-exports across WindowManager model/runtime/G2 replay. Twelve shared-contract tests; G1/D1 71, G2 27, D2B 29; combined explicit regression 139 passed. Canonical mutable owners remain separate. Evidence: `docs/SPATIAL_OWNER_CONTRACTS.md` and `records/W4_11_D3A1_SPATIAL_OWNER_CONTRACTS_ACCEPTANCE_2026-12-06.md`.
 
 ### W4.11-D3B0 — Workspace service owner scope review (NEXT)
 

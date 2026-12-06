@@ -12,7 +12,7 @@
 - `runtime/window_manager_model.py` imports and re-exports the shared types; `ModelError` remains a compatibility alias of `SpatialContractError`.
 - `runtime/window_manager.py` imports and re-exports WindowProjection values from the neutral module.
 - `runtime/window_manager_replay.py` uses shared WindowProjectionAck/Outcome values; `ShellProjection` and `ShellCompositionOutcomeKind` remain compatibility aliases for the fake-owner harness.
-- New `tests/test_spatial_contracts.py` verifies exact class identity across import paths, positional constructor compatibility, enum values, frozen behavior and error alias.
+- New `tests/test_spatial_contracts.py` verifies exact class identity across import paths, positional constructor compatibility, enum values, frozen behavior, error alias, standard-library-only imports, unique shared type definitions and legacy projection validation behavior.
 - New `docs/SPATIAL_OWNER_CONTRACTS.md` explains the neutral shared value contract and ownership boundaries.
 
 ## 2. Test evidence
@@ -29,11 +29,11 @@ python3 -m pytest -q tests/test_spatial_contracts.py tests/test_window_manager_m
 
 Results:
 
-- Spatial contract tests: **9 passed in 0.04s**.
+- Spatial contract tests: **12 passed**.
 - G1/D1 model: **71 passed in 0.06s**.
 - G2 fake-owner replay: **27 passed in 0.05s**.
 - D2B runtime façade: **29 passed in 0.05s**.
-- Combined explicit regression: **136 passed in 0.14s**.
+- Combined explicit regression: **139 passed**.
 
 ## 3. Static checks
 

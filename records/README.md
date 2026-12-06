@@ -150,4 +150,4 @@
 
 - `W4_11_D3A0_SPATIAL_OWNER_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D3A0 neutral spatial contract extraction scope、type set、import direction、compatibility 與 D3A1 source/test allowlist。
 
-- `W4_11_D3A1_SPATIAL_OWNER_CONTRACTS_ACCEPTANCE_2026-12-06.md`：W4.11-D3A1 `spatial/1` shared contract extraction、compatibility import identity、9 tests、136 combined regression 與安全界線。
+- `W4_11_D3A1_SPATIAL_OWNER_CONTRACTS_ACCEPTANCE_2026-12-06.md`：W4.11-D3A1 `spatial/1` shared contract extraction、compatibility import identity、12 tests、139 combined regression 與安全界線。

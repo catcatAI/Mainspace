@@ -1,0 +1,77 @@
+# Mainspace Presentation P6b — Scene clipping, assets, text and color
+
+**Workstream:** W4.9 / P6b  
+**Status:** P6b.0–P6b.3.1 ACCEPTED; NEXT P6b.4 text/font shaping boundary  
+**Safety:** CPU-only reference implementation; fake/in-memory providers; no display/GPU/device/kernel/hardware access.
+
+## Objective
+
+Extend the existing P6a CPU reference presentation pipeline without weakening its bounded-work, deterministic-output and failure-visible contracts. P6b adds inherited scene clipping, a bounded decoder boundary, asynchronous asset lifecycle/fallback, text shaping contracts and color management interfaces.
+
+## P6b.0 — Existing boundary audit (ACCEPTED)
+
+See `research/PRESENTATION_P6B_BOUNDARY_AUDIT_2026-12-06.md`.
+
+## P6b.1 — Inherited scene clipping (ACCEPTED)
+
+- Add `SceneNode.clip_children: bool = False`; default preserves existing overflow behavior.
+- Append `DrawCommand.clip: Rect | None` without changing existing positional fields.
+- During DFS compile, carry inherited clip; when a node clips children, intersect the current clip with its absolute bounds.
+- Empty intersection prunes that clipped subtree; never construct a zero-area `Rect`.
+- A node's own draw command is clipped only by ancestor clips; `clip_children` affects descendants, not the node itself.
+- Pass `DrawCommand.clip` through `SoftwareRasterizer.render_scene()` into the existing `RasterCommand.clip` path.
+- Tests: nested intersection, siblings, overflow opt-out, empty subtree, opacity/visibility interaction, surface edge and deterministic output.
+- Implemented in `runtime/scene.py` and `runtime/rasterizer.py`; `SceneNode.clip_children` defaults to `False`, preserving prior overflow behavior.
+- Acceptance: **79 selected pure/in-memory Presentation tests passed** across `test_scene_clipping.py`, `test_scene.py`, `test_rasterizer.py`, `test_assets.py`, `test_presentation.py` and `test_presentation_supervisor.py`. No tmp_path/filesystem/device tests. See `records/W4_9_P6B_1_INHERITED_SCENE_CLIPPING_2026-12-06.md`.
+
+## P6b.2 — Bounded decoder contract (ACCEPTED)
+
+- Define immutable decode request/result types and an injected `AssetDecoder` protocol.
+- Limits: encoded bytes, decoded width/height, decoded pixels, decoded RGBA bytes, frames and metadata.
+- Validate decoder output type, dimensions, exact byte count, pixel format and manifest dimension claims before cache insertion.
+- Use deterministic fake decoders only; no third-party/native codecs in this slice.
+- Acceptance: **27 selected asset/decode tests passed**; selected compile/diff checks passed. See `records/PRESENTATION_P6B_2_BOUNDED_ASSET_DECODER_CONTRACT_2026-12-06.md`.
+
+## P6b.3.0 — Async asset lifecycle and explicit fallback contract (ACCEPTED — design)
+
+- Defined `AssetKey`, request leases, scene generation fencing, shared-work coalescing, cancellation/refcount, bounded job/byte/step limits, `ResourceBudget` tick consumption, explicit outcome/fallback states and last-known-good continuity.
+- Defined a nonblocking injected worker `start/step/cancel` protocol. The deterministic coordinator owns state mutation; no thread/native codec is included.
+- Required a pure `AssetDecodeService.validate_manifest()` / `validate_decoded()` path so async completion can be validated without calling synchronous decode on the pump.
+- Contract: `docs/ASYNC_ASSET_LIFECYCLE_CONTRACT.md`.
+
+## P6b.3.1 — Deterministic asynchronous asset coordinator (ACCEPTED)
+
+- Implement bounded queue/lease/generation/coalescing/worker-step/pump/outcome/fallback contracts using fake workers only.
+- Preserve synchronous `AssetLoader` and `AssetDecodeService.decode()` APIs.
+- Integrate `ResourceBudget.asset_decode_budget_kib_per_tick`; zero budget performs no start/step.
+- Validate completion before READY and preserve scene/last-known-good state on failure.
+- Run explicit in-memory tests only; no filesystem/native codec/thread/device tests.
+
+## P6b.4 — Text shaping budget contract
+
+- Define `TextRun`, `GlyphRun`, glyph cluster/advance/offset and a `TextShaper` protocol.
+- Preserve logical source text and expose script, language, direction and feature settings.
+- Bound UTF-8 input bytes, Unicode scalar count, glyph count, fallback font candidates, output bytes and shaping work.
+- Use deterministic fake shapers; no production font engine or raster font backend in this slice.
+
+## P6b.5 — Color management interface
+
+- Define validated color-space identifiers and a `ColorTransform` interface between asset source, renderer working space and output space.
+- Define alpha/premultiplication order explicitly; avoid silently blending incompatible source spaces.
+- Provide a deterministic CPU reference transform and tests for known transfer values/rounding.
+- Do not claim ICC parsing, monitor calibration, HDR, GPU shader or physical display integration.
+
+## P6b.6 — Integration and acceptance
+
+- Integrate scene clipping, decoded asset surfaces, explicit fallback, text glyph runs and color transforms under shared resource budgets.
+- Keep render work bounded by surface bytes, command count, decoded pixels, text shaping work and async in-flight limits.
+- Failure in a noncritical asset must not clear the OS-owned last-known-good frame; fallback/diagnostic state remains explicit.
+- Run selected pure/in-memory tests only. No `tmp_path` broad suites, no display device/GPU/driver/kernel/VM/hardware tests.
+
+## Cross-cutting invariants
+
+- OS critical path remains highest priority; presentation continuity remains second; ordinary applications remain last.
+- Preserve last-known-good frame/state under app stalls and asset failures.
+- No unbounded queues, caches, decoded surfaces, font fallback loops or async task accumulation.
+- No hidden decoder I/O, filesystem paths, network access, device handles or native driver calls.
+- Every implementation slice updates this plan, `docs/PRESENTATION_SYSTEM_ARCHITECTURE.md`, `PROJECT_STATUS.md` and an acceptance record.

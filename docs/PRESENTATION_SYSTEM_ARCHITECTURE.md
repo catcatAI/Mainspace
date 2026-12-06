@@ -253,3 +253,16 @@ Normative boundaries:
 - Generated concept art is not a production wallpaper, asset, pixel spec or implementation shortcut.
 
 W4.10a defines this cross-component shell contract after W4.9 P6b and W4.10 Theme tokens, before W4.11 WindowManager implementation. Conversation Timeline and Spatial Start interaction visuals are inputs to W4.17 Art Direction/Motion work, not generated assets. See plans/MAINSPACE_SPATIAL_DESKTOP_PLAN.md and plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md. No complete desktop shell or device backend is claimed.
+
+
+## P6b — Scene clipping, asset decode, async loading, text and color
+
+P6b extends the P6a CPU reference path in separately bounded slices. The source audit is recorded at `research/PRESENTATION_P6B_BOUNDARY_AUDIT_2026-12-06.md`; the execution order is `plans/MAINSPACE_PRESENTATION_P6B_PLAN.md`.
+
+Current verified boundaries: SceneGraph propagates absolute position, visibility and opacity but not inherited clipping; the low-level RasterCommand already supports clipping, while SceneGraph→RasterCommand conversion does not pass a clip. AssetLoader remains synchronous raw-CAS loading with license/hash/encoded-byte checks and no decoder. Asset-backed scene commands fail explicitly in the software rasterizer. Text labels remain semantic metadata, not shaped glyphs. Manifest color-space metadata is not yet transformed by the rasterizer.
+
+P6b.1 is implemented: `SceneNode.clip_children=False` opt-in clipping is propagated through nested scene ancestors, empty intersections prune descendants, and `DrawCommand.clip` is forwarded to the existing CPU rasterizer clip path. Default overflow behavior and positional constructor compatibility remain unchanged. The P6b.1 selected presentation regression suite passed 79 tests.
+
+P6b.1 acceptance: **79 selected pure/in-memory tests passed**. P6b.2 is implemented in `runtime/asset_decode.py`: an injected `AssetDecoder` protocol, immutable request/result, and encoded/decoded dimensions/pixels/bytes/frames/metadata budgets. `AssetDecodeService` rechecks license, media allowlist, byte length, SHA-256 and manifest dimension/color-space claims before accepting output. Only fake decoders are used; PNG/JPEG/WebP are the initial allowed media identifiers, SVG is excluded, and no native codec is present. Decoder output remains unpremultiplied RGBA8; color conversion is deferred. The selected asset/decode suite passed 27 tests.
+
+P6b remaining order: (3) bounded async asset lifecycle, generation fencing and explicit fallback; (4) TextRun/GlyphRun shaping budget interface; (5) validated color-space/transform interface and deterministic CPU reference; (6) bounded integration. No physical display, GPU, native codec, font engine, ICC profile, kernel or hardware integration is claimed.

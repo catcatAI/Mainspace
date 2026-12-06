@@ -2,7 +2,7 @@
 
 > **Governance:** This is a subsystem plan. Cross-project ordering and the only NEXT are owned by `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`.
 
-**Status:** B3.0–B3.5 CLOSED (scoped); B3.6-A0–A4.4 ACCEPTED; NEXT — B3.6-A5.0 Quarantine extraction boundary audit (static only).
+**Status:** B3.0–B3.5 CLOSED (scoped); **B3.6 CLOSED (scoped extraction)**. `ResMgr` remains the compatibility facade and parent RLock owner; durable authority and hardware/kernel integration remain deferred.
 
 **Source baseline:** `research/RESMGR_DECOMPOSITION_SOURCE_AUDIT_2026-12-06.md`.
 
@@ -239,15 +239,43 @@ Candidate package location follows the broader module map (`runtime/os_runtime/r
 - Identified no explicit Quarantine item/history cap or prune/ack protocol; `items`/`_order` retain restored/deleted records. ResMgr transfer count is indirectly bounded by OperationLifecycleLedger, but direct standalone child API bypasses that cap; zero-byte standalone entries can grow metadata. `get()` and public maps are mutable low-level surfaces not exposed by the ResMgr view.
 - Source/static audit only; no runtime changes or tests. See `research/RESMGR_QUARANTINE_EXTRACTION_BOUNDARY_AUDIT_2026-12-06.md`.
 
-**B3.6-A5.1 — Quarantine compatibility baseline fixtures (NEXT — pure/in-memory)**
+**B3.6-A5.1 — Quarantine compatibility baseline fixtures (ACCEPTED — pure/in-memory)**
 
-- Freeze ResMgr public wrapper signatures/result shapes, direct child import/API compatibility, readonly child view, `_quarantine`/`_gc` fault injection, exact operation IDs, journal projections, U↔R effect-then-raise, restore collision/rollback, GC candidate/accounting ambiguity, external references, TTL and early-delete behavior.
-- Use explicit pure-memory test files/node IDs only. `tests/test_quarantine.py` contains `tmp_path` fixtures and must not be run wholesale.
+- Added import/child projection, wrapper signature/result, readonly view and history shape fixtures.
+- Existing selected U↔R transfer, effect-then-raise, rollback, restore collision, GC root/candidate/accounting ambiguity, external-reference, TTL and early-delete matrix retained.
+- Acceptance: **68 selected pure/in-memory tests passed**; selected compile and diff checks passed. `tests/test_quarantine.py` was not run because it contains `tmp_path` fixtures. See `records/B3_6_A5_1_QUARANTINE_COMPATIBILITY_BASELINE_2026-12-06.md`.
 
-**B3.6-A5+ — One-domain-at-a-time extraction (DEFERRED)**
+**B3.6-A5.2 — Quarantine item/history capacity and acknowledgement contract (ACCEPTED — design only)**
 
+- Defaults specified: 4,096 active items, 65,536 retained items, 65,536 transfer journal records, bounded identity/reason/owner metadata and TTL.
+- New admission must preflight byte/count/metadata/journal capacity before GC root publication; exact replay is idempotent; no silent history eviction.
+- Explicit acknowledgement only for restored items or deleted items with coordinator-verified `candidate_ready` / GC physical-collection journal proof; no archive is implied. Expiry handoff batch capped at 64 per call, remaining items stay eligible.
+- See `docs/QUARANTINE_CAPACITY_AND_RETENTION_CONTRACT.md` and A5.2 record.
 
-**B3.6-A4+ — One-domain-at-a-time extraction (DEFERRED)**
+**B3.6-A5.3 — Bounded Quarantine admission, metadata retention and acknowledgement implementation (ACCEPTED)**
+
+- Implemented 4,096 active / 65,536 retained item / 65,536 transfer journal limits, bounded metadata/TTL validation and zero-byte admission protection.
+- Item/journal preflight occurs before AccountingPort lifecycle apply and before GC root publication; exact replay remains idempotent.
+- Added explicit ResMgr acknowledgement with restored-root or candidate-ready/physical-collection proof; no silent eviction or archive claim.
+- `expire_quarantine()` processes a rotating maximum 64 items per call; failed/reference-retained entries do not starve later items.
+- Acceptance: **81 selected Quarantine/CapacityLedger pure/in-memory tests passed**. `tests/test_quarantine.py` tmp_path suite not run. See `records/B3_6_A5_3_QUARANTINE_BOUNDED_ADMISSION_RETENTION_2026-12-06.md`.
+
+**B3.6-A5.4 — ResMgrQuarantineCoordinator extraction (ACCEPTED — lock-free coordinator)**
+
+- Added `runtime/resmgr_quarantine.py::ResMgrQuarantineCoordinator` for typed U↔R transfer effect orchestration, effect-then-raise reconciliation, rollback ordering and GC expiry/early-delete handoff proof.
+- AccountingPort transfer callback is late-bound through `ResMgr._apply_quarantine_transfer()`; coordinator is constructed after GC and receives the existing parent RLock by reference. No child lock is created; ResMgrAccountingPort retains lifecycle/evidence ownership.
+- Preserved `_apply_quarantine_transfer()` / `_handoff_quarantine_item()` private delegates, public wrappers, `_quarantine`/`_gc` fault injection and all U↔R/GC semantics.
+- Acceptance: **132 selected pure/in-memory tests passed**; selected compile and diff checks passed. No `tests/test_quarantine.py` tmp_path tests. See `records/B3_6_A5_4_QUARANTINE_COORDINATOR_EXTRACTION_2026-12-06.md`.
+
+**B3.6-A5.5 — Quarantine final compatibility review and B3.6 closure (ACCEPTED)**
+
+- Final source review confirms `ResMgr._apply_quarantine_transfer()` / `_handoff_quarantine_item()` are compatibility delegates only; U↔R transfer and GC handoff implementation lives in `ResMgrQuarantineCoordinator`. Public `quarantine_object()` / `restore_quarantine()` wrappers also delegate command construction, preflight, AccountingPort execution and journal append; TTL/early-delete/ack wrappers delegate cross-owner orchestration.
+- AccountingPort callback is late-bound; coordinator is constructed after GC and receives the existing parent RLock reference. `ResMgrAccountingPort` retains lifecycle/evidence ownership.
+- KeyRotation, Migration and Quarantine coordinators use the same parent RLock; no child lock was introduced.
+- Original final explicit pure/in-memory matrix: **134 passed**. After the final facade-wrapper delegation, expanded cross-domain pure/in-memory revalidation: **230 passed in 0.46s**; selected compile/diff checks passed. No `tmp_path`, filesystem, L5/kernel, VM/Guest or hardware tests.
+- B3.6 is closed for the scoped ownership/extraction objectives; `ResMgr` intentionally remains the compatibility facade. See `records/B3_6_A5_5_QUARANTINE_FINAL_REVIEW_AND_B3_6_CLOSURE_2026-12-06.md`.
+
+**B3.6-A+ — One-domain-at-a-time extraction (DEFERRED)**
 
 - Keep `runtime.resmgr.ResMgr` as compatibility facade and move one ownership domain per batch only after its contract and compatibility fixtures are accepted.
 - Keep legacy child import modules as shims/re-exports. Remove old implementations only after no supported consumer imports them directly.

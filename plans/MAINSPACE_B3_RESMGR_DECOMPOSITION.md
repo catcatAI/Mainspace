@@ -231,10 +231,20 @@ Candidate package location follows the broader module map (`runtime/os_runtime/r
 - Preserved public wrappers, `_migration_scheduler`/journal compatibility aliases, private `_execute_migration_callbacks()` delegate, one-tick lock protocol, callback phases, lifecycle ledger/journal effects and standalone scheduler inline callback mode.
 - Acceptance: **60 selected pure/in-memory tests passed**; selected compile and diff checks passed. No `tests/test_migration.py` tmp_path tests. See `records/B3_6_A4_4_MIGRATION_COORDINATOR_EXTRACTION_2026-12-06.md`.
 
-**B3.6-A5.0 — Quarantine extraction boundary audit (NEXT — static only)**
+**B3.6-A5.0 — Quarantine extraction boundary audit (ACCEPTED — static only)**
 
-- Re-audit QuarantineZone/ResMgr after transfer lifecycle and Migration extraction: ownership, typed transfer state, accounting port, operation lifecycle/journal, callbacks, retention/capacity, read-only views and direct consumers.
-- Produce a source-backed extraction boundary and compatibility map only. No module movement or runtime behavior changes during the audit.
+- Audited CapacityLedger / QuarantineZone / GCManager / OperationLifecycleLedger / ResMgrAccountingPort ownership and the U↔R + expiry/early-delete handoff state machine.
+- Confirmed `_apply_quarantine_transfer()` and `_handoff_quarantine_item()` are the coupled extraction boundary; accounting-port callback is currently bound before GC construction, so coordinator wiring needs a late-bound callback or one-time binding.
+- Confirmed compatibility requirements: `runtime.quarantine` imports, ResMgr wrapper signatures, `_quarantine`/`_gc` fault-injection references, read-only child view, child operation history/evidence projections.
+- Identified no explicit Quarantine item/history cap or prune/ack protocol; `items`/`_order` retain restored/deleted records. ResMgr transfer count is indirectly bounded by OperationLifecycleLedger, but direct standalone child API bypasses that cap; zero-byte standalone entries can grow metadata. `get()` and public maps are mutable low-level surfaces not exposed by the ResMgr view.
+- Source/static audit only; no runtime changes or tests. See `research/RESMGR_QUARANTINE_EXTRACTION_BOUNDARY_AUDIT_2026-12-06.md`.
+
+**B3.6-A5.1 — Quarantine compatibility baseline fixtures (NEXT — pure/in-memory)**
+
+- Freeze ResMgr public wrapper signatures/result shapes, direct child import/API compatibility, readonly child view, `_quarantine`/`_gc` fault injection, exact operation IDs, journal projections, U↔R effect-then-raise, restore collision/rollback, GC candidate/accounting ambiguity, external references, TTL and early-delete behavior.
+- Use explicit pure-memory test files/node IDs only. `tests/test_quarantine.py` contains `tmp_path` fixtures and must not be run wholesale.
+
+**B3.6-A5+ — One-domain-at-a-time extraction (DEFERRED)**
 
 
 **B3.6-A4+ — One-domain-at-a-time extraction (DEFERRED)**

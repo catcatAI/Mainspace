@@ -9,10 +9,13 @@ import os
 import threading
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any, Callable
+
+from runtime.spatial_contracts import AppInstanceRef
 
 
 class InstanceState(str, Enum):
@@ -21,6 +24,61 @@ class InstanceState(str, Enum):
     STOPPING = "stopping"
     FAILED = "failed"
     STOPPED = "stopped"
+
+
+class LifecycleReadStatus(str, Enum):
+    OK = "ok"
+    GAP = "gap"
+    STALE = "stale"
+
+
+@dataclass(frozen=True, slots=True)
+class AppLifecycleRecord:
+    app_instance: AppInstanceRef
+    state: InstanceState
+    revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class AppLifecycleSnapshot:
+    owner_id: str
+    owner_generation: int
+    source_revision: int
+    records: tuple[AppLifecycleRecord, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class AppLifecycleEvent:
+    owner_id: str
+    owner_generation: int
+    app_instance: AppInstanceRef
+    state: InstanceState
+    revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class AppLifecycleCursor:
+    owner_id: str
+    owner_generation: int
+    revision: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.owner_id, str) or not self.owner_id.strip():
+            raise ValueError("cursor owner_id must be non-empty")
+        if not isinstance(self.owner_generation, int) or isinstance(self.owner_generation, bool) or self.owner_generation <= 0:
+            raise ValueError("cursor owner_generation must be positive")
+        if not isinstance(self.revision, int) or isinstance(self.revision, bool) or self.revision < 0:
+            raise ValueError("cursor revision must be non-negative")
+
+
+@dataclass(frozen=True, slots=True)
+class AppLifecycleEventBatch:
+    owner_id: str
+    owner_generation: int
+    since_revision: int
+    latest_revision: int
+    status: LifecycleReadStatus
+    events: tuple[AppLifecycleEvent, ...]
 
 
 class SupervisorError(RuntimeError):
@@ -50,6 +108,8 @@ class _Instance:
     error: str | None = None
     close_claimed: bool = False
     stop_requested: bool = False
+    generation: int = 1
+    lifecycle_revision: int = 0
 
 
 def _process_rss_kb() -> int | None:
@@ -66,13 +126,90 @@ def _process_rss_kb() -> int | None:
 class GraphApplicationSupervisor:
     """Manage bounded application instances without spawning OS processes."""
 
-    def __init__(self, *, max_instances: int = 8) -> None:
+    MAX_RETAINED_LIFECYCLE_RECORDS = 256
+    MAX_LIFECYCLE_EVENTS = 256
+    UNVERSIONED_APPLICATION_VERSION = "unversioned"
+
+    def __init__(self, *, max_instances: int = 8, owner_id: str | None = None, owner_generation: int = 1) -> None:
         if not isinstance(max_instances, int) or not 1 <= max_instances <= 32:
             raise ValueError("max_instances must be between 1 and 32")
+        if owner_id is not None and (not isinstance(owner_id, str) or not owner_id.strip()):
+            raise ValueError("owner_id must be a non-empty string")
+        if not isinstance(owner_generation, int) or isinstance(owner_generation, bool) or owner_generation <= 0:
+            raise ValueError("owner_generation must be a positive integer")
         self.max_instances = max_instances
+        self.owner_id = owner_id or uuid.uuid4().hex
+        self.owner_generation = owner_generation
+        self._source_revision = 0
+        self._lifecycle_events: deque[AppLifecycleEvent] = deque(maxlen=self.MAX_LIFECYCLE_EVENTS)
         self._condition = threading.Condition(threading.RLock())
         self._instances: dict[str, _Instance] = {}
         self._closed = False
+
+    def _publish_lifecycle_locked(self, instance: _Instance) -> None:
+        self._source_revision += 1
+        instance.lifecycle_revision = self._source_revision
+        ref = AppInstanceRef(
+            self.owner_id, instance.instance_id, instance.generation,
+            instance.application_id,
+            instance.application_version or self.UNVERSIONED_APPLICATION_VERSION,
+        )
+        self._lifecycle_events.append(AppLifecycleEvent(
+            self.owner_id, self.owner_generation, ref, instance.state, self._source_revision
+        ))
+
+    def lifecycle_snapshot(self) -> AppLifecycleSnapshot:
+        """Detached lifecycle-only facts; never inspects runtime or process telemetry."""
+        with self._condition:
+            if len(self._instances) > self.MAX_RETAINED_LIFECYCLE_RECORDS:
+                raise SupervisorError("lifecycle record capacity exceeded")
+            records = []
+            for item in self._instances.values():
+                ref = AppInstanceRef(
+                    self.owner_id, item.instance_id, item.generation, item.application_id,
+                    item.application_version or self.UNVERSIONED_APPLICATION_VERSION,
+                )
+                records.append(AppLifecycleRecord(ref, item.state, item.lifecycle_revision))
+            records.sort(key=lambda x: (x.app_instance.application_id, x.app_instance.instance_id))
+            return AppLifecycleSnapshot(self.owner_id, self.owner_generation,
+                                        self._source_revision, tuple(records))
+
+    def lifecycle_events_since(self, cursor: int | AppLifecycleCursor) -> AppLifecycleEventBatch:
+        if isinstance(cursor, AppLifecycleCursor):
+            revision = cursor.revision
+            foreign_cursor = (cursor.owner_id, cursor.owner_generation) != (
+                self.owner_id, self.owner_generation
+            )
+        else:
+            revision = cursor
+            foreign_cursor = False
+        if not isinstance(revision, int) or isinstance(revision, bool) or revision < 0:
+            raise ValueError("revision must be a non-negative integer")
+        with self._condition:
+            if foreign_cursor:
+                return AppLifecycleEventBatch(
+                    self.owner_id, self.owner_generation, revision, self._source_revision,
+                    LifecycleReadStatus.STALE, (),
+                )
+            events = tuple(self._lifecycle_events)
+            status = LifecycleReadStatus.OK
+            selected: tuple[AppLifecycleEvent, ...] = ()
+            if revision > self._source_revision:
+                status = LifecycleReadStatus.STALE
+            elif events and revision < events[0].revision - 1:
+                status = LifecycleReadStatus.GAP
+            else:
+                selected = tuple(e for e in events if e.revision > revision)
+                expected = revision + 1
+                for event in selected:
+                    if event.revision != expected:
+                        status, selected = LifecycleReadStatus.GAP, ()
+                        break
+                    expected += 1
+                if status == LifecycleReadStatus.OK and expected - 1 != self._source_revision:
+                    status, selected = LifecycleReadStatus.GAP, ()
+            return AppLifecycleEventBatch(self.owner_id, self.owner_generation,
+                                          revision, self._source_revision, status, selected)
 
     def start(
         self,
@@ -92,8 +229,11 @@ class GraphApplicationSupervisor:
             } for i in self._instances.values())
             if active >= self.max_instances:
                 raise SupervisorError("maximum application instance count reached")
+            if len(self._instances) >= self.MAX_RETAINED_LIFECYCLE_RECORDS:
+                raise SupervisorError("lifecycle record capacity reached (backpressure)")
             instance = _Instance(instance_id, application_id, application_version)
             self._instances[instance_id] = instance
+            self._publish_lifecycle_locked(instance)
 
         try:
             application = factory()
@@ -109,25 +249,38 @@ class GraphApplicationSupervisor:
                 instance.state = InstanceState.FAILED
                 instance.error = f"{type(exc).__name__}: {exc}"
                 instance.stopped_at = time.time()
+                self._publish_lifecycle_locked(instance)
                 self._condition.notify_all()
             raise
 
         with self._condition:
             if self._closed or instance.stop_requested:
                 instance.state = InstanceState.STOPPING
+                self._publish_lifecycle_locked(instance)
             else:
                 instance.application = application
                 instance.dispatcher = dispatcher
                 instance.plan_hash = plan_hash
                 instance.state = InstanceState.RUNNING
+                self._publish_lifecycle_locked(instance)
                 self._condition.notify_all()
                 return instance_id
 
         # Supervisor was closed while factory ran: do not leak the new runtime.
-        application.close()
+        try:
+            application.close()
+        except Exception as exc:
+            with self._condition:
+                instance.state = InstanceState.FAILED
+                instance.error = f"{type(exc).__name__}: {exc}"
+                instance.stopped_at = time.time()
+                self._publish_lifecycle_locked(instance)
+                self._condition.notify_all()
+            raise
         with self._condition:
             instance.state = InstanceState.STOPPED
             instance.stopped_at = time.time()
+            self._publish_lifecycle_locked(instance)
             self._condition.notify_all()
         raise SupervisorError("supervisor closed while application was starting")
 
@@ -174,6 +327,7 @@ class GraphApplicationSupervisor:
                 if instance.state == InstanceState.RUNNING:
                     instance.state = InstanceState.FAILED
                     instance.error = f"{type(exc).__name__}: {exc}"
+                    self._publish_lifecycle_locked(instance)
                 instance.inflight -= 1
                 if instance.inflight == 0 and instance.state == InstanceState.FAILED:
                     close_application = self._claim_close_locked(instance)
@@ -214,15 +368,39 @@ class GraphApplicationSupervisor:
                     return
             if instance.state == InstanceState.RUNNING:
                 instance.state = InstanceState.STOPPING
+                self._publish_lifecycle_locked(instance)
             while instance.inflight:
                 self._condition.wait()
+            if instance.state == InstanceState.STOPPING and instance.close_claimed:
+                while instance.state == InstanceState.STOPPING:
+                    self._condition.wait()
+                return
             application = self._claim_close_locked(instance)
-            if instance.state == InstanceState.STOPPING:
+            if application is None and instance.state == InstanceState.STOPPING:
                 instance.state = InstanceState.STOPPED
-            instance.stopped_at = instance.stopped_at or time.time()
-            self._condition.notify_all()
+                instance.stopped_at = instance.stopped_at or time.time()
+                self._publish_lifecycle_locked(instance)
+                self._condition.notify_all()
+                return
+        close_error = None
         if application is not None:
-            application.close()
+            try:
+                application.close()
+            except Exception as exc:
+                close_error = exc
+        with self._condition:
+            if close_error is not None:
+                instance.state = InstanceState.FAILED
+                instance.error = f"{type(close_error).__name__}: {close_error}"
+                instance.stopped_at = time.time()
+                self._publish_lifecycle_locked(instance)
+            elif instance.state == InstanceState.STOPPING:
+                instance.state = InstanceState.STOPPED
+                instance.stopped_at = instance.stopped_at or time.time()
+                self._publish_lifecycle_locked(instance)
+            self._condition.notify_all()
+        if close_error is not None:
+            raise close_error
 
     def snapshot(self) -> dict[str, Any]:
         with self._condition:
@@ -280,6 +458,8 @@ class GraphApplicationSupervisor:
 
 
 __all__ = [
-    "InstanceState", "SupervisorError", "InstanceNotFoundError",
-    "InstanceUnavailableError", "GraphApplicationSupervisor",
+    "InstanceState", "LifecycleReadStatus", "AppLifecycleRecord",
+    "AppLifecycleSnapshot", "AppLifecycleEvent", "AppLifecycleCursor", "AppLifecycleEventBatch",
+    "SupervisorError", "InstanceNotFoundError", "InstanceUnavailableError",
+    "GraphApplicationSupervisor",
 ]

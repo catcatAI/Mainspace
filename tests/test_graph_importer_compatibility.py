@@ -55,7 +55,11 @@ PRODUCTION_IMPORTERS = {
     "runtime.graph_store": set(),
     "runtime.graph.catalog": {"runtime/graph_store.py", "runtime/graph/registry.py"},
     "runtime.graph.registry": {"runtime/application_registry.py"},
-    "runtime.graph.application_supervisor": {"runtime/graph_supervisor.py"},
+    "runtime.graph.application_supervisor": {
+        "runtime/graph_supervisor.py",
+        "runtime/app_lifecycle_adapter.py",
+        "runtime/spatial_integration_harness.py",
+    },
     "runtime.cas": {
         "examples/engineering_calculator/app.py",
         "runtime/cli.py",

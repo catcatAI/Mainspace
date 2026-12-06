@@ -1,0 +1,597 @@
+"""Bounded pure in-memory InputRouter reference owner (W4.13-A2.1).
+
+This module consumes pre-resolved immutable decisions. It performs no hit testing,
+focus selection, owner callbacks, platform I/O, persistence, or authentication.
+"""
+from __future__ import annotations
+
+from collections import OrderedDict, deque
+from dataclasses import dataclass
+from enum import Enum
+from threading import RLock
+from typing import Deque
+
+from runtime.input_contracts import (
+    CancellationReason, DeviceRef, InputEvent, InputKind, InputPhase,
+    InputStreamRef, ProviderRef, ReceiptStatus, StreamCancellation, event_fingerprint,
+)
+from runtime.spatial_contracts import DisplayMappingRef
+
+
+class RouterError(ValueError):
+    """Invalid owner configuration or transition request."""
+
+
+class RouteClass(str, Enum):
+    KEYBOARD_FOCUS = "keyboard_focus"
+    POINTER_HIT = "pointer_hit"
+    CAPTURED_POINTER = "captured_pointer"
+    WHEEL_HIT = "wheel_hit"
+    TOUCH_HIT = "touch_hit"
+    GESTURE_OWNER = "gesture_owner"
+    TEXT_FOCUS = "text_focus"
+    ASSISTIVE_REQUEST = "assistive_request"
+
+
+class DecisionOutcome(str, Enum):
+    ACCEPT = "accept"
+    DEFER = "defer"
+    NEUTRAL = "neutral"
+    REJECT = "reject"
+
+
+@dataclass(frozen=True, slots=True)
+class InteractionTargetRef:
+    owner_id: str
+    target_id: str
+    owner_generation: int
+
+    def __post_init__(self) -> None:
+        if (not isinstance(self.owner_id, str) or not self.owner_id.strip()
+                or not isinstance(self.target_id, str) or not self.target_id.strip()
+                or isinstance(self.owner_generation, bool) or not isinstance(self.owner_generation, int)
+                or self.owner_generation < 1):
+            raise RouterError("target identity and positive owner generation are required")
+
+
+@dataclass(frozen=True, slots=True)
+class InputRoutingDecision:
+    device: DeviceRef
+    event_id: str
+    sequence: int
+    route_class: RouteClass
+    outcome: DecisionOutcome
+    target: InteractionTargetRef | None
+    mapping: DisplayMappingRef | None
+    mapping_revision: int
+    shell_scope_id: str
+    shell_scope_generation: int
+    source_revision: int
+    reason: str = "resolved"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.device, DeviceRef) or not isinstance(self.route_class, RouteClass) or not isinstance(self.outcome, DecisionOutcome):
+            raise RouterError("decision identity, route class and outcome must be typed")
+        if self.target is not None and not isinstance(self.target, InteractionTargetRef):
+            raise RouterError("decision target must be InteractionTargetRef")
+        if self.mapping is not None and not isinstance(self.mapping, DisplayMappingRef):
+            raise RouterError("decision mapping must be DisplayMappingRef")
+        if not isinstance(self.event_id, str) or not self.event_id.strip() or isinstance(self.sequence, bool) or not isinstance(self.sequence, int) or self.sequence < 1:
+            raise RouterError("decision must bind exact event identity")
+        if (isinstance(self.mapping_revision, bool) or not isinstance(self.mapping_revision, int) or self.mapping_revision < 0
+                or isinstance(self.source_revision, bool) or not isinstance(self.source_revision, int) or self.source_revision < 0
+                or isinstance(self.shell_scope_generation, bool) or not isinstance(self.shell_scope_generation, int) or self.shell_scope_generation < 1):
+            raise RouterError("decision revisions/generations are invalid")
+        if not isinstance(self.shell_scope_id, str) or not self.shell_scope_id.strip() or not isinstance(self.reason, str) or not self.reason.strip():
+            raise RouterError("decision scope and reason are required")
+        if self.outcome is DecisionOutcome.ACCEPT and self.target is None:
+            raise RouterError("accepted route requires an exact target")
+
+
+@dataclass(frozen=True, slots=True)
+class CaptureGrant:
+    grant_id: str
+    stream: InputStreamRef
+    target: InteractionTargetRef
+    mapping: DisplayMappingRef
+    shell_scope_id: str
+    shell_scope_generation: int
+    source_revision: int
+
+    def __post_init__(self) -> None:
+        if (not isinstance(self.stream, InputStreamRef) or not isinstance(self.target, InteractionTargetRef)
+                or not isinstance(self.mapping, DisplayMappingRef)):
+            raise RouterError("capture grant stream, target and mapping must be typed")
+        if not isinstance(self.grant_id, str) or not self.grant_id.strip() or not isinstance(self.shell_scope_id, str) or not self.shell_scope_id.strip():
+            raise RouterError("capture grant identity is required")
+        if (isinstance(self.shell_scope_generation, bool) or not isinstance(self.shell_scope_generation, int)
+                or self.shell_scope_generation < 1 or isinstance(self.source_revision, bool)
+                or not isinstance(self.source_revision, int) or self.source_revision < 0):
+            raise RouterError("capture grant revision is invalid")
+
+
+@dataclass(frozen=True, slots=True)
+class CaptureLease:
+    grant_id: str
+    stream: InputStreamRef
+    target: InteractionTargetRef
+    mapping: DisplayMappingRef
+    shell_scope_id: str
+    shell_scope_generation: int
+    source_revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveryIntent:
+    event: InputEvent
+    target: InteractionTargetRef
+    route_class: RouteClass
+    decision_revision: int
+    mapping_revision: int
+    sequence_gap: bool = False
+    shell_scope_id: str = ""
+    shell_scope_generation: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class ReceiptView:
+    event_id: str
+    sequence: int
+    status: ReceiptStatus
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class RouterStats:
+    providers: int
+    devices: int
+    live_streams: int
+    captures: int
+    queued_deliveries: int
+    receipts: int
+
+
+@dataclass(frozen=True, slots=True)
+class _DeviceState:
+    ref: DeviceRef
+    last_sequence: int
+    last_clock: str | None
+    last_stamp: int
+
+
+class InputRouter:
+    """Serialized, bounded owner over synthetic normalized events only."""
+    HARD_LIMITS = {
+        "providers": 32, "devices": 128, "streams": 256,
+        "targets": 128, "queue_per_target": 128, "receipts_per_device": 256,
+        "captures": 128,
+    }
+
+    def __init__(self, owner_id: str, generation: int = 1, *,
+                 provider_limit: int = 16, device_limit: int = 64,
+                 stream_limit: int = 128, target_limit: int = 64,
+                 queue_per_target: int = 64, receipts_per_device: int = 128,
+                 capture_limit: int = 64) -> None:
+        if (not isinstance(owner_id, str) or not owner_id.strip() or isinstance(generation, bool)
+                or not isinstance(generation, int) or generation < 1):
+            raise RouterError("router identity/generation is invalid")
+        requested = {"providers": provider_limit, "devices": device_limit,
+                     "streams": stream_limit, "targets": target_limit,
+                     "queue_per_target": queue_per_target,
+                     "receipts_per_device": receipts_per_device,
+                     "captures": capture_limit}
+        if any(isinstance(v, bool) or not isinstance(v, int) or v < 1 or v > self.HARD_LIMITS[k] for k, v in requested.items()):
+            raise RouterError("capacity must be positive and within hard limits")
+        self.owner_id, self.generation = owner_id, generation
+        self._limits = requested
+        self._lock = RLock()
+        self._providers: dict[tuple[str, str], ProviderRef] = {}
+        self._devices: dict[tuple[str, str, int, str, str], _DeviceState] = {}
+        self._streams: dict[InputStreamRef, tuple[InputKind, DisplayMappingRef | None]] = {}
+        self._queues: OrderedDict[InteractionTargetRef, Deque[DeliveryIntent]] = OrderedDict()
+        self._receipts: dict[DeviceRef, OrderedDict[str, tuple[str, ReceiptStatus, int]]] = {}
+        self._captures: dict[InputStreamRef, CaptureLease] = {}
+        self._cancelled: OrderedDict[InputStreamRef, StreamCancellation] = OrderedDict()
+        self._stream_highwater: dict[tuple[DeviceRef, str], int] = {}
+        self._owner_revisions: dict[str, tuple[int, int]] = {}
+        self._mapping_revisions: dict[DisplayMappingRef, int] = {}
+        self._mapping_generations: dict[tuple[str, str], int] = {}
+        self._scope_generations: dict[str, int] = {}
+
+    @staticmethod
+    def _device_key(device: DeviceRef) -> tuple[str, str, int, str, str]:
+        p = device.provider
+        return (p.owner_id, p.provider_id, p.generation, device.seat_id, device.device_id)
+
+    def register_provider(self, provider: ProviderRef) -> None:
+        if not isinstance(provider, ProviderRef):
+            raise RouterError("provider must be ProviderRef")
+        with self._lock:
+            key = (provider.owner_id, provider.provider_id)
+            current = self._providers.get(key)
+            if current is not None and provider.generation <= current.generation:
+                raise RouterError("provider generation must strictly increase")
+            if current is None and len(self._providers) >= self._limits["providers"]:
+                raise RouterError("provider capacity reached")
+            if current is not None:
+                self._revoke_provider_locked(current)
+            self._providers[key] = provider
+
+    def _revoke_provider_locked(self, provider: ProviderRef) -> None:
+        for ref in tuple(self._devices.values()):
+            if ref.ref.provider == provider:
+                self._disconnect_locked(ref.ref, CancellationReason.OWNER_LOST)
+
+    def connect_device(self, device: DeviceRef) -> None:
+        if not isinstance(device, DeviceRef):
+            raise RouterError("device must be DeviceRef")
+        with self._lock:
+            key = (device.provider.owner_id, device.provider.provider_id)
+            if self._providers.get(key) != device.provider:
+                raise RouterError("provider is not registered at this generation")
+            dkey = self._device_key(device)
+            prior = self._devices.get(dkey)
+            if prior is not None and device.generation <= prior.ref.generation:
+                raise RouterError("device generation must strictly increase")
+            if prior is None and len(self._devices) >= self._limits["devices"]:
+                raise RouterError("device capacity reached")
+            if prior is not None:
+                self._disconnect_locked(prior.ref, CancellationReason.DEVICE_REPLACED)
+            self._devices[dkey] = _DeviceState(device, 0, None, 0)
+            self._receipts[device] = OrderedDict()
+
+    def disconnect_device(self, device: DeviceRef) -> None:
+        if not isinstance(device, DeviceRef):
+            raise RouterError("device must be DeviceRef")
+        with self._lock:
+            self._disconnect_locked(device, CancellationReason.DEVICE_DISCONNECTED)
+
+    def _disconnect_locked(self, device: DeviceRef, reason: CancellationReason) -> None:
+        key = self._device_key(device)
+        state = self._devices.get(key)
+        if state is None or state.ref != device:
+            return
+        for stream in tuple(self._streams):
+            if stream.device == device:
+                self._cancel_stream_locked(stream, reason, max(1, state.last_sequence + 1))
+        for target, queue in tuple(self._queues.items()):
+            kept = deque(intent for intent in queue if intent.event.device != device)
+            if kept:
+                self._queues[target] = kept
+            else:
+                del self._queues[target]
+        self._stream_highwater = {k: v for k, v in self._stream_highwater.items() if k[0] != device}
+        for stream in tuple(self._cancelled):
+            if stream.device == device:
+                del self._cancelled[stream]
+        del self._devices[key]
+        self._receipts.pop(device, None)
+
+    def accept(self, event: InputEvent, decision: InputRoutingDecision) -> ReceiptStatus:
+        if not isinstance(event, InputEvent) or not isinstance(decision, InputRoutingDecision):
+            return ReceiptStatus.REJECTED
+        with self._lock:
+            state = self._devices.get(self._device_key(event.device))
+            fp = event_fingerprint(event)
+            if state is None or state.ref != event.device or event.provider != event.device.provider:
+                return ReceiptStatus.REJECTED
+            prior = self._receipts[event.device].get(event.event_id)
+            if prior is not None:
+                if prior[0] == fp.digest_hex:
+                    return ReceiptStatus.DUPLICATE
+                return ReceiptStatus.REJECTED
+            if decision.device != event.device or decision.event_id != event.event_id or decision.sequence != event.sequence:
+                return ReceiptStatus.REJECTED
+            if event.sequence <= state.last_sequence:
+                return ReceiptStatus.STALE
+            if state.last_clock == event.stamp.clock_domain_id and event.stamp.monotonic_ns < state.last_stamp:
+                return ReceiptStatus.STALE
+            if state.last_clock is not None and state.last_clock != event.stamp.clock_domain_id:
+                return ReceiptStatus.REJECTED
+            if event.stream is not None and (event.stream.device != event.device
+                    or event.kind not in {InputKind.POINTER, InputKind.TOUCH, InputKind.GESTURE}):
+                return ReceiptStatus.REJECTED
+            if not self._validate_decision(event, decision) or not self._decision_is_fresh(decision):
+                return ReceiptStatus.REJECTED
+            if not self._decision_capacity_available(decision):
+                return ReceiptStatus.BACKPRESSURE
+            if decision.outcome is DecisionOutcome.DEFER:
+                return ReceiptStatus.DEFERRED
+            if decision.outcome in {DecisionOutcome.NEUTRAL, DecisionOutcome.REJECT}:
+                self._advance(event, state, fp.digest_hex, ReceiptStatus.REJECTED)
+                return ReceiptStatus.REJECTED
+            if event.stream is not None and event.phase is InputPhase.BEGIN:
+                skey = (event.stream.device, event.stream.stream_id)
+                if skey not in self._stream_highwater and len(self._stream_highwater) >= self._limits["streams"]:
+                    return ReceiptStatus.BACKPRESSURE
+                if len(self._streams) >= self._limits["streams"]:
+                    return ReceiptStatus.BACKPRESSURE
+            if event.stream is not None and not self._stream_transition_valid(event):
+                return ReceiptStatus.REJECTED
+            target = decision.target
+            assert target is not None
+            queue = self._queues.get(target)
+            if queue is None and len(self._queues) >= self._limits["targets"]:
+                return ReceiptStatus.BACKPRESSURE
+            if queue is not None and len(queue) >= self._limits["queue_per_target"]:
+                if not self._can_coalesce(event, decision, queue):
+                    return ReceiptStatus.BACKPRESSURE
+                queue.pop()
+            gap = event.sequence > state.last_sequence + 1
+            intent = DeliveryIntent(event, target, decision.route_class, decision.source_revision,
+                                    decision.mapping_revision, gap, decision.shell_scope_id,
+                                    decision.shell_scope_generation)
+            if queue is None:
+                queue = deque()
+                self._queues[target] = queue
+            queue.append(intent)
+            self._apply_stream_transition(event)
+            self._record_decision_revision(decision)
+            self._advance(event, state, fp.digest_hex, ReceiptStatus.ACCEPTED)
+            return ReceiptStatus.ACCEPTED
+
+    def _decision_capacity_available(self, d: InputRoutingDecision) -> bool:
+        if d.target is not None and d.target.owner_id not in self._owner_revisions and len(self._owner_revisions) >= self._limits["targets"]:
+            return False
+        if d.mapping is not None and d.mapping not in self._mapping_revisions and len(self._mapping_revisions) >= self._limits["devices"]:
+            return False
+        if d.shell_scope_id not in self._scope_generations and len(self._scope_generations) >= self._limits["providers"]:
+            return False
+        return True
+
+    def _decision_is_fresh(self, d: InputRoutingDecision) -> bool:
+        if d.target is not None:
+            prior = self._owner_revisions.get(d.target.owner_id)
+            if prior is not None and (d.target.owner_generation < prior[0] or
+                                      (d.target.owner_generation == prior[0] and d.source_revision < prior[1])):
+                return False
+        if d.mapping is not None:
+            key = (d.mapping.owner_id, d.mapping.display_id)
+            if d.mapping.generation < self._mapping_generations.get(key, 0):
+                return False
+            if d.mapping_revision < self._mapping_revisions.get(d.mapping, -1):
+                return False
+        if d.shell_scope_generation < self._scope_generations.get(d.shell_scope_id, 0):
+            return False
+        return True
+
+    def _record_decision_revision(self, d: InputRoutingDecision) -> None:
+        if d.target is not None:
+            prior = self._owner_revisions.get(d.target.owner_id)
+            if prior is None or d.target.owner_generation > prior[0]:
+                self._owner_revisions[d.target.owner_id] = (d.target.owner_generation, d.source_revision)
+            else:
+                self._owner_revisions[d.target.owner_id] = (prior[0], max(prior[1], d.source_revision))
+        if d.mapping is not None:
+            self._mapping_revisions[d.mapping] = max(d.mapping_revision, self._mapping_revisions.get(d.mapping, -1))
+            key = (d.mapping.owner_id, d.mapping.display_id)
+            self._mapping_generations[key] = max(d.mapping.generation, self._mapping_generations.get(key, 0))
+        self._scope_generations[d.shell_scope_id] = max(d.shell_scope_generation, self._scope_generations.get(d.shell_scope_id, 0))
+
+    def _validate_decision(self, event: InputEvent, d: InputRoutingDecision) -> bool:
+        spatial = event.kind in {InputKind.POINTER, InputKind.WHEEL, InputKind.TOUCH, InputKind.GESTURE}
+        if spatial and d.mapping != event.mapping:
+            return False
+        if not spatial and d.mapping is not None:
+            return False
+        expected = {
+            InputKind.KEY: {RouteClass.KEYBOARD_FOCUS},
+            InputKind.TEXT_COMPOSITION: {RouteClass.TEXT_FOCUS},
+            InputKind.POINTER: {RouteClass.POINTER_HIT, RouteClass.CAPTURED_POINTER},
+            InputKind.WHEEL: {RouteClass.WHEEL_HIT},
+            InputKind.TOUCH: {RouteClass.TOUCH_HIT},
+            InputKind.GESTURE: {RouteClass.GESTURE_OWNER},
+            InputKind.ASSISTIVE: {RouteClass.ASSISTIVE_REQUEST},
+        }
+        if d.route_class not in expected[event.kind]:
+            return False
+        if d.route_class is RouteClass.CAPTURED_POINTER:
+            lease = self._captures.get(event.stream) if event.stream else None
+            if lease is None or d.target != lease.target or d.mapping != lease.mapping:
+                return False
+            if (d.shell_scope_id, d.shell_scope_generation) != (lease.shell_scope_id, lease.shell_scope_generation):
+                return False
+            if event.phase not in {InputPhase.UPDATE, InputPhase.END, InputPhase.CANCEL}:
+                return False
+        return True
+
+    def _stream_transition_valid(self, event: InputEvent) -> bool:
+        stream = event.stream
+        assert stream is not None
+        current = self._streams.get(stream)
+        if event.phase is InputPhase.BEGIN:
+            highwater = self._stream_highwater.get((stream.device, stream.stream_id), 0)
+            return (current is None and stream not in self._cancelled
+                    and stream.generation > highwater
+                    and len(self._streams) < self._limits["streams"]
+                    and ((stream.device, stream.stream_id) in self._stream_highwater
+                         or len(self._stream_highwater) < self._limits["streams"]))
+        if current != (event.kind, event.mapping):
+            return False
+        return event.phase in {InputPhase.UPDATE, InputPhase.END, InputPhase.CANCEL}
+
+    def _apply_stream_transition(self, event: InputEvent) -> None:
+        if event.stream is None:
+            return
+        if event.phase is InputPhase.BEGIN:
+            self._streams[event.stream] = (event.kind, event.mapping)
+            self._stream_highwater[(event.stream.device, event.stream.stream_id)] = event.stream.generation
+        elif event.phase in {InputPhase.END, InputPhase.CANCEL}:
+            self._streams.pop(event.stream, None)
+            self._captures.pop(event.stream, None)
+
+    def _advance(self, event: InputEvent, state: _DeviceState, digest: str, status: ReceiptStatus) -> None:
+        self._devices[self._device_key(event.device)] = _DeviceState(
+            event.device, event.sequence, event.stamp.clock_domain_id,
+            event.stamp.monotonic_ns)
+        receipts = self._receipts[event.device]
+        receipts[event.event_id] = (digest, status, event.sequence)
+        while len(receipts) > self._limits["receipts_per_device"]:
+            receipts.popitem(last=False)
+
+    @staticmethod
+    def _can_coalesce(event: InputEvent, d: InputRoutingDecision, queue: Deque[DeliveryIntent]) -> bool:
+        if event.kind is not InputKind.POINTER or event.phase is not InputPhase.UPDATE or event.stream is None:
+            return False
+        payload = event.payload
+        if getattr(payload, "buttons", ()):
+            return False
+        if not queue:
+            return False
+        prior = queue[-1]
+        return (prior.event.kind is InputKind.POINTER and prior.event.phase is InputPhase.UPDATE
+                and prior.event.stream == event.stream and not getattr(prior.event.payload, "buttons", ())
+                and prior.target == d.target and prior.event.mapping == event.mapping
+                and prior.mapping_revision == d.mapping_revision
+                and prior.shell_scope_id == d.shell_scope_id
+                and prior.shell_scope_generation == d.shell_scope_generation
+                and prior.event.coordinate_space == event.coordinate_space)
+
+    def grant_capture(self, grant: CaptureGrant) -> bool:
+        with self._lock:
+            if self._streams.get(grant.stream) != (InputKind.POINTER, grant.mapping) or grant.stream in self._captures:
+                return False
+            owner = self._owner_revisions.get(grant.target.owner_id)
+            if owner is not None and (grant.target.owner_generation < owner[0] or
+                                      grant.source_revision < owner[1]):
+                return False
+            mapping_key = (grant.mapping.owner_id, grant.mapping.display_id)
+            if grant.mapping.generation < self._mapping_generations.get(mapping_key, 0):
+                return False
+            if grant.shell_scope_generation < self._scope_generations.get(grant.shell_scope_id, 0):
+                return False
+            if len(self._captures) >= self._limits["captures"] or not self._decision_capacity_available(
+                    InputRoutingDecision(grant.stream.device, grant.grant_id, 1, RouteClass.CAPTURED_POINTER,
+                                         DecisionOutcome.ACCEPT, grant.target, grant.mapping,
+                                         self._mapping_revisions.get(grant.mapping, 0), grant.shell_scope_id,
+                                         grant.shell_scope_generation, grant.source_revision)):
+                return False
+            self._captures[grant.stream] = CaptureLease(
+                grant.grant_id, grant.stream, grant.target, grant.mapping,
+                grant.shell_scope_id, grant.shell_scope_generation, grant.source_revision)
+            self._record_decision_revision(InputRoutingDecision(
+                grant.stream.device, grant.grant_id, 1, RouteClass.CAPTURED_POINTER,
+                DecisionOutcome.ACCEPT, grant.target, grant.mapping,
+                self._mapping_revisions.get(grant.mapping, 0), grant.shell_scope_id,
+                grant.shell_scope_generation, grant.source_revision))
+            return True
+
+    def invalidate_capture(self, stream: InputStreamRef, reason: CancellationReason) -> bool:
+        if not isinstance(stream, InputStreamRef) or not isinstance(reason, CancellationReason):
+            raise RouterError("capture invalidation requires typed stream and reason")
+        with self._lock:
+            lease = self._captures.pop(stream, None)
+            if lease is None:
+                return False
+            self._cancel_stream_locked(stream, reason, self._next_cancellation_sequence(stream))
+            return True
+
+    def invalidate_mapping(self, mapping: DisplayMappingRef, reason: CancellationReason) -> int:
+        """Fence captures and queued intents bound to one replaced mapping identity."""
+        if not isinstance(mapping, DisplayMappingRef) or not isinstance(reason, CancellationReason):
+            raise RouterError("mapping invalidation requires typed identity and reason")
+        with self._lock:
+            affected = [stream for stream, binding in self._streams.items() if binding[1] == mapping]
+            for stream in affected:
+                self._cancel_stream_locked(stream, reason, self._next_cancellation_sequence(stream))
+            removed = 0
+            for target, queue in tuple(self._queues.items()):
+                kept = deque(intent for intent in queue if intent.event.mapping != mapping)
+                removed += len(queue) - len(kept)
+                if kept:
+                    self._queues[target] = kept
+                else:
+                    del self._queues[target]
+            return removed
+
+    def invalidate_target(self, target: InteractionTargetRef, reason: CancellationReason) -> int:
+        """Fence captures and pending delivery when a target owner is lost/replaced."""
+        if not isinstance(target, InteractionTargetRef) or not isinstance(reason, CancellationReason):
+            raise RouterError("target invalidation requires typed identity and reason")
+        with self._lock:
+            affected = [stream for stream, lease in self._captures.items() if lease.target == target]
+            for stream in affected:
+                self._cancel_stream_locked(stream, reason, self._next_cancellation_sequence(stream))
+            queue = self._queues.pop(target, deque())
+            return len(queue)
+
+    def invalidate_shell_scope(self, scope_id: str, current_generation: int,
+                                reason: CancellationReason) -> int:
+        """Preempt stale modal-scope deliveries and capture leases before drain."""
+        if (not isinstance(scope_id, str) or not scope_id.strip() or isinstance(current_generation, bool)
+                or not isinstance(current_generation, int) or current_generation < 1
+                or not isinstance(reason, CancellationReason)):
+            raise RouterError("scope identity/generation/reason is invalid")
+        with self._lock:
+            if scope_id not in self._scope_generations and len(self._scope_generations) >= self._limits["providers"]:
+                raise RouterError("Shell scope revision capacity reached")
+            affected = [stream for stream, lease in self._captures.items()
+                        if lease.shell_scope_id == scope_id and lease.shell_scope_generation < current_generation]
+            for stream in affected:
+                self._cancel_stream_locked(stream, reason, self._next_cancellation_sequence(stream))
+            removed = 0
+            for target, queue in tuple(self._queues.items()):
+                kept = deque(intent for intent in queue if not (
+                    intent.shell_scope_id == scope_id and intent.shell_scope_generation < current_generation))
+                removed += len(queue) - len(kept)
+                if kept:
+                    self._queues[target] = kept
+                else:
+                    del self._queues[target]
+            self._scope_generations[scope_id] = max(current_generation, self._scope_generations.get(scope_id, 0))
+            return removed
+
+    def cancel_stream(self, stream: InputStreamRef, reason: CancellationReason, ingress_sequence: int) -> bool:
+        if not isinstance(stream, InputStreamRef) or not isinstance(reason, CancellationReason) or isinstance(ingress_sequence, bool) or not isinstance(ingress_sequence, int) or ingress_sequence < 1:
+            raise RouterError("stream cancellation requires typed identity, reason and positive sequence")
+        with self._lock:
+            return self._cancel_stream_locked(stream, reason, ingress_sequence)
+
+    def _next_cancellation_sequence(self, stream: InputStreamRef) -> int:
+        state = self._devices.get(self._device_key(stream.device))
+        return max(1, state.last_sequence + 1) if state is not None else 1
+
+    def _cancel_stream_locked(self, stream: InputStreamRef, reason: CancellationReason, ingress_sequence: int) -> bool:
+        if stream in self._cancelled:
+            return False
+        existed = self._streams.pop(stream, None) is not None
+        self._captures.pop(stream, None)
+        if existed:
+            self._cancelled[stream] = StreamCancellation(stream, reason, max(1, ingress_sequence))
+            while len(self._cancelled) > self._limits["streams"]:
+                self._cancelled.popitem(last=False)
+        return existed
+
+    def cancellation(self, stream: InputStreamRef) -> StreamCancellation | None:
+        """Return retained typed cancellation metadata without synthesizing transitions."""
+        if not isinstance(stream, InputStreamRef):
+            raise RouterError("stream must be InputStreamRef")
+        with self._lock:
+            return self._cancelled.get(stream)
+
+    def drain(self, target: InteractionTargetRef, limit: int = 1) -> tuple[DeliveryIntent, ...]:
+        if isinstance(limit, bool) or limit < 1:
+            raise RouterError("drain limit must be positive")
+        with self._lock:
+            queue = self._queues.get(target)
+            if queue is None:
+                return ()
+            count = min(limit, len(queue))
+            result = tuple(queue.popleft() for _ in range(count))
+            if not queue:
+                del self._queues[target]
+            return result
+
+    def receipt(self, device: DeviceRef, event_id: str) -> ReceiptView | None:
+        """Return bounded receipt metadata without exposing payload or fingerprint."""
+        with self._lock:
+            stored = self._receipts.get(device, {}).get(event_id)
+            if stored is None:
+                return None
+            return ReceiptView(event_id, stored[2], stored[1], "bounded_router_receipt")
+
+    def stats(self) -> RouterStats:
+        with self._lock:
+            return RouterStats(len(self._providers), len(self._devices), len(self._streams),
+                               len(self._captures), sum(map(len, self._queues.values())),
+                               sum(map(len, self._receipts.values())))

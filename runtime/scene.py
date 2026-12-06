@@ -49,8 +49,6 @@ class SceneNode:
             raise SceneError("fill_color must be an RGBA tuple of bytes")
         if not isinstance(self.clip_children, bool):
             raise SceneError("clip_children must be bool")
-        if not isinstance(self.clip_children, bool):
-            raise SceneError("clip_children must be bool")
 
 
 @dataclass(frozen=True)

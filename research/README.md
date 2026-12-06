@@ -11,6 +11,8 @@
 
 ## 現有研究文件
 
+- `THEME_DESIGN_SYSTEM_BOUNDARY_AUDIT_2026-12-06.md`：W4.10-A0 Theme/Design System 靜態邊界稽核與分層入口/文件需求（OBSERVED/GAP/PROPOSAL）。
+
 - `MAINSPACE_CODE_AUDIT_2026-12-05.md`：Mainspace 程式與安全邊界稽核。
 - `IMPLEMENTATION_GAP_REPORT.md`：原始設計卷冊與既有實作差距。
 - `HARDWARE_ACCESS_INVENTORY.md`：硬體/OS 入口與風險盤點。

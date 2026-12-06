@@ -5,6 +5,7 @@ from runtime.resmgr import ResMgr, EIGHT_GIB
 
 PUBLIC_METHODS = frozenset({
     "account", "acknowledge_event", "acknowledge_key_rotation", "acknowledge_operation_evidence_archive",
+    "acknowledge_quarantine_item",
     "active_event_count", "available_bytes", "boot_check_update",
     "cancel_key_rotation", "cancel_migration", "capacity",
     "child_operation_history", "commit_update", "create_snapshot",
@@ -19,7 +20,7 @@ PUBLIC_METHODS = frozenset({
     "migrate", "migration_capacity", "migration_status", "acknowledge_migration", "operation_evidence_can_release",
     "operation_evidence_capacity", "override", "pause_all_migrations",
     "pause_key_rotation", "pause_migration", "pin_operation_evidence",
-    "place", "prune_snapshots", "quarantine_object", "quarantine_status",
+    "place", "prune_snapshots", "quarantine_object", "quarantine_capacity", "quarantine_status",
     "raw_capacity", "reclaim", "reconcile_operation_lifecycle",
     "regenerable_bytes", "register_scrub_blob", "release_operation_evidence_pin",
     "release_reservation", "report_signal", "request_early_quarantine_delete",
@@ -54,13 +55,19 @@ def test_constructor_keeps_original_positional_prefix_and_appends_optional_contr
         "key_rotation_max_active_payload_bytes", "key_rotation_max_retained_objects",
         "key_rotation_max_objects_per_job", "migration_max_active_jobs",
         "migration_max_retained_jobs", "migration_max_job_payload_bytes",
-        "migration_max_retained_payload_bytes"
+        "migration_max_retained_payload_bytes", "quarantine_max_active_items",
+        "quarantine_max_retained_items", "quarantine_max_journal_records",
+        "quarantine_max_item_id_chars", "quarantine_max_object_id_chars",
+        "quarantine_max_operation_id_chars", "quarantine_max_owner_chars",
+        "quarantine_max_reason_chars", "quarantine_max_ttl_days"
     ]
     assert params[4].default is None
     assert params[5].default == 65536
     assert params[6].default is None
     assert [item.default for item in params[7:12]] == [16, 1024, 256 * 1024 * 1024, 65536, 4096]
-    assert [item.default for item in params[12:]] == [None, None, None, None]
+    assert [item.default for item in params[12:16]] == [None, None, None, None]
+    assert [item.default for item in params[16:19]] == [4096, 65536, 65536]
+    assert [item.default for item in params[19:]] == [256, 256, 256, 256, 1024, 36500]
 
 
 def test_locked_facade_methods_retain_introspectable_signatures():
@@ -70,6 +77,7 @@ def test_locked_facade_methods_retain_introspectable_signatures():
         "quarantine_object": ("self", "obj_id", "reason", "owner", "ttl_days",
                               "now", "operation_id", "item_id"),
         "restore_quarantine": ("self", "item_id", "now", "operation_id"),
+        "acknowledge_quarantine_item": ("self", "item_id"),
         "emit_event": ("self", "event_type", "title", "detail", "dedup_key",
                        "decision_refs", "extra", "now"),
         "create_snapshot": ("self", "name", "manifests", "cost_bytes", "retention",

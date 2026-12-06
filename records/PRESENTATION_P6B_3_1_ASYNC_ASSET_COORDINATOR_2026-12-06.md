@@ -3,7 +3,7 @@
 **Date:** 2026-12-06  
 **Status:** ACCEPTED — deterministic cooperative reference; fake worker only  
 **Previous:** P6b.3.0 async asset lifecycle/fallback contract  
-**Next:** P6b.4 text/font shaping boundary
+**Next:** P6b.5 color management interface
 
 ## Implemented
 
@@ -15,8 +15,8 @@ Added `runtime/asset_async.py::AssetAsyncCoordinator` and immutable contracts:
 - same-key coalescing with exact manifest equality; identity metadata rebinding is rejected;
 - per-consumer lease release; final-lease cancellation/retirement; shared jobs continue while any lease remains;
 - monotonic scene generation advance, stale request rejection, old lease release and stale poll outcomes; `forget_scene()` releases generation slots only when no lease remains;
-- cooperative round-robin `pump(ResourceBudget)` consumes `asset_decode_budget_kib_per_tick`; zero budget starts no worker and performs no step;
-- worker start/step/cancel failures and malformed/over-budget progress fail closed, release reservations and return explicit fallback metadata;
+- cooperative round-robin `pump(ResourceBudget)` consumes `asset_decode_budget_kib_per_tick`; zero budget starts no worker and performs no step; `AssetPumpReport.completed_jobs` reports only jobs completed in the current pump;
+- worker start/step/cancel failures and malformed/over-budget progress fail closed, release reservations and return explicit fallback metadata; failed running tokens receive a cancellation request;
 - READY is published only after `AssetDecodeService.validate_decoded()` checks output limits and manifest claims;
 - pending/failed/cancelled/stale fallback preserves alt text and explicitly marks bounds/semantics preservation. The coordinator does not rewrite SceneNode or replace the last-known-good frame.
 

@@ -97,7 +97,7 @@ The injected `AsyncAssetWorker` exposes:
 5. gives each worker no more than the remaining tick budget and per-step cap;
 6. validates completion through `AssetDecodeService` output validation before publishing READY.
 
-The deterministic coordinator has no thread and owns all state mutation on its caller's pump thread. The reference implementation is `runtime/asset_async.py::AssetAsyncCoordinator`; focused tests: 26 passed, expanded cross-Presentation/resource-budget suite: 184 passed. See `records/PRESENTATION_P6B_3_1_ASYNC_ASSET_COORDINATOR_2026-12-06.md`. A future real worker must marshal completions back to this owner and provide genuinely incremental I/O/decode; it must not call back into presentation state directly.
+The deterministic coordinator has no thread and owns all state mutation on its caller's pump thread. The reference implementation is `runtime/asset_async.py::AssetAsyncCoordinator`; focused tests: 27 passed, expanded cross-Presentation/resource-budget suite: 185 passed. See `records/PRESENTATION_P6B_3_1_ASYNC_ASSET_COORDINATOR_2026-12-06.md`. A future real worker must marshal completions back to this owner and provide genuinely incremental I/O/decode; it must not call back into presentation state directly.
 
 ## 7. Outcomes and fallback
 
@@ -137,4 +137,4 @@ All tests use deterministic fake workers and in-memory manifests/payloads. No `t
 
 Implemented in `runtime/asset_async.py::AssetAsyncCoordinator` with immutable handles/outcomes and a fake-worker protocol. The coordinator implements coalescing, lease refcounts, atomic capacity admission, bounded scene-generation slots, stale-generation release, worker start/step/cancel, zero-budget no-op, rotating per-tick work, output validation, explicit fallback and reservation release. `AssetPumpReport.completed_jobs` is a per-pump delta. Failed running tasks request worker cancellation before their reservations are released.
 
-Acceptance: **27 focused async tests passed** and **185 expanded Presentation/resource-budget tests passed**. A separate focused asset/decode/loader run passed 74; a nine-file Presentation/resource-priority run passed 159. Selected compile/diff checks passed. No filesystem/native codec/thread/device/kernel/VM/hardware tests. See `records/W4_9_P6B_3_1_DETERMINISTIC_ASSET_COORDINATOR_2026-12-06.md`. Next: P6b.4 TextRun/GlyphRun shaping budget contract.
+Acceptance: **27 focused async tests passed** and **185 expanded Presentation/resource-budget tests passed**. A separate focused asset/decode/loader run passed 74; a nine-file Presentation/resource-priority run passed 159. Selected compile/diff checks passed. No filesystem/native codec/thread/device/kernel/VM/hardware tests. See `records/PRESENTATION_P6B_3_1_ASYNC_ASSET_COORDINATOR_2026-12-06.md`. Next: P6b.5 color management interface.

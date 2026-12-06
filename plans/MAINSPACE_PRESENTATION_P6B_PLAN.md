@@ -1,7 +1,7 @@
 # Mainspace Presentation P6b — Scene clipping, assets, text and color
 
 **Workstream:** W4.9 / P6b  
-**Status:** P6b.0–P6b.3.1 ACCEPTED; NEXT P6b.4 text/font shaping boundary  
+**Status:** P6b.0–P6b.5 ACCEPTED; NEXT P6b.6 bounded integration
 **Safety:** CPU-only reference implementation; fake/in-memory providers; no display/GPU/device/kernel/hardware access.
 
 ## Objective
@@ -52,21 +52,30 @@ See `research/PRESENTATION_P6B_BOUNDARY_AUDIT_2026-12-06.md`.
 - Acceptance: **27 focused async tests passed; 185 expanded Presentation/resource-budget tests passed**. Separate focused asset/decode/loader tests: 74 passed; nine-file Presentation/resource-priority run: 159 passed. See `records/PRESENTATION_P6B_3_1_ASYNC_ASSET_COORDINATOR_2026-12-06.md`.
 - No threads, native codecs, filesystem, display/GPU/device/kernel/VM/hardware integration. Last-known-good frame wiring remains a later integration task.
 
-## P6b.4 — Text shaping budget contract (NEXT)
+## P6b.4 — Text shaping budget contract (ACCEPTED)
 
 - Define `TextRun`, `GlyphRun`, glyph cluster/advance/offset and a `TextShaper` protocol.
 - Preserve logical source text and expose script, language, direction and feature settings.
 - Bound UTF-8 input bytes, Unicode scalar count, glyph count, fallback font candidates, output bytes and shaping work.
 - Use deterministic fake shapers; no production font engine or raster font backend in this slice.
+- Implemented `runtime/text_shaping.py`: `FontFaceRef` bound to approved `AssetManifest`; immutable `TextRun`, `ShapedGlyph`, `GlyphRun`, `ShapedText`; injected `TextShaper`; `TextShapeService` and bounded `TextShapeLimits`.
+- `ShapedText` supports multiple contiguous font-selected GlyphRun segments so one logical string can use primary/fallback fonts. Segments partition the complete source string; glyph clusters use Unicode scalar half-open indices. Glyph order within a run may be visual (including RTL) while segments remain in logical order.
+- Validates font media/license/version/hash, fallback chain, language/script/direction/features, glyph/run counts, source coverage, cluster mapping, output accounting and reported work units.
+- Acceptance: **31 focused text-shaping tests passed; 216 expanded P6b/Presentation/resource-budget tests passed**. See `docs/TEXT_SHAPING_CONTRACT.md` and `records/PRESENTATION_P6B_4_TEXT_SHAPING_CONTRACT_2026-12-06.md`.
+- No native font parser/shaper, paragraph bidi, grapheme segmenter, rasterizer, filesystem, display/GPU/device/kernel/VM/hardware integration.
 
-## P6b.5 — Color management interface
+## P6b.5 — Color management interface (ACCEPTED)
 
 - Define validated color-space identifiers and a `ColorTransform` interface between asset source, renderer working space and output space.
 - Define alpha/premultiplication order explicitly; avoid silently blending incompatible source spaces.
 - Provide a deterministic CPU reference transform and tests for known transfer values/rounding.
 - Do not claim ICC parsing, monitor calibration, HDR, GPU shader or physical display integration.
+- Implemented `runtime/color_management.py`: explicit sRGB/linear-sRGB/Display-P3/linear-Display-P3 identifiers, immutable RGBA8 ColorBuffer, straight/linear-premultiplied alpha modes, injected ColorTransformer protocol, bounded ColorTransformService and deterministic D65 CPU reference.
+- Defines exact transfer-decode → linear unpremultiply → XYZ primaries conversion → destination gamut clip → linear premultiply → transfer encode ordering; alpha remains unchanged. Defaults: 4,096 dimensions, 4,194,304 pixels, 16 MiB and 24 work units/pixel.
+- Acceptance: **22 focused color-management tests passed; 238 expanded P6b/Presentation/resource-budget tests passed**. See `docs/COLOR_MANAGEMENT_CONTRACT.md`, `research/PRESENTATION_COLOR_PIPELINE_BOUNDARY_AUDIT_2026-12-06.md` and `records/PRESENTATION_P6B_5_COLOR_MANAGEMENT_INTERFACE_2026-12-06.md`.
+- Existing `SoftwareRasterizer` is deliberately unchanged; its byte-domain premultiplication is not linear-light blending. P6b.6 must integrate pixel format/color-space metadata and blend path together.
 
-## P6b.6 — Integration and acceptance
+## P6b.6 — Integration and acceptance (NEXT)
 
 - Integrate scene clipping, decoded asset surfaces, explicit fallback, text glyph runs and color transforms under shared resource budgets.
 - Keep render work bounded by surface bytes, command count, decoded pixels, text shaping work and async in-flight limits.

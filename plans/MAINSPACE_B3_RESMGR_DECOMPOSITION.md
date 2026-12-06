@@ -2,7 +2,7 @@
 
 > **Governance:** This is a subsystem plan. Cross-project ordering and the only NEXT are owned by `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`.
 
-**Status:** B3.0–B3.3 and B3.4-A0–A2 ACCEPTED (scoped); NEXT — B3.4-A3 typed Quarantine transfer and reversible in-memory state machine. No package movement has been authorized.
+**Status:** B3.0–B3.5 CLOSED (scoped); B3.6-A0–A4.4 ACCEPTED; NEXT — B3.6-A5.0 Quarantine extraction boundary audit (static only).
 
 **Source baseline:** `research/RESMGR_DECOMPOSITION_SOURCE_AUDIT_2026-12-06.md`.
 
@@ -97,26 +97,151 @@ Candidate package location follows the broader module map (`runtime/os_runtime/r
 - Record: `research/RESMGR_QUARANTINE_TRANSFER_AUDIT_2026-12-06.md`.
 - Static audit only; no runtime tests or implementation changes.
 
-#### B3.4-A3 — Typed Quarantine transfer and reversible in-memory state machine (NEXT)
+#### B3.4-A3 — Typed Quarantine transfer and reversible in-memory state machine (ACCEPTED — scoped)
 
-- Extend transfer command/receipt identity with object ID and quarantine item ID; bind operation ID, direction, exact amount and compensation linkage.
-- Define and implement idempotent U→R and R→U state transitions under the existing parent RLock, including effect-then-raise/ambiguous outcome handling.
-- Add reference-aware fake-root handoff before expiry/early-delete releases R; unknown ownership remains retained.
-- Test normal/replay/conflict/compensation/partial failure/conservation. No filesystem or physical deletion.
+**A3.1 — Typed transfer identity and state-machine design (ACCEPTED — contract/design only)**
+
+- `AccountingCommand.TRANSFER` now requires object ID, quarantine item ID and exact immutable `ObjectPlacementRecord`; payload identity binds direction, amount, record metadata, reason/owner/TTL/time and compensation linkage.
+- Rejects regenerable objects, mismatched object/record identity or size, invalid bucket pairs, non-positive TTL and non-finite timestamps.
+- Defined `U_ACTIVE`, pending, `R_ACTIVE`, restored, reclaim-pending, referenced-retained, GC-candidate and unresolved states; specified effect-then-raise observation protocol and reference-aware GC handoff.
+- Added `research/RESMGR_QUARANTINE_TRANSFER_STATE_MACHINE_DESIGN_2026-12-06.md` and `tests/test_resmgr_quarantine_transfer_contract.py`; updated the existing contract fixture to provide required identity.
+- Acceptance: selected pure contract tests **12 passed** after the final rerun; no runtime transfer behavior is claimed.
+
+**A3.2 — Reversible U↔R in-memory transfer implementation (ACCEPTED — scoped)**
+
+- Quarantine preserves the exact immutable `ObjectPlacementRecord`; CapacityLedger publishes/removes exact records without reconstructing defaults.
+- Typed AccountingPort routes U→R and R→U with stable operation/item identity, exact reverse linkage, idempotent replay and collision preflight.
+- Effect-then-raise is reconciled from detached owner observations; before-effect failures roll back the other owner where safe; ambiguous outcomes remain APPLYING/fail-closed.
+- Quarantine transfer evidence participates in automatic operation lifecycle reconciliation.
+- Acceptance: **65 selected pure/in-memory tests passed**; selected compile and diff checks passed. See `records/B3_4_A3_2_REVERSIBLE_QUARANTINE_TRANSFER_2026-12-06.md`. No filesystem/L5/kernel/VM/hardware tests.
+
+**A3.3 — Reference-aware expiry/early-delete handoff (ACCEPTED — fake-root/in-memory only)**
+
+- Quarantine-owned GC root transfers with U↔R; registered shared/external roots are observed and retained. Unknown/missing roots and size mismatch remain fail-closed.
+- TTL/24-hour eligibility does not release R; only a ready GC candidate after authorized final-root handoff can release R. Accounting-ambiguous candidates remain pending and are not physically collected.
+- Acceptance: **75 selected pure/in-memory tests passed**; selected compile and diff checks passed. See `records/B3_4_A3_3_REFERENCE_AWARE_GC_HANDOFF_2026-12-06.md`.
+- No physical deletion, filesystem/kernel reachability proof, durability or crash-recovery claim. `tests/test_gc.py` and `tests/test_quarantine.py` filesystem-backed suites were not executed.
+
+**B3.4-A3 CLOSED (scoped)** — A3.1 typed identity/design, A3.2 reversible U↔R and A3.3 reference-aware fake GC handoff accepted. **NEXT: B3.5 Decision/Event and evidence ports.**
 
 ### B3.5 — Decision/Event and evidence ports
 
-- Define typed DecisionSink/EventStore interfaces and preserve current JSONL field formats.
-- Make append failure semantics explicit; do not silently upgrade best-effort append into a durability claim.
-- Define bounded in-memory operation evidence retention/export rules. Do not evict evidence still required for idempotency/reconciliation.
-- Keep durable WAL/fsync/checkpoint/recovery in W2.16.
+**B3.5-A1 — Typed ports and append receipts (ACCEPTED — scoped)**
+
+- Added typed DecisionSink/EventStore protocols, immutable record values, append receipts/statuses and JSONL adapters preserving the legacy field shapes.
+- Wired typed sinks into ResMgr `_record()` and EventManager. Append failure is observable and does not falsely fail an already-published in-memory operation/event.
+- EventManager has a bounded event count and refuses overflow rather than evicting evidence; explicit acknowledged-event pruning frees capacity. Added a no-eviction bounded diagnostic buffer.
+- Acceptance: **36 selected pure/in-memory tests passed**; selected compile and diff checks passed. See `records/B3_5_A1_TYPED_DECISION_EVENT_PORTS_2026-12-06.md`. JSONL filesystem adapter tests were not run.
+
+**B3.5-A2.1 — Child DecisionSink callsite migration (ACCEPTED — scoped)**
+
+- Quarantine, Update, Snapshot, Scrub, GC, KeyRotation, PolicyModule and Runtime Supervisor now use the typed DecisionSink adapter. ResMgr injects one shared sink into its children; Supervisor shares one with PolicyModule and ResMgr.
+- `decision_record()` is now called only by the JSONL adapter; legacy diag read/query API and JSONL field schema remain unchanged.
+- Acceptance: **45 selected pure/in-memory tests passed**; selected compile and diff checks passed. JSONL filesystem writes/read-back not run. See `records/B3_5_A2_1_CHILD_DECISION_SINK_MIGRATION_2026-12-06.md`.
+
+**B3.5-A2.2.1 — Operation evidence export and pinning (ACCEPTED — in-process contract only)**
+
+- Added detached, content-addressed `OperationEvidenceBundle` exports covering lifecycle authority, child histories/observations and reconciliation.
+- Added an `EvidenceArchive` protocol, explicit durable archive receipt contract and bounded pin registry. Release eligibility requires exact digest match, explicit durable acknowledgement and zero pins.
+- No compaction or deletion is implemented; absent a durable archive backend, all operation/idempotency evidence remains retained in memory.
+- Acceptance: **49 selected pure/in-memory tests passed**; selected compile and diff checks passed. See `records/B3_5_A2_2_1_OPERATION_EVIDENCE_EXPORT_PINNING_2026-12-06.md`.
+
+**B3.5-A2.2.2 — Pre-effect evidence capacity/backpressure (ACCEPTED — ResMgr composition scope)**
+
+- `OperationLifecycleLedger` is bounded (default 65,536 records) and rejects new normal operations before their effect when the normal budget is exhausted. Existing operation-ID replay remains available.
+- Reserve 1/16 of the lifecycle capacity for compensation by default; AccountingPort and Migration rollback preflight compensation capacity before mutating original lifecycle/participant state.
+- Added typed `EVIDENCE_CAPACITY` error and capacity diagnostics. ResMgr child-journal histories are bounded indirectly by the finite lifecycle operation population plus at most one GC collect event per previously tracked blob. No child evidence is truncated.
+- Acceptance: **79 selected pure/in-memory tests passed**; selected compile and diff checks passed. See `records/B3_5_A2_2_2_PRE_EFFECT_EVIDENCE_BACKPRESSURE_2026-12-06.md`.
+- Scope is ResMgr-owned composition; standalone direct child-manager use does not inherit the parent lifecycle cap. Compensation reserve exhaustion remains fail-closed. No durable archive/compaction.
+
+**B3.5 CLOSED (scoped)** — typed Decision/Event ports, all ResMgr child/policy/supervisor decision callsites, detached evidence export/pinning and pre-effect operation-evidence backpressure accepted. **NEXT: B3.6-A0 extraction boundary/API compatibility audit; no module movement before that audit.**
 
 ### B3.6 — Compatibility facade and module extraction
 
-- Move one ownership domain per batch; keep `runtime.resmgr.ResMgr` as facade.
-- Add importer/public-symbol/constructor/result-shape compatibility fixtures before each move.
-- Remove old implementations only after no supported consumer imports them directly.
-- Final acceptance includes all selected pure-memory accounting, child lifecycle, lock/callback, reconciliation and compatibility tests; filesystem tests require separate safety approval.
+**B3.6-A0 — Extraction boundary/API compatibility audit (ACCEPTED — static only)**
+
+- Audited `ResMgr` method ownership, constructor/import consumers, direct private test dependencies, lock/callback choreography and child-module import compatibility.
+- `runtime/resmgr.py` is 1,673 lines; `runtime/supervisor.py` is the only production runtime importer found; tests directly import ResMgr and child classes. `EIGHT_GIB` is also imported from `runtime.resmgr`.
+- Identified Migration and Quarantine as high-coupling extraction risks; diagnostics/event facade is the lowest-coupling candidate. No module moved.
+- Record: `research/RESMGR_EXTRACTION_BOUNDARY_AND_COMPATIBILITY_AUDIT_2026-12-06.md`. Static AST/callsite audit only; selected `py_compile` and `git diff --check` passed; no runtime tests.
+
+**B3.6-A1 — Compatibility baseline fixtures (ACCEPTED — scoped)**
+
+- Frozen public ResMgr method-name set, constructor positional prefix, appended optional controls, key method parameter names, `EIGHT_GIB`, legacy child import paths, result/reason shapes and read-only child views.
+- Added pure legacy JSONL field-shape assertions and applied `functools.wraps` to `_resmgr_locked` so signatures remain introspectable without changing lock behavior.
+- Acceptance: **87 selected pure/in-memory tests passed**; selected compile and diff checks passed. See `records/B3_6_A1_RES_MGR_COMPATIBILITY_BASELINE_2026-12-06.md`. No module moved.
+
+**B3.6-A2 — Decision query service extraction (ACCEPTED — one low-coupling domain)**
+
+- Moved `why()` aggregation and `explain_decision()` lookup into `runtime/resmgr_diagnostics.py`; ResMgr methods remain locked compatibility wrappers.
+- Preserved result shapes, filters, ordering and legacy `read_decisions()` semantics. The service owns no lock.
+- Acceptance: **19 pure diagnostics/compatibility/concurrency tests passed**; selected compile and diff checks passed. One accidental `tmp_path` suite execution is recorded separately in `records/TEST_BOUNDARY_DEVIATION_2026-12-06_B3_6_A2.md`; the pure-only rerun excluded it. See `records/B3_6_A2_DECISION_QUERY_SERVICE_EXTRACTION_2026-12-06.md`.
+
+**B3.6-A3 — KeyRotation orchestration/compatibility-writeback boundary audit (ACCEPTED — static)**
+
+- Audited caller-owned `KeyedObject` terminal write-back, manager-owned detached job state, callback timing, cancellation/rollback and public facade return shapes.
+- Identified unbounded terminal job history and active-job payload retention; these require an explicit admission/retention contract before extraction.
+- No code moved. See `research/RESMGR_KEYROTATION_EXTRACTION_BOUNDARY_AUDIT_2026-12-06.md`.
+
+**B3.6-A3.1 — KeyRotation compatibility baseline fixtures (ACCEPTED — pure/in-memory)**
+
+- Added fixtures for detached ownership, terminal success/rollback/cancel write-back, duplicate input validation, status/list compatibility, read-only child view and callback parent-lock ownership.
+- Frozen current terminal retention behavior: jobs remain in manager history; no pruning was added.
+- Acceptance: **27 selected pure/in-memory tests passed**; selected compile and diff checks passed. No `tests/test_keyrotation.py` tmp_path tests. See `records/B3_6_A3_1_KEYROTATION_COMPATIBILITY_BASELINE_2026-12-06.md`.
+
+**B3.6-A3.2 — KeyRotation job admission/retention contract and coordinator extraction (ACCEPTED — scoped)**
+
+- Default limits: 16 active jobs, 1,024 retained jobs, 256 MiB active payload bytes, 65,536 retained object metadata records and 4,096 objects/job; all configurable through appended optional ResMgr constructor arguments.
+- Admission is pre-publication and fail-closed. Terminal payload references/callbacks are released while detached result/status history remains. No automatic terminal eviction; explicit acknowledgement is required.
+- Extracted `runtime.resmgr_keyrotation.ResMgrKeyRotationCoordinator`; it owns no lock and is called under the existing ResMgr parent RLock. `run_key_rotation()` keeps one bounded tick per lock acquisition.
+- Kept `runtime.keyrotation` import/API and ResMgr compatibility wrappers/aliases. Added additive capacity and acknowledgement APIs.
+- Acceptance: **33 selected pure/in-memory tests passed**; selected compile and diff checks passed. No tmp_path, filesystem, L5/kernel/VM/hardware tests. See `records/B3_6_A3_2_KEYROTATION_ADMISSION_RETENTION_COORDINATOR_2026-12-06.md`.
+
+**B3.6-A4.0 — Migration extraction boundary audit (ACCEPTED — static only)**
+
+- Audited MigrationScheduler/ResMgr orchestration: parent-lock protocol, prepare/execute/finalize phases, generation tokens, journal/evidence ownership, callback failure/retry, retention, payload lifetime and direct `.jobs` consumers.
+- Identified an unsynchronized live-job lookup/deepcopy in `execute_callback()` outside the parent lock; finalization rechecks generation/token, but the snapshot read itself is not synchronized. A4.1/A4.2 must replace this with a detached action/snapshot prepared under the parent lock, without adding a child lock.
+- Identified unbounded active/terminal job and source/destination payload retention; completed history also carries recyclable extent obligations.
+- Source-backed static audit only; no code movement or runtime tests. See `research/RESMGR_MIGRATION_EXTRACTION_BOUNDARY_AUDIT_2026-12-06.md`.
+
+**B3.6-A4.1 — Migration compatibility baseline fixtures (ACCEPTED — pure/in-memory)**
+
+- Added `tests/test_resmgr_migration_compatibility.py` for wrapper signatures/result shapes, read-only child view, operation/finalize callback lock phases and recyclable lifecycle.
+- Ran exact existing pure-memory node IDs for rollback retry, generation/token checks, stale-commit compensation, global-pause recovery and unlocked callbacks.
+- Acceptance: **47 selected pure/in-memory tests passed**; selected compile and diff checks passed. No `tests/test_migration.py` tmp_path tests. See `records/B3_6_A4_1_MIGRATION_COMPATIBILITY_BASELINE_2026-12-06.md`.
+
+**B3.6-A4.2 — Migration admission/retention and detached callback snapshot contract (ACCEPTED — design only)**
+
+- Defaults specified: 16 active jobs, 1,024 retained jobs, 64 MiB per-job source payload, 512 MiB aggregate conservative retained payload reservation; reserve `3 * len(data)` per payload-bearing job.
+- Terminal payload release is lifecycle-aware: failed/cancelled/rolled-back after successful terminal finalize; completed only after recyclable marker collection. Explicit acknowledgement is required; no silent history eviction or implied archive.
+- Callback snapshot and callback references must be captured under the parent RLock; execute uses only detached action data outside the lock; finalize revalidates generation/phase/operation token under the parent lock. No child lock.
+- See `docs/RESMGR_MIGRATION_CAPACITY_AND_CALLBACK_SNAPSHOT_CONTRACT.md` and A4.2 record.
+
+**B3.6-A4.3 — Migration bounded admission, payload retention and detached callback action implementation (ACCEPTED)**
+
+- Implemented A4.2 in `MigrationScheduler` and locked ResMgr wrappers/capacity observation/acknowledgement. Defaults: 16 active jobs, 1,024 retained jobs, 64 MiB/job and 512 MiB aggregate conservative `3 * len(data)` reservation.
+- Terminal payload release follows rollback/finalize and recyclable-collection lifecycle; explicit acknowledgement is required; no silent eviction.
+- Callback snapshot and callback references are captured at prepare under the parent RLock; execute uses action-only data outside lock; finalize revalidates token and releases action-owned snapshot references.
+- Acceptance: **57 selected pure/in-memory tests passed**. No `tests/test_migration.py` tmp_path tests. See `records/B3_6_A4_3_MIGRATION_BOUNDED_ADMISSION_AND_SNAPSHOT_2026-12-06.md`.
+
+**B3.6-A4.4 — ResMgrMigrationCoordinator extraction (ACCEPTED — lock-free coordinator)**
+
+- Added `runtime/resmgr_migration.py::ResMgrMigrationCoordinator` for ResMgr-specific submission/callback wiring, prepare/drain, unlocked execute and locked finalize/cancel orchestration.
+- Coordinator receives the existing parent RLock by reference; it creates/owns no lock. `ResMgr` remains the synchronization owner and compatibility facade.
+- Preserved public wrappers, `_migration_scheduler`/journal compatibility aliases, private `_execute_migration_callbacks()` delegate, one-tick lock protocol, callback phases, lifecycle ledger/journal effects and standalone scheduler inline callback mode.
+- Acceptance: **60 selected pure/in-memory tests passed**; selected compile and diff checks passed. No `tests/test_migration.py` tmp_path tests. See `records/B3_6_A4_4_MIGRATION_COORDINATOR_EXTRACTION_2026-12-06.md`.
+
+**B3.6-A5.0 — Quarantine extraction boundary audit (NEXT — static only)**
+
+- Re-audit QuarantineZone/ResMgr after transfer lifecycle and Migration extraction: ownership, typed transfer state, accounting port, operation lifecycle/journal, callbacks, retention/capacity, read-only views and direct consumers.
+- Produce a source-backed extraction boundary and compatibility map only. No module movement or runtime behavior changes during the audit.
+
+
+**B3.6-A4+ — One-domain-at-a-time extraction (DEFERRED)**
+
+- Keep `runtime.resmgr.ResMgr` as compatibility facade and move one ownership domain per batch only after its contract and compatibility fixtures are accepted.
+- Keep legacy child import modules as shims/re-exports. Remove old implementations only after no supported consumer imports them directly.
+- Final acceptance includes selected pure-memory accounting, child lifecycle, lock/callback, reconciliation and compatibility tests; filesystem tests require separate safety approval.
 
 ## 5. Explicitly deferred
 

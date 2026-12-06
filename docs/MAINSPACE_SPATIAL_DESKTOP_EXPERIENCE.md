@@ -1,7 +1,7 @@
 # Mainspace Spatial Desktop — 空間式桌面與工作空間體驗
 
-**狀態：** SPECIFIED（概念與互動語意）；composition audit PARTIAL（座標／System surface／owner 仍 OPEN）；尚未實作
-**版本：** 0.4
+**狀態：** SPECIFIED（概念與互動語意）；W4.10a-A1/B/C/D/E/F/G/H/I 個別語意／責任／驗收契約 ACCEPTED；整合 semantic/specification gate ACCEPTED；唯一 NEXT W4.11-A；Spatial Start/Timeline/Composer/IME runtime 尚未實作
+**版本：** 0.6
 **來源：** 使用者提供的兩張手繪示意圖：① 對話紀錄的縱向時間序列、淡出邊界與獨立輸入區；② 開始列的 X 字符雙斜筆劃應用導覽、指標命中四個分支選擇整軸景深、滾輪沿作用軸瀏覽與獨立系統匣；後續補充的 Start Folder 主容器與並行頁籤，以及 Folder → Conversation 的拖放交接路徑。生成概念圖只作視覺討論參考。
 **所屬：** Mainspace Presentation System（OS 一級子系統）
 
@@ -58,7 +58,30 @@
 
 以下仍為 `OPEN`，不得由原型圖或實作者自行猜定：SystemRail 與 SystemTray 的包含／鄰接關係、通知入口與通知歷史的責任分工、裝置無關 logical coordinate 與 responsive mapping、X 軸幾何／軌道拓撲、元件唯一 owner/lifecycle/schema、focus arbitration 與 IME/input contract。
 
-本輪未確認硬性規格衝突。逐項狀態、證據與下一步見 `records/W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`。W4.10a-A 整體為 PARTIAL；完成 A1 前不得放行 W4.11 WindowManager。
+本段記錄最初 A0/A1 邊界稽核時的歷史狀態：當時 W4.10a-A 為 PARTIAL。其後 A1–I 與整合 semantic gate 已 ACCEPTED；W4.11-A 僅放行 WindowManager/Workspace canonical contract/design，runtime 仍需 G1/G2 與獨立 scope review。逐項歷史證據見 `records/W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`。
+
+### 2.2.2 System surfaces and coordinate ownership（W4.10a-A1）
+
+- SystemRail 是常駐 OS-owned system navigation/status surface；SystemTray 是獨立 OS-owned interaction surface，由 Rail 入口召回，具有獨立 surface identity、focus lifecycle 與內容模型。兩者由 OS Shell 共同管理，但不是同一 surface，也不是 App 平面的一部分。
+- NotificationService 擁有 canonical notification records/state；SystemRail 顯示摘要／召回入口，SystemTray 顯示目前有效且可操作通知，ConversationHistory 顯示可回溯歷史投影。三者不可建立互相獨立的通知真相。
+- Spatial composition 使用 DisplayLogicalSpace、WorkspaceLogicalSpace、ComponentLocalSpace 與 `logical_unit (lu)`；不直接以 physical pixel 作為跨元件權威座標。DisplayMapping、safe insets 與 transform 必須明確且版本化；render/hit-test/semantic bounds 使用同一 mapping generation。
+- Responsive composition 依可用 logical extent、input modality、safe insets、文字放大與 accessibility settings 決定 expanded/compact/constrained 語意 profile；profile 轉換保留 focus、scroll、draft 與 pending attachments。
+- OS Shell 擁有 WorkspaceCanvas/SystemRail/SystemTray/ContextDock/Composer surface composition；NotificationService 擁有通知資料；PresentationSupervisor 擁有呈現連續性與 LKG，不因此成為全部 Shell state 或全域 input focus 的 owner。完整 owner matrix 與 OPEN 數值項目見 `docs/SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md`。
+
+本節凍結語意／責任，不凍結數值 breakpoint、最終像素幾何、multi-display spanning policy、focus state machine、IME 或 runtime。
+
+### 2.3.1 State & Focus contract（W4.10a-B）
+
+- Workspace mode（ambient/focus/context/history/overview）、OS overlay、keyboard focus、pointer hover/capture、accessibility cursor、visual attention 與 App lifecycle 是正交狀態，不可混成單一 enum。`system_recovery` 是 OS critical overlay/policy state。
+- 全系統只有一個 active keyboard focus owner。Hover、X 軸景深、透明度與視覺顯著度不會自動取得或竊取 keyboard focus。
+- 使用者明確開啟 SystemTray 時，Tray 取得自身 interaction focus；關閉時恢復有效的前一 focus target，否則回 OS safe focus anchor。Blocking OS recovery 可依 policy preempt；非阻斷通知不得無故中斷文字輸入。
+- Focus restoration 使用 identity/generation-scoped token，並非 capability；target 失效時 fail closed 到 OS safe anchor。
+- App stall/crash 不得清除 Shell、SystemRail、Recovery 或其他 App 狀態；PresentationSupervisor 保持 LKG/continuity，但不因此成為全域 focus owner。
+- 精確鍵位、IME composition、Enter/Shift+Enter、gesture precedence、數值 timeout 與 focus runtime 留待 C/D/E/H/I/W4.12/W4.13。
+
+Spatial Start / Application Navigator 的正式語意契約：`docs/SPATIAL_START_NAVIGATOR_CONTRACT.md`；H 的 Conversation Timeline 契約：`docs/SPATIAL_CONVERSATION_TIMELINE_CONTRACT.md`。
+
+正式契約與驗收：`docs/SPATIAL_STATE_AND_FOCUS_CONTRACT.md`、`records/W4_10A_B_STATE_AND_FOCUS_CONTRACT_2026-12-06.md`。本節是語意規格，不代表已存在 focus/input runtime。
 
 ## 2.3 主要互動狀態
 
@@ -82,6 +105,12 @@
 ### 3.3 ContextDock
 依選取物件與當前工作狀態提供操作，不是一個永久塞滿快捷鍵的工具列。每個 action 都需要來源、權限、適用對象、失效條件與可撤銷性描述。無上下文時顯示中性搜尋／命令入口，不憑空推斷或自動執行高影響操作。
 
+### 3.3.1 Conversational System Help entry（W4.10b requirement seed）
+
+Conversation 不只可用來操作 AI，也可作為 Mainspace 的自然語言說明入口。使用者可直接詢問「這個功能怎麼用／為什麼不可用／有哪些限制」，assistant 依問題按需檢索 canonical system documentation，再依 Ordinary User、Expert 或 Engineer 的資訊深度解釋，並附文件版本、精確章節與成熟度。這是文件檢索／說明能力，不是把整套說明書寫進 system prompt，也不是新增第三條 Spatial Start 軸。
+
+System prompt 負責檢索規則、引用格式、成熟度辨識與禁止猜測；文件服務按需提供相關段落。此入口不得因使用者詢問系統功能而自動讀取個人檔案、附件、診斷資料、host telemetry 或整段歷史，也不授予 AI context consent。無權限、無來源、版本不符或檢索失敗時必須明確告知，不可把 SPECIFIED 說成已實作。三層說明深度與 User Guide／Expert Operations Guide／Engineering Manual 的完整契約歸 W4.10b；目前僅為需求種子，無 retrieval runtime。
+
 ### 3.4 ConversationSurface
 拆為 ConversationHistory（只讀／可搜尋的事件與對話紀錄）、ConversationComposer（輸入、草稿、附件與送出控制）、ConversationSessionAdapter（連接 AI 或其他服務；不是桌面本身）。歷史與輸入不能只用一個透明度容器混在一起；需要清楚的焦點、捲動、保留與隱私政策。
 
@@ -93,6 +122,8 @@
 - 使用者與 AI 的訊息可有不同的作者識別（例如名稱／小型識別符號），但不可只靠顏色辨別。AI 標記可作為訊息群組起點或視覺錨點；具體圖形仍待 Theme/Art token 化。
 - ConversationComposer 是固定或可召回的獨立輸入區，不隨歷史訊息一起捲走。輸入區的送出、換行、快捷鍵與 IME 行為需另訂 Input contract；不可從草圖中的 Enter 箭頭猜定 Enter 必然送出。
 - History scroll 與 Composer editing 是兩個獨立焦點／輸入狀態；滑鼠滾輪在歷史區內只控制歷史時間軸；只有指標位於 Spatial Start 的軸分支命中區時，滾輪才沿該作用軸瀏覽。兩個區域的滾輪事件必須由命中區與焦點 owner 明確路由，不得跨區誤觸。
+
+W4.10a-H 已將上述體驗收斂為正式語意契約：`docs/SPATIAL_CONVERSATION_TIMELINE_CONTRACT.md`。Timeline 是唯讀 composite projection，Conversation/History service 與 NotificationService 保持各自 canonical ownership；跨來源合併使用穩定排序與 tie-break，但不宣稱跨 owner 的全域因果順序。Fade 僅作用於 viewport；scroll anchor、keyboard focus、accessibility cursor、selection/caret 分離。Composer 具有獨立生命週期；IME composition 優先於 Enter，IME commit 不等於 submit，Shift+Enter 在一般編輯狀態插入換行，送出必須是明確且經 owner acknowledgement 的請求。Virtualized cell recycling 不得改變歷史資料，並以 source/projection generation 防止 stale completion 與敏感內容殘留。隱私 redaction 先於 render/search/semantic/notification/diagnostic fan-out。驗收僅為 semantic/design contract，不代表 Timeline、Composer、IME、search 或 virtualization runtime 已存在。
 
 ### 3.5 ApplicationSurface / AppCapsule
 AppCapsule 是應用節點的摘要入口：名稱、狀態、工作區、未完成任務、資源提示與召回操作。ApplicationSurface 是真正互動內容；可視窗化、分割、浮動、沉浸或暫時收納。最小化只改變呈現狀態，不自動等於 suspend、terminate 或釋放資料。應用故障時只替換其受限區域，不能連帶清除整個桌面。
@@ -177,6 +208,19 @@ Start Folder 應能直接把內容交接到 ConversationComposer；使用者不�
 - 權限、附件讀取與內容解析由受控 service 執行；Presentation UI 不直接讀取任意檔案內容。
 
 
+### 3.11 Component ownership and lifecycle contract（W4.10a-C）
+
+所有組件以唯一 canonical owner 管理 mutable state；其他 surface 只讀 immutable/versioned projection 或送出經 owner 驗證的 request。具體 owner、inputs/outputs、lifecycle、error/fallback/cancel/retry、capability 與依賴方向以 `docs/SPATIAL_COMPONENT_CONTRACTS.md` 為準。
+
+- OS Shell 擁有 WorkspaceCanvas、SystemRail/SystemTray、SpatialStart、StartFolder、ContextDock 等系統表面；NotificationService 擁有通知 canonical records。
+- ConversationHistory 是只讀投影；Conversation service 擁有已提交訊息；Composer draft/pending attachment 與提交後訊息分離。拖放只建立待提交 reference，不等於讀取、送出或 AI context consent。
+- WindowManager（W4.11）擁有 App window identity/geometry/visibility/lifecycle 與 window-to-workspace membership；Workspace service owns workspace identity/order/active selection；OS FocusPolicy owns actual keyboard focus。AppCapsule/Overview 是 projection 與 request surface，不擁有 App process/runtime。
+- OS Input/Focus Policy service 擁有實際 keyboard focus 仲裁；Presentation attention adapter 只消費 focus decision。PresentationSupervisor 只負責 presentation LKG/continuity，不是 global focus owner。
+- Theme/Asset/Motion/Sound 只提供受限呈現輸入，不授予權限、不改變程序優先級或 authoritative hit geometry。
+- 所有跨組件操作需帶版本化 contract、owner/target identity、generation、capability context、bounded budget 與明確 outcome；stale target 不可按同名物件替代。
+
+本契約已凍結邏輯責任，不代表 API、IPC、序列化 schema 或 runtime 已存在。
+
 ## 4. 視覺語言與透明度規則
 
 - 大面積留白是可用空間，不是必須填滿的空白。
@@ -213,6 +257,14 @@ Start Folder 應能直接把內容交接到 ConversationComposer；使用者不�
 - 每個狀態都有非動畫、非顏色的可辨識替代方式。
 - 應用生命週期與視覺呈現狀態分離。
 - 資源壓力下先降級裝飾，不犧牲輸入、狀態與恢復能力。
+
+## Accessibility & Privacy policy alignment (W4.10a-E)
+
+The normative semantic-node, non-spatial navigation, assistive action, privacy classification, staged consent, redaction and revocation rules are defined in `docs/SPATIAL_ACCESSIBILITY_AND_PRIVACY_CONTRACT.md`. Semantic trees are projections, not data owners; screen-reader access follows the same authorization/redaction rules as visual presentation. Folder drop, content read, AI-context inclusion and submission remain separate user-authorized stages. This experience document expresses product intent; the E contract is the cross-component policy authority.
+
+## Visibility & Motion policy alignment (W4.10a-D)
+
+The normative visibility, opacity/contrast, attention, motion, Reduced Motion/Transparency, pinning and resource-pressure degradation rules are defined in `docs/SPATIAL_VISIBILITY_AND_MOTION_POLICY.md`. In particular, Spatial Start depth changes remain presentation-only with stable hit regions; Conversation Timeline fade remains viewport-only; essential OS/system status remains perceivable; and motion/effects degrade before presentation continuity or recovery paths. This experience document provides product intent; the D contract is the cross-component policy authority.
 
 ## 6. 與 Mainspace OS 架構的關係
 
@@ -312,3 +364,13 @@ Do not make the generated image itself the implementation specification or produ
 - 正式資產需重新設計或逐項審核，進入 Asset Pipeline，記錄來源、授權、hash、替代文字、尺寸、色彩空間與版本。
 - 實際 UI 必須由 Scene/Widget/Semantic Tree + ThemeTokens + AssetManifest + renderer 組合產生。
 - 本設計目前沒有真實 WindowManager、完整 shell、compositor、GPU、DRM/KMS 或裝置整合；任何圖像都不代表這些能力已存在。
+
+
+## Resource & Continuity policy alignment (W4.10a-F)
+
+Spatial Desktop consumes the existing Presentation resource and continuity authorities; it does not create a second arbiter, scheduler, LKG owner, asset coordinator or rasterizer. The cross-component contract is `SPATIAL_RESOURCE_AND_CONTINUITY_CONTRACT.md`. It defines protected OS/Presentation logical floors, bounded work and cancellation, independent freshness checks for frame/Theme/asset/semantic/display/privacy/consent state, privacy-first redaction when a visual LKG becomes unauthorized, provider failure isolation, ordered degradation and generation-aware atomic recovery. Numeric platform budgets and runtime enforcement remain OPEN; this is a semantic policy, not a compositor or hardware guarantee.
+
+
+## Test and acceptance model (W4.10a-G)
+
+A–F contracts are mapped to deterministic invariants, fault-injection scenarios, G0–G4 evidence maturity and an audited upstream regression allowlist in SPATIAL_DESKTOP_TEST_AND_ACCEPTANCE_MODEL.md. Existing Presentation/Theme tests are upstream component evidence only, not Spatial Desktop integration acceptance. Spatial runtime does not yet exist; no executable Spatial conformance is claimed.

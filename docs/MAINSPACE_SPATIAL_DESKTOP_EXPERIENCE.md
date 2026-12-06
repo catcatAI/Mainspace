@@ -1,6 +1,6 @@
 # Mainspace Spatial Desktop — 空間式桌面與工作空間體驗
 
-**狀態：** SPECIFIED（概念與互動規格；尚未實作）
+**狀態：** SPECIFIED（概念與互動語意）；composition audit PARTIAL（座標／System surface／owner 仍 OPEN）；尚未實作
 **版本：** 0.4
 **來源：** 使用者提供的兩張手繪示意圖：① 對話紀錄的縱向時間序列、淡出邊界與獨立輸入區；② 開始列的 X 字符雙斜筆劃應用導覽、指標命中四個分支選擇整軸景深、滾輪沿作用軸瀏覽與獨立系統匣；後續補充的 Start Folder 主容器與並行頁籤，以及 Folder → Conversation 的拖放交接路徑。生成概念圖只作視覺討論參考。
 **所屬：** Mainspace Presentation System（OS 一級子系統）
@@ -44,7 +44,23 @@
 
 這些是語意層，不要求所有畫面都固定使用底部列。桌機、平板、觸控、超寬螢幕與小視窗可選擇側邊、底部、浮動或自動收納配置，但 OS 系統狀態和恢復入口必須有穩定位置與可預期召回方式。
 
-### 2.3 主要互動狀態
+#### 2.2.1 Composition contract audit disposition（2026-12-06）
+
+本規格的語意組成基線已完成第一輪靜態稽核，但**不是完整幾何／座標規格，也不是 runtime 實作**。以下不變式可作為後續工作基線：
+
+- L0–L5 是語意責任分區，不代表固定像素位置或固定 Z-order。
+- OS-owned SystemRail/SystemOverlay 不可由 App 覆蓋、仿冒或清除；App 擁有內容，OS 擁有表面幾何、焦點、層級、資源與 lifecycle policy。
+- 空間、注意力與工作生命週期正交；淡化／焦點／最小化不能改變權限、信任或程序優先權。
+- X 導覽是兩條斜向軸、四個分支 hit regions；整軸切換景深，交叉中心／軸外中性，景深不是第三導航軸。
+- Start Folder 是 X 中心附近、朝對話方向延伸的內容容器；FolderBody 與 FolderParallelTab 是同一 folder component 的主體／平行識別結構。
+- Folder → Conversation drop 只加入待提交附件；來源不變，明確提交／授權前不得交給 AI/service。
+- History、Folder viewport、Spatial Start 的輸入路由不可互相誤攔截；空間位置不是唯一導航方式。
+
+以下仍為 `OPEN`，不得由原型圖或實作者自行猜定：SystemRail 與 SystemTray 的包含／鄰接關係、通知入口與通知歷史的責任分工、裝置無關 logical coordinate 與 responsive mapping、X 軸幾何／軌道拓撲、元件唯一 owner/lifecycle/schema、focus arbitration 與 IME/input contract。
+
+本輪未確認硬性規格衝突。逐項狀態、證據與下一步見 `records/W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`。W4.10a-A 整體為 PARTIAL；完成 A1 前不得放行 W4.11 WindowManager。
+
+## 2.3 主要互動狀態
 
 - **Ambient / Home**：以工作區為主，應用表面退場；保留系統狀態與快速召喚入口。
 - **Focus**：一個主要工作表面取得視覺焦點；其他表面降低顯著度但仍可被辨識與切換。

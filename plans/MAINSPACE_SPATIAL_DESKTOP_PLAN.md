@@ -1,6 +1,6 @@
 # Mainspace Spatial Desktop — 專項實作計畫
 
-**狀態：** SPECIFIED / NOT STARTED（依使用者草圖與後續 Start Folder 補充更新；尚無此體驗的 runtime 實作）
+**狀態：** W4.10a-A PARTIAL（語意組成基線已接受；座標／System surface／owner 尚 OPEN）；唯一下一切片 W4.10a-A1 Coordinate, System Surface & Ownership Resolution；非 runtime 實作
 **排序權威：** plans/MAINSPACE_MASTER_EXECUTION_PLAN.md
 **正式設計：** docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md
 
@@ -53,8 +53,10 @@ W4.10a 不取代 W4.11–W4.14；它先凍結跨組件體驗契約。W4.17 提�
 
 ## 5. W4.10a 交付切片
 
-- A — Spatial composition spec：L0–L5 層級、不同螢幕形態與 OS-owned boundaries。
-- B — State & focus contract：Ambient/Focus/Context/History/Overview/System-Recovery 狀態與轉換。
+**W4.10a-A 已完成第一輪靜態稽核，但整體 PARTIAL，不放行 W4.11。** 已凍結 L0–L5、X 雙軸、Start Folder、拖放交接與 OS/App trust 的語意不變式；SystemRail/SystemTray 關係、notification ownership、responsive coordinate mapping、部分 component owner/lifecycle 仍 OPEN。逐項證據見 `records/W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`。**目前唯一 NEXT：W4.10a-A1 — Coordinate, System Surface & Ownership Resolution。** 不得先寫 WindowManager 或 UI runtime。
+
+- A — Spatial composition spec：PARTIAL；語意基線已接受，A1 補齊座標、System surface 與 owner resolution。
+- B — State & focus contract：Ambient/Focus/Context/History/Overview/System-Recovery 狀態與轉換（A1 後）。
 - C — Component contracts：輸入輸出、owner、lifecycle、error/fallback、capability。
 - D — Visibility & motion policy：opacity、contrast、reduced motion、pinning、focus semantics。
 - E — Accessibility & privacy：semantic tree、keyboard traversal、screen reader、history privacy、AI context consent。
@@ -62,6 +64,14 @@ W4.10a 不取代 W4.11–W4.14；它先凍結跨組件體驗契約。W4.17 提�
 - G — Test & acceptance model：純記憶體、mock/replay、state transition、fault injection、contrast/semantic assertions。
 - H — Conversation Timeline：縱向時間序列、Timeline Rail、viewport fade boundary、歷史／輸入分離、Enter/IME input contract。
 - I — Spatial Start / Application Navigator：以 X 字符兩筆斜向筆劃構成兩條獨立應用導覽軸；每軸上、下分支都是同一軸的指標感應區。指標進入任一分支即使整軸前景浮起、另一軸下沉；交叉中心與軸外為同深度中性狀態。滾輪沿指標選定軸瀏覽，另含穩定命中區、獨立 System Tray、鍵盤／觸控等價路徑。
+
+### W4.10a-A 稽核狀態（2026-12-06）
+
+- L0–L5、X 雙軸核心語意、Start Folder 主體／平行頁籤、Folder → Conversation pending-attachment handoff、OS/App trust boundary：`SPECIFIED`。
+- SystemRail/SystemTray 包含關係、responsive logical coordinate mapping、notification ownership、完整 component owner/lifecycle/schema、部分 focus/input/IME contract：`OPEN`。
+- 本輪未確認硬性互斥規格（`CONFLICT`：none identified）；OPEN 不等於衝突已解決。
+- W4.10a-A 整體狀態 `PARTIAL`，不放行 W4.11。下一步唯一切片為 W4.10a-A1 Coordinate, System Surface & Ownership Resolution。
+- 詳見 `records/W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`。
 
 ## 6. 驗收標準
 

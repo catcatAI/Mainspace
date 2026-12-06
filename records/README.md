@@ -2,7 +2,19 @@
 
 此目錄保存可追溯的工程事實：變更範圍、檔案、測試命令、測試結果、已知限制、未完成風險與對應 commit。
 
+## W4 Spatial Desktop
+
+- `W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`：W4.10a-A 靜態組成稽核；凍結 L0–L5、X 雙軸、Start Folder、附件交接與 OS/App 語意基線，列出 OPEN；整體 PARTIAL，不放行 W4.11。
+
 ## 記錄規則
+
+- `W4_10_A5_CPU_THEME_PREVIEW_ACCEPTANCE_2026-12-06.md`：Theme CPU preview、對比 fixture、fake font metrics、版本切換與 PresentationSupervisor LKG/stale/backpressure 驗收。
+
+- `W4_10_A4_MOTION_AND_STATE_SEMANTICS_ACCEPTANCE_2026-12-06.md`：Reduced Motion 決策、九種非顏色狀態語意與純資料邊界驗收。
+
+- `W4_10_A3_THEME_TOKEN_ADAPTERS_ACCEPTANCE_2026-12-06.md`：Color/Typography/Geometry adapter 與 SceneGraph 純記憶體整合驗收。
+
+- `W4_10_A2_THEME_RESOLVER_ACCEPTANCE_2026-12-06.md`：Theme bounded JSON parser、semantic token validator、fallback graph 與 immutable snapshot 的 31 項純記憶體驗收及限制。
 
 - 計畫中的「預期」不能寫成「已完成」。
 - 每個測試結果要寫清楚測試範圍；聚焦測試不能冒充全套測試。

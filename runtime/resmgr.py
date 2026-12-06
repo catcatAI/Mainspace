@@ -12,12 +12,10 @@ No system state is modified. Hardware signals are read-only inputs.
 from __future__ import annotations
 
 import json
-import hashlib
 from dataclasses import replace
 from functools import wraps
 import os
 import time
-import uuid
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Callable
@@ -116,7 +114,16 @@ class ResMgr:
                  migration_max_active_jobs: int | None = None,
                  migration_max_retained_jobs: int | None = None,
                  migration_max_job_payload_bytes: int | None = None,
-                 migration_max_retained_payload_bytes: int | None = None) -> None:
+                 migration_max_retained_payload_bytes: int | None = None,
+                 quarantine_max_active_items: int = 4096,
+                 quarantine_max_retained_items: int = 65536,
+                 quarantine_max_journal_records: int = 65536,
+                 quarantine_max_item_id_chars: int = 256,
+                 quarantine_max_object_id_chars: int = 256,
+                 quarantine_max_operation_id_chars: int = 256,
+                 quarantine_max_owner_chars: int = 256,
+                 quarantine_max_reason_chars: int = 1024,
+                 quarantine_max_ttl_days: int = 36500) -> None:
         import threading
         self._lock = threading.RLock()
         self.root = Path(root) if root is not None else None
@@ -184,11 +191,21 @@ class ResMgr:
         from runtime.quarantine import QuarantineZone
         self._quarantine = QuarantineZone(
             capacity_bytes=QuarantineZone.default_cap(self._ledger.raw_capacity_bytes),
-            decisions_path=self._decisions_path, decision_sink=self._decision_sink)
+            decisions_path=self._decisions_path, decision_sink=self._decision_sink,
+            max_active_items=quarantine_max_active_items,
+            max_retained_items=quarantine_max_retained_items,
+            max_journal_records=quarantine_max_journal_records,
+            max_item_id_chars=quarantine_max_item_id_chars,
+            max_object_id_chars=quarantine_max_object_id_chars,
+            max_operation_id_chars=quarantine_max_operation_id_chars,
+            max_owner_chars=quarantine_max_owner_chars,
+            max_reason_chars=quarantine_max_reason_chars,
+            max_ttl_days=quarantine_max_ttl_days,
+        )
         self._accounting_port = ResMgrAccountingPort(
             self._ledger, self._operation_lifecycle,
             quarantine_bytes_provider=lambda: self._quarantine.used_bytes(),
-            transfer_effect=self._apply_quarantine_transfer,
+            transfer_effect=lambda command: self._apply_quarantine_transfer(command),
         )
         self._update_manager = UpdateManager(
             decisions_path=self._decisions_path,
@@ -213,6 +230,11 @@ class ResMgr:
             decisions_path=self._decisions_path,
             accounting_port=self._accounting_port,
             decision_sink=self._decision_sink,
+        )
+        from runtime.resmgr_quarantine import ResMgrQuarantineCoordinator
+        self._quarantine_coordinator = ResMgrQuarantineCoordinator(
+            self._ledger, self._quarantine, self._gc, self._lock,
+            self._accounting_port, self._operation_lifecycle,
         )
         self._key_rotation = KeyRotationManager(
             decisions_path=self._decisions_path,
@@ -303,7 +325,10 @@ class ResMgr:
 
     @property
     def quarantine(self) -> _ReadOnlyChildView:
-        return _ReadOnlyChildView(self._quarantine, self._lock, methods=("used_bytes", "available_bytes", "list_items", "get_snapshot", "capacity_snapshot"))
+        return _ReadOnlyChildView(self._quarantine, self._lock, methods=(
+            "used_bytes", "available_bytes", "list_items", "get_snapshot",
+            "capacity_snapshot", "retention_snapshot",
+        ))
 
     @property
     def update_manager(self) -> _ReadOnlyChildView:
@@ -700,371 +725,32 @@ class ResMgr:
     # quarantine / isolation zone (vol 6 §7)
     # ------------------------------------------------------------------ #
     def _apply_quarantine_transfer(self, command) -> None:
-        """Apply/resolve one typed U↔R transfer using detached owner evidence.
-
-        The caller holds the single ResMgr RLock. Child methods own no lock.
-        Effect-then-raise is resolved only when both owners expose the exact
-        expected state; otherwise the operation remains APPLYING/fail-closed.
-        """
-        from runtime.resmgr_contracts import CapacityBucket
-
-        record = command.object_record
-        assert record is not None
-        item_id = command.quarantine_item_id
-        assert item_id is not None
-        source, target = command.source_bucket, command.target_bucket
-        if source is CapacityBucket.USED and target is CapacityBucket.RESERVED:
-            previous = self._quarantine.get_snapshot(item_id)
-            if previous is not None and (
-                previous.obj_id != record.object_id or previous.object_record != record
-                or previous.transfer_operation_id != command.operation_id
-            ):
-                raise ValueError("quarantine item ID conflicts with transfer payload")
-
-            blob_id = record.object_id
-            quarantine_root = f"quarantine:{item_id}"
-            object_root = f"resmgr-object:{record.object_id}"
-            prior_blob = self._gc.blob_snapshot(blob_id)
-            try:
-                registration = self._gc.register_quarantine_blob(
-                    blob_id=blob_id, size=record.size_bytes
-                )
-            except Exception:
-                observed_blob = self._gc.blob_snapshot(blob_id)
-                if (prior_blob is None and observed_blob is not None
-                        and observed_blob["size"] == record.size_bytes
-                        and not observed_blob["candidate"]):
-                    registration = {"ok": True, "created": True}
-                else:
-                    raise
-            if not registration.get("ok"):
-                raise RuntimeError(registration.get("reason", "GC blob registration failed"))
-            blob_created = bool(registration.get("created"))
-            prior_quarantine_owned = bool(registration.get("prior_quarantine_owned", False))
-            prior_reclaim_authorized = bool(registration.get("prior_reclaim_authorized", False))
-            object_root_created = False
-            quarantine_root_created = False
-            object_root_removed = False
-
-            try:
-                object_roots = self._gc.root_snapshot(object_root)
-                if object_roots is None:
-                    try:
-                        added = self._gc.add_root(object_root, [blob_id])
-                        if not added.get("ok"):
-                            raise RuntimeError(added.get("reason", "object root registration failed"))
-                        object_root_created = True
-                    except Exception:
-                        if self._gc.root_snapshot(object_root) == (blob_id,):
-                            object_root_created = True
-                        else:
-                            raise
-                elif tuple(object_roots) != (blob_id,):
-                    raise RuntimeError("object root payload mismatch")
-
-                quarantine_roots = self._gc.root_snapshot(quarantine_root)
-                if quarantine_roots is None:
-                    try:
-                        added = self._gc.add_root(quarantine_root, [blob_id])
-                        if not added.get("ok"):
-                            raise RuntimeError(added.get("reason", "Quarantine root registration failed"))
-                        quarantine_root_created = True
-                    except Exception:
-                        if self._gc.root_snapshot(quarantine_root) == (blob_id,):
-                            quarantine_root_created = True
-                        else:
-                            raise
-                elif tuple(quarantine_roots) != (blob_id,):
-                    raise RuntimeError("Quarantine root payload mismatch")
-
-                # Transfer the GC ownership root from U to Quarantine. The new
-                # Quarantine root is already published, so removing the U root
-                # cannot make this blob unreachable.
-                if self._gc.root_snapshot(object_root) is not None:
-                    try:
-                        removed = self._gc.remove_root(object_root)
-                        if not removed.get("ok") and self._gc.root_snapshot(object_root) is not None:
-                            raise RuntimeError("could not transfer object GC root to Quarantine")
-                    except Exception:
-                        if self._gc.root_snapshot(object_root) is not None:
-                            raise
-                    object_root_removed = self._gc.root_snapshot(object_root) is None
-
-                item = self._quarantine.get_snapshot(item_id)
-                if item is None:
-                    try:
-                        result = self._quarantine.transfer_in(
-                            item_id=item_id, obj_id=record.object_id, size=record.size_bytes,
-                            reason=command.transfer_reason, owner=command.transfer_owner,
-                            tier=record.tier, ttl_days=command.transfer_ttl_days,
-                            now=(command.transfer_now if command.transfer_now is not None else time.time()),
-                            object_record=record, transfer_operation_id=command.operation_id,
-                            gc_blob_id=blob_id, gc_root_id=quarantine_root,
-                        )
-                        if not result.get("ok"):
-                            raise RuntimeError(result.get("reason", "Quarantine publication failed"))
-                    except Exception:
-                        observed = self._quarantine.get_snapshot(item_id)
-                        if (observed is None or observed.obj_id != record.object_id
-                                or observed.object_record != record
-                                or observed.transfer_operation_id != command.operation_id):
-                            raise
-                        # Child effect happened before its response failed.
-
-                item = self._quarantine.get_snapshot(item_id)
-                if (item is None or item.deleted or item.restored
-                        or item.object_record != record or item.gc_blob_id != blob_id
-                        or item.gc_root_id != quarantine_root):
-                    raise RuntimeError("Quarantine publication outcome is unresolved")
-
-                current = self._ledger.get_object(record.object_id)
-                if current == record:
-                    try:
-                        moved = self._ledger.transfer_object_to_reserved(record)
-                        if not moved and self._ledger.get_object(record.object_id) is not None:
-                            raise RuntimeError("USED→RESERVED ledger transfer was not applied")
-                    except Exception:
-                        if self._ledger.get_object(record.object_id) is not None:
-                            self._quarantine.rollback_transfer_in(item_id, previous)
-                            raise
-                        # Ledger effect happened before its response failed.
-                elif current is not None:
-                    raise RuntimeError("USED object record differs from transfer payload")
-                if self._ledger.has_object(record.object_id):
-                    raise RuntimeError("USED→RESERVED transfer remains unresolved")
-                return
-            except Exception:
-                # Restore the object GC root before removing a newly-created
-                # Quarantine root. This preserves reachability during rollback.
-                if object_root_removed and self._gc.root_snapshot(object_root) is None:
-                    self._gc.add_root(object_root, [blob_id])
-                if previous is None or self._quarantine.get_snapshot(item_id) is None:
-                    self._gc.rollback_quarantine_registration(
-                        blob_id=blob_id, root_id=quarantine_root,
-                        root_created=quarantine_root_created, blob_created=blob_created,
-                        prior_quarantine_owned=prior_quarantine_owned,
-                        prior_reclaim_authorized=prior_reclaim_authorized,
-                    )
-                raise
-
-        if source is CapacityBucket.RESERVED and target is CapacityBucket.USED:
-            item = self._quarantine.get_snapshot(item_id)
-            if item is None or item.object_record != record:
-                raise RuntimeError("Quarantine item or exact object record is missing")
-            if item.transfer_operation_id is None:
-                raise RuntimeError("original U→R transfer identity is missing")
-            if command.related_operation_id != item.transfer_operation_id:
-                raise ValueError("restore must link to the exact original transfer operation")
-            blob_id = item.gc_blob_id
-            quarantine_root = item.gc_root_id
-            if not blob_id or not quarantine_root:
-                raise RuntimeError("Quarantine GC ownership evidence is missing")
-            blob = self._gc.blob_snapshot(blob_id)
-            if blob is None or blob["size"] != record.size_bytes or blob["candidate"]:
-                raise RuntimeError("GC blob is missing, mismatched, or already a candidate")
-            if self._gc.root_snapshot(quarantine_root) != (blob_id,):
-                raise RuntimeError("Quarantine GC root evidence is missing or mismatched")
-
-            object_root = f"resmgr-object:{record.object_id}"
-            object_root_created = False
-            object_roots = self._gc.root_snapshot(object_root)
-            if object_roots is None:
-                try:
-                    added = self._gc.add_root(object_root, [blob_id])
-                    if not added.get("ok"):
-                        raise RuntimeError(added.get("reason", "object GC root publication failed"))
-                    object_root_created = True
-                except Exception:
-                    if self._gc.root_snapshot(object_root) == (blob_id,):
-                        object_root_created = True
-                    else:
-                        raise
-            elif tuple(object_roots) != (blob_id,):
-                raise RuntimeError("object GC root payload mismatch")
-
-            previous = item
-            current = self._ledger.get_object(record.object_id)
-            if current is not None and current != record:
-                if object_root_created:
-                    self._gc.remove_root(object_root)
-                raise RuntimeError("object ID is occupied by a different placement record")
-            if current is None:
-                try:
-                    moved = self._ledger.transfer_object_to_used(record)
-                    if not moved and self._ledger.get_object(record.object_id) != record:
-                        raise RuntimeError("RESERVED→USED ledger transfer failed")
-                except Exception:
-                    if self._ledger.get_object(record.object_id) != record:
-                        if object_root_created:
-                            self._gc.remove_root(object_root)
-                        raise
-                    # Ledger effect happened before its response failed.
-
-            try:
-                if not item.restored:
-                    result = self._quarantine.transfer_out(
-                        item_id, command.transfer_now if command.transfer_now is not None else time.time()
-                    )
-                    if not result.get("ok"):
-                        raise RuntimeError(result.get("reason", "Quarantine restore failed"))
-            except Exception:
-                observed = self._quarantine.get_snapshot(item_id)
-                if observed is None or not observed.restored:
-                    if self._ledger.get_object(record.object_id) == record:
-                        if not self._ledger.transfer_object_to_reserved(record):
-                            raise RuntimeError("restore failed and ledger rollback is unresolved")
-                    if object_root_created:
-                        self._gc.remove_root(object_root)
-                    raise
-                # Child effect happened before its response failed.
-
-            try:
-                removed = self._gc.remove_root(quarantine_root)
-                if not removed.get("ok") and self._gc.root_snapshot(quarantine_root) is not None:
-                    raise RuntimeError("Quarantine GC root removal failed")
-            except Exception:
-                if self._gc.root_snapshot(quarantine_root) is not None:
-                    self._quarantine.rollback_transfer_out(item_id, previous)
-                    if self._ledger.get_object(record.object_id) == record:
-                        self._ledger.transfer_object_to_reserved(record)
-                    if object_root_created:
-                        self._gc.remove_root(object_root)
-                    raise
-                # Root removal effect happened before its response failed.
-            if not self._gc.complete_quarantine_restore(blob_id):
-                raise RuntimeError("GC ownership could not be transferred back to the object")
-            return
-        raise ValueError("unsupported Quarantine transfer direction")
+        """Compatibility delegate to the extracted Quarantine coordinator."""
+        return self._quarantine_coordinator.apply_transfer(command)
 
     def _handoff_quarantine_item(self, item_id: str) -> bool:
-        """Release R only after GC authorizes and publishes the final-root candidate."""
-        item = self._quarantine.get_snapshot(item_id)
-        if item is None or item.restored or item.deleted:
-            return False
-        blob_id, root_id = item.gc_blob_id, item.gc_root_id
-        if not blob_id or not root_id:
-            self._quarantine.mark_gc_retained(item_id, "unknown")
-            return False
-        blob = self._gc.blob_snapshot(blob_id)
-        if blob is None or blob["size"] != item.size or not blob["quarantine_owned"]:
-            self._quarantine.mark_gc_retained(item_id, "unknown")
-            return False
-        if blob["candidate"]:
-            if blob["candidate_ready"]:
-                return self._quarantine.mark_gc_candidate(item_id, blob_id)
-            self._quarantine.mark_gc_retained(item_id, "unknown")
-            return False
-        root = self._gc.root_snapshot(root_id)
-        if root is None or blob_id not in root or root_id not in blob["roots"]:
-            self._quarantine.mark_gc_retained(item_id, "unknown")
-            return False
-        other_roots = set(blob["roots"]) - {root_id}
-        if other_roots:
-            self._quarantine.mark_gc_retained(item_id, "referenced")
-            return False
-        try:
-            handoff = self._gc.release_quarantine_root(root_id=root_id, blob_id=blob_id)
-        except Exception:
-            after = self._gc.blob_snapshot(blob_id)
-            if (after is not None and after["candidate_ready"]
-                    and self._gc.root_snapshot(root_id) is None):
-                return self._quarantine.mark_gc_candidate(item_id, blob_id)
-            self._quarantine.mark_gc_retained(item_id, "unknown")
-            return False
-        if handoff.get("state") == "candidate":
-            after = self._gc.blob_snapshot(blob_id)
-            if after is not None and after["candidate_ready"]:
-                return self._quarantine.mark_gc_candidate(item_id, blob_id)
-            self._quarantine.mark_gc_retained(item_id, "unknown")
-            return False
-        if handoff.get("state") == "referenced":
-            self._quarantine.mark_gc_retained(item_id, "referenced")
-            return False
-        self._quarantine.mark_gc_retained(item_id, "unknown")
-        return False
+        """Compatibility delegate to the extracted Quarantine coordinator."""
+        return self._quarantine_coordinator.handoff_item(item_id)
 
     @_resmgr_locked
     def quarantine_object(self, obj_id: str, reason: str, owner: str = "",
                           ttl_days: int = 30, now: float | None = None,
                           operation_id: str | None = None,
                           item_id: str | None = None) -> dict[str, Any]:
-        from runtime.resmgr_contracts import (
-            AccountingAction, AccountingCommand, AccountingDomain, CapacityBucket,
+        return self._quarantine_coordinator.quarantine_object(
+            obj_id, reason, owner, ttl_days, now, operation_id, item_id,
         )
-        if operation_id is not None and item_id is None:
-            item_id = "q-" + hashlib.sha256(operation_id.encode("utf-8")).hexdigest()[:24]
-        item_id = item_id or f"q-{uuid.uuid4().hex}"
-        operation_id = operation_id or f"quarantine:{item_id}:to-reserved"
-        existing_item = self._quarantine.get_snapshot(item_id)
-        record = self._ledger.get_object(obj_id)
-        if existing_item is not None:
-            if existing_item.obj_id != obj_id or existing_item.object_record is None:
-                return {"ok": False, "reason": "quarantine item identity/record mismatch"}
-            record = existing_item.object_record
-        if record is None:
-            return {"ok": False, "reason": "unknown object"}
-        command = AccountingCommand(
-            operation_id=operation_id, action=AccountingAction.TRANSFER,
-            amount_bytes=record.size_bytes, domain=AccountingDomain.CAPACITY_TRANSFER,
-            source_bucket=CapacityBucket.USED, target_bucket=CapacityBucket.RESERVED,
-            object_id=obj_id, quarantine_item_id=item_id, object_record=record,
-            transfer_reason=reason, transfer_owner=owner, transfer_ttl_days=ttl_days,
-            transfer_now=now,
-        )
-        result = self._accounting_port.execute(command)
-        if not result.ok:
-            return {"ok": False, "reason": result.reason or result.error_code.value,
-                    "error_code": result.error_code.value, "operation_id": operation_id,
-                    "item_id": item_id}
-        self._quarantine.record_transfer(
-            operation_id=operation_id, object_id=obj_id, item_id=item_id,
-            size=record.size_bytes, source="used", target="reserved",
-        )
-        receipt = result.receipt
-        return {"ok": True, "item_id": item_id, "expires_at": self._quarantine.get_snapshot(item_id).expires_at,
-                "operation_id": operation_id, "receipt": receipt}
 
     @_resmgr_locked
     def restore_quarantine(self, item_id: str, now: float | None = None,
                             operation_id: str | None = None) -> dict[str, Any]:
-        from runtime.resmgr_contracts import (
-            AccountingAction, AccountingCommand, AccountingDomain, CapacityBucket,
+        return self._quarantine_coordinator.restore_quarantine(
+            item_id, now, operation_id,
         )
-        item = self._quarantine.get_snapshot(item_id)
-        if item is None:
-            return {"ok": False, "reason": "unknown item"}
-        if item.object_record is None:
-            return {"ok": False, "reason": "quarantine item lacks exact object record"}
-        operation_id = operation_id or f"quarantine:{item_id}:to-used"
-        prior_restore = self._operation_lifecycle.get(operation_id)
-        if self._ledger.has_object(item.obj_id) and prior_restore is None:
-            return {"ok": False, "reason": "object already registered"}
-        command = AccountingCommand(
-            operation_id=operation_id, action=AccountingAction.TRANSFER,
-            amount_bytes=item.object_record.size_bytes, domain=AccountingDomain.CAPACITY_TRANSFER,
-            source_bucket=CapacityBucket.RESERVED, target_bucket=CapacityBucket.USED,
-            object_id=item.obj_id, quarantine_item_id=item_id,
-            object_record=item.object_record, related_operation_id=item.transfer_operation_id,
-            transfer_now=now,
-        )
-        result = self._accounting_port.execute(command)
-        if not result.ok:
-            return {"ok": False, "reason": result.reason or result.error_code.value,
-                    "error_code": result.error_code.value, "operation_id": operation_id}
-        self._quarantine.record_transfer(
-            operation_id=operation_id, object_id=item.obj_id, item_id=item_id,
-            size=item.object_record.size_bytes, source="reserved", target="used",
-            related_operation_id=item.transfer_operation_id,
-        )
-        return {"ok": True, "item_id": item_id, "obj": item.obj_id,
-                "size": item.size, "tier": item.tier, "object_record": item.object_record,
-                "operation_id": operation_id, "receipt": result.receipt}
 
     @_resmgr_locked
     def expire_quarantine(self, now: float | None = None) -> list[str]:
-        eligible = self._quarantine.expire(now)
-        return [item_id for item_id in eligible
-                if self._handoff_quarantine_item(item_id)]
+        return self._quarantine_coordinator.expire_items(now)
 
     @_resmgr_locked
     def request_early_quarantine_delete(self, item_id: str,
@@ -1074,16 +760,17 @@ class ResMgr:
     @_resmgr_locked
     def early_delete_quarantine(self, item_id: str,
                                 now: float | None = None) -> dict[str, Any]:
-        if not self._quarantine.early_delete_eligible(item_id, now):
-            return self._quarantine.early_delete(item_id, now)
-        handed_off = self._handoff_quarantine_item(item_id)
-        if handed_off:
-            return {"ok": True, "item_id": item_id, "gc_candidate": True}
-        item = self._quarantine.get_snapshot(item_id)
-        reason = ("still referenced" if item is not None
-                  and item.gc_handoff_state == "retained_referenced"
-                  else "GC handoff unresolved; item retained")
-        return {"ok": False, "reason": reason, "item_id": item_id}
+        return self._quarantine_coordinator.early_delete_item(item_id, now)
+
+    @_resmgr_locked
+    def acknowledge_quarantine_item(self, item_id: str) -> bool:
+        """Compatibility facade; coordinator validates GC ownership proof."""
+        return self._quarantine_coordinator.acknowledge_terminal(item_id)
+
+    @_resmgr_locked
+    def quarantine_capacity(self) -> dict[str, int]:
+        return {**self._quarantine.capacity_snapshot(),
+                **self._quarantine.retention_snapshot()}
 
     @_resmgr_locked
     def quarantine_status(self) -> dict[str, Any]:

@@ -1,7 +1,7 @@
 # Mainspace Accessibility — W4.12 專項計畫
 
 **Work package:** W4.12  
-**Status:** W4.12-A0/A1/A2/A3.0/A3.1/A4.0/A4.1/A5.0/A5.1/A5.2/A5.3/A6.0/A6.1/A7.0/A7.1 ACCEPTED；唯一 NEXT：W4.12-A7.2 final accessibility readiness and residual-gap review（static）
+**Status:** W4.12-A0/A1/A2/A3.0/A3.1/A4.0/A4.1/A5.0/A5.1/A5.2/A5.3/A6.0/A6.1/A7.0/A7.1/A7.2 ACCEPTED（bounded in-process software reference maturity）；A3.2 BLOCKED；後續依主計畫 W4.13 InputRouter
 **Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`  
 **Prerequisites:** W4.10a-E accessibility/privacy semantics; W4.11 WindowManager/Workspace/Focus/Shell bounded software owners; W4.13 Input and W4.14 Audio remain separate owners.
 
@@ -91,9 +91,11 @@ Confirmed that A0–A6.1 can be exercised together in a test-only composition wi
 
 新增 `tests/test_accessibility_integration_acceptance.py`，以既有真實 in-process owners 與 synthetic fixtures 驗證 SemanticTreeOwner/model、獨立 NavigationOwner、source revision promotion、exact ACTIVATE → WindowRef resolver → PolicyCapabilityAdapter → WindowManager、exact replay、Workspace DEFERRED typed output、FocusRequest 分離、AnnouncementIntent name-only/freshness、REDACTED/PRIVACY_FILTERED fail-closed。**5 focused integration tests、321 selected cross-owner/accessibility regression tests passed**。未修改任何 runtime/shared owner contract/既有 test module；無 production orchestrator。詳見 `docs/ACCESSIBILITY_INTEGRATION_ACCEPTANCE_ARCHITECTURE.md` 與 A7.1 acceptance record。
 
-### W4.12-A7.2 — Final accessibility readiness and residual-gap review (NEXT; static only)
+### W4.12-A7.2 — Final accessibility readiness and residual-gap review (ACCEPTED; static only)
 
-Static inventory of A0–A7.1 implementation, acceptance evidence, plan/contract traceability and all remaining blockers. Decide whether W4.12 bounded in-process software reference is complete and enumerate separately gated next owners: Privacy/Consent, A3.2 typed live component adapters, Workspace/Focus translation adapters, Audio/W4.14 consumer, InputRouter/W4.13, platform accessibility bridges and system-level integration. No runtime/test changes; no platform/WCAG conformance claim.
+W4.12 accepted at bounded in-process software reference maturity. The complete maturity matrix, owner boundaries, G1–G10 residual gates, A7.1 evidence caveats and recommended dependency order are in `docs/ACCESSIBILITY_READINESS_AND_GAPS.md` and `records/W4_12_A7_2_ACCESSIBILITY_READINESS_ACCEPTANCE_2026-12-07.md`. This does not close A3.2 or claim production/platform/WCAG conformance. Next W4 package recommendation: W4.13 InputRouter scope/contract review, with the master plan remaining the sole global ordering authority.
+
+The A7.2 review was static-only: no runtime/test changes and no platform/WCAG conformance claim. The accepted maturity and all residual gates are enumerated in the readiness architecture and acceptance record linked above.
 
 ### W4.12-A6/A7 — Implementation sequence completed
 
@@ -123,3 +125,7 @@ A6.1 bounded announcement-intent queue and A7.1 test-only multi-owner integratio
 ## 6. Safety and maturity
 
 A0 is static only. All A2+ implementation slices require an exact allowlist and deterministic offline tests before execution. No runtime, test, filesystem, process, IPC, network, VM, kernel, device or hardware access is authorized by this plan alone.
+
+## 7. W4.12 final readiness
+
+W4.12-A7.2 has accepted the W4.12 reference pipeline at bounded in-process software maturity. A3.2 live component adapters remain blocked by missing typed source APIs and Privacy/Consent authority. No production OS accessibility, platform AT/WCAG, dynamic/user-derived content, real input/audio output, cross-process, durable replay or hardware claim is made. See `docs/ACCESSIBILITY_READINESS_AND_GAPS.md`.

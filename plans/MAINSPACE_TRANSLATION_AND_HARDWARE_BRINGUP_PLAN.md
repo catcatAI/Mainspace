@@ -101,6 +101,8 @@
 
 **狀態：待執行；依賴 Presentation、Audio、Input、Storage 與 Resource contracts。**
 
+**外部技術依據：** T4 各領域 adapter/schema 設計前，應消費 `plans/MAINSPACE_HARDWARE_DRIVER_RESEARCH_PLAN.md` 對應批次的官方規格、上游 driver/source、firmware、build/runtime dependency 與版本化 evidence dossier。該研究可提早進行，但不等於 build、load、run driver 或硬體驗證；R1 Input 排在 W4.13-A1 契約定稿後、W4.13-A3 adapter scope 前。
+
 分別建立：
 - GPU：API feature negotiation、command validation、resource lifetime、fence/synchronization、surface handoff。
 - Audio：format/rate/channel、buffer queue、clock、latency budget、device-loss recovery。

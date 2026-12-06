@@ -94,3 +94,11 @@
 - `ACCESSIBILITY_ANNOUNCEMENT_ARCHITECTURE.md` — W4.12-A6.1 bounded STATIC_PUBLIC AnnouncementIntent queue and read/ack contract.
 - `ACCESSIBILITY_INTEGRATION_ACCEPTANCE_SCOPE.md` — W4.12-A7.0 test-only multi-owner integration boundary, 13 scenarios and A7.1 allowlist.
 - `ACCESSIBILITY_INTEGRATION_ACCEPTANCE_ARCHITECTURE.md` — W4.12-A7.1 deterministic in-process multi-owner acceptance, test topology, evidence and explicit non-goals.
+- `ACCESSIBILITY_READINESS_AND_GAPS.md` — W4.12-A7.2 final maturity decision, traceability, residual gates G1–G10 and post-W4.12 dependency recommendations.
+- `INPUT_ROUTER_SCOPE.md` — W4.13-A0 static owner/source review, legacy conflicts, frozen routing precedence, input/1 requirements and A1–A4 gates.
+- `INPUT_EVENT_CONTRACT.md` — W4.13-A1 immutable normalized input/1 event/device/stream/receipt contract, payload bounds, privacy and hardware-research handoff.
+- `INPUT_ROUTER_A2_OWNER_SCOPE.md` — W4.13-A2 exact pure-owner responsibilities, route/capture boundary, lifecycle/replay/queue rules and implementation allowlist.
+- `INPUT_ROUTER_OWNER_ARCHITECTURE.md` — W4.13-A2.1 bounded pure in-memory InputRouter owner, generation/replay/stream/capture/queue semantics and explicit non-goals.
+- `INPUT_HARDWARE_RESEARCH_R1.md` — versioned upstream Linux input/HID/evdev/libinput/Bluetooth/XKB/IME research, dependency map, modality gaps and W4.13-A3.0 gate.
+- `INPUT_ROUTER_A3_ADAPTER_SCOPE.md` — static owner-adapter scope review, cross-owner snapshot gaps, hit-test/provider-auth blockers and modality readiness.
+- `INPUT_ROUTER_A3_1_SHARED_CONTRACT_SCOPE.md` — W4.13-A3.1 input/2 provenance, resync, seat, generic hit-test and provider-auth contract decisions; implemented by A3.1.1, next A3.2.0 adapter scope gate.

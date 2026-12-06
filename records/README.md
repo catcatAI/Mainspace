@@ -208,3 +208,12 @@
 - `W4_12_A6_1_ANNOUNCEMENT_INTENT_ACCEPTANCE_2026-12-07.md` — W4.12-A6.1 bounded in-process AnnouncementIntent queue; 20 focused and 316 selected regression tests.
 - `W4_12_A7_0_ACCESSIBILITY_INTEGRATION_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.12-A7.0 static accessibility multi-owner integration scope review.
 - `W4_12_A7_1_ACCESSIBILITY_INTEGRATION_ACCEPTANCE_2026-12-07.md` — W4.12-A7.1 5 focused integration tests and 321 selected cross-owner/accessibility regression tests; bounded in-process software evidence only.
+- `W4_12_A7_2_ACCESSIBILITY_READINESS_ACCEPTANCE_2026-12-07.md` — static final readiness review; W4.12 accepted at bounded in-process software reference maturity, with A3.2 and platform residual gates.
+- `W4_13_A0_INPUT_ROUTER_SCOPE_ACCEPTANCE_2026-12-07.md` — static InputRouter owner/contract review, legacy focus/grab conflicts, frozen precedence, A1–A4 gates and hardware/privacy boundaries.
+- `W4_13_A1_INPUT_CONTRACT_ACCEPTANCE_2026-12-07.md` — immutable input/1 typed contract and 8 focused validation tests.
+- `W4_13_A2_INPUT_ROUTER_OWNER_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.13-A2 static owner scope, existing owner API evidence and A2.1 allowlist.
+- `W4_13_A2_1_INPUT_ROUTER_IMPLEMENTATION_ACCEPTANCE_2026-12-07.md` — bounded pure in-memory InputRouter implementation; 28 focused router/input-contract tests and explicit owner/hardware exclusions.
+- `W6_1_R1_INPUT_SOURCE_RESEARCH_ACCEPTANCE_2026-12-07.md` — accepted generic upstream Input source/document/dependency evidence baseline; explicitly not hardware compatibility certification.
+- `W4_13_A3_0_INPUT_ADAPTER_SCOPE_ACCEPTANCE_2026-12-07.md` — accepted static adapter boundary review; A3.1.1 shared-contract extension is the current next slice.
+- `W4_13_A3_1_INPUT_SHARED_CONTRACT_SCOPE_ACCEPTANCE_2026-12-07.md` — accepted shared-contract gap decisions and A3.1.1 allowlist.
+- `W4_13_A3_1_1_INPUT_SPATIAL_SHARED_CONTRACT_ACCEPTANCE_2026-12-07.md` — additive input/2 and neutral spatial contracts; input/1 compatibility; 95 focused contract/snapshot tests and 121 cross-owner regression tests; no adapters or hardware.

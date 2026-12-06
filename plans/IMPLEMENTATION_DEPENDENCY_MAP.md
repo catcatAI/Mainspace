@@ -218,3 +218,8 @@ W1.13-B1 static audit is recorded in research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY
 The UI query endpoints also construct Supervisor instances and can create
 runtime-root/fs-sandbox paths; UI Handler has no authentication layer and must
 not be exposed beyond loopback before auth and CSRF/origin controls exist.
+
+
+### W6.1-R hardware/driver research evidence dependency (2026-12-07)
+
+`plans/MAINSPACE_HARDWARE_DRIVER_RESEARCH_PLAN.md` defines an early, research-only evidence stream. W4/W6 contracts and adapters consume versioned upstream specifications, driver source, firmware/package metadata and six-class dependency dossiers; W8 consumes the same evidence before separately approved bring-up. This is an **evidence dependency**, not authorization to build/load drivers or access devices. Research findings must preserve UNKNOWN and distinguish upstream support from Mainspace implementation/verification. R1 Input is the first consumer batch after W4.13-A1 and before W4.13-A3 adapter scope.

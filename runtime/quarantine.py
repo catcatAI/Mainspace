@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Optional
 
 
@@ -170,7 +170,21 @@ class QuarantineZone:
         return out
 
     def get(self, item_id: str) -> Optional[QuarantinedItem]:
+        """Legacy internal lookup; callers must not retain the live item."""
         return self.items.get(item_id)
+
+    def get_snapshot(self, item_id: str) -> Optional[QuarantinedItem]:
+        """Return a detached record for read-only orchestration decisions."""
+        item = self.items.get(item_id)
+        return None if item is None else replace(item)
+
+    def capacity_snapshot(self) -> dict[str, int]:
+        used = self.used_bytes()
+        return {
+            "capacity_bytes": self.capacity_bytes,
+            "used_bytes": used,
+            "available_bytes": max(0, self.capacity_bytes - used),
+        }
 
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool) -> None:

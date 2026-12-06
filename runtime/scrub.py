@@ -268,6 +268,11 @@ class Scrubber:
             self.tick()
         return dict(self.stats)
 
+    def has_pending_initial_scrub(self) -> bool:
+        """Whether any non-quarantined blob still needs its first scrub."""
+        return any(not blob.quarantined and blob.last_scrubbed is None
+                   for blob in self.blobs.values())
+
     def status(self) -> dict[str, Any]:
         return {
             "total_blobs": len(self.blobs),

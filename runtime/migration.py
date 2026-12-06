@@ -118,6 +118,33 @@ class MigrationScheduler:
         self.submit(job)
         return job
 
+    def submit_job(self, *, obj_id: str, from_tier: str, to_tier: str,
+                   data: bytes, **kw: Any) -> str:
+        """Submit a job without returning the owner-held mutable job object."""
+        return self.create_job(obj_id=obj_id, from_tier=from_tier,
+                               to_tier=to_tier, data=data, **kw).job_id
+
+    def set_callbacks(self, job_id: str, *, on_commit_operation=None,
+                      on_rollback_operation=None, on_commit_finalize=None,
+                      on_rollback_finalize=None) -> bool:
+        job = self.jobs.get(job_id)
+        if job is None or job.state in (
+            MigrationState.COMPLETED, MigrationState.FAILED,
+            MigrationState.CANCELLED, MigrationState.ROLLED_BACK,
+        ):
+            return False
+        job.on_commit_operation = on_commit_operation
+        job.on_rollback_operation = on_rollback_operation
+        job.on_commit_finalize = on_commit_finalize
+        job.on_rollback_finalize = on_rollback_finalize
+        return True
+
+    def is_empty(self) -> bool:
+        return not self.jobs
+
+    def set_decisions_path(self, decisions_path) -> None:
+        self.decisions_path = decisions_path
+
     # ---- control ----
     def pause(self, job_id: str) -> bool:
         job = self.jobs.get(job_id)
@@ -367,7 +394,7 @@ class MigrationScheduler:
             if error is None:
                 try:
                     if job.on_commit_finalize is not None:
-                        job.on_commit_finalize(job, action["operation_id"])
+                        job.on_commit_finalize(deepcopy(job), action["operation_id"])
                 except Exception as exc:  # noqa: BLE001
                     error = str(exc)
             if error is None:
@@ -391,7 +418,7 @@ class MigrationScheduler:
             if error is None:
                 try:
                     if job.on_rollback_finalize is not None:
-                        job.on_rollback_finalize(job, action["operation_id"])
+                        job.on_rollback_finalize(deepcopy(job), action["operation_id"])
                 except Exception as exc:  # noqa: BLE001
                     error = str(exc)
             if error is None:

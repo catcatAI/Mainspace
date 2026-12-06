@@ -42,6 +42,16 @@ class KeyedObject:
             self.size = len(self.data)
 
 
+
+
+@dataclass(frozen=True)
+class KeyedObjectResult:
+    obj_id: str
+    key_id: str
+    rotated: bool
+    rotated_bytes: int
+    verified: bool
+
 @dataclass
 class RotationJob:
     job_id: str
@@ -93,6 +103,23 @@ class KeyRotationManager:
                           new_key=new_key, objects=objects, **kw)
         self.submit(job)
         return job
+
+    def submit_job(self, *, scope: str, old_key: str, new_key: str,
+                   objects: list[KeyedObject], **kw: Any) -> str:
+        """Submit a job without returning the owner-held mutable job object."""
+        return self.create_job(scope=scope, old_key=old_key, new_key=new_key,
+                               objects=objects, **kw).job_id
+
+    def set_callbacks(self, job_id: str, *, on_commit=None, on_rollback=None) -> bool:
+        job = self.jobs.get(job_id)
+        if job is None or job.state in (
+            RotationState.COMPLETED, RotationState.FAILED,
+            RotationState.CANCELLED, RotationState.ROLLED_BACK,
+        ):
+            return False
+        job.on_commit = on_commit
+        job.on_rollback = on_rollback
+        return True
 
     # ---- control ----
     def pause(self, job_id: str) -> bool:
@@ -257,6 +284,19 @@ class KeyRotationManager:
             "objects": len(job.objects),
             "rotated_objects": sum(1 for o in job.objects if o.rotated),
         }
+
+    def terminal_object_results(self, job_id: str) -> Optional[tuple[KeyedObjectResult, ...]]:
+        """Return detached object outcomes only after the job reaches a terminal state."""
+        job = self.jobs.get(job_id)
+        if job is None or job.state not in (
+            RotationState.COMPLETED, RotationState.FAILED,
+            RotationState.CANCELLED, RotationState.ROLLED_BACK,
+        ):
+            return None
+        return tuple(KeyedObjectResult(
+            obj_id=obj.obj_id, key_id=obj.key_id, rotated=obj.rotated,
+            rotated_bytes=obj.rotated_bytes, verified=obj.verified,
+        ) for obj in job.objects)
 
     def list_jobs(self) -> list[str]:
         return list(self._order)

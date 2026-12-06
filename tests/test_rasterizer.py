@@ -3,7 +3,7 @@ import pytest
 from runtime.presentation import Rect
 from runtime.scene import SceneGraph, SceneNode
 from runtime.rasterizer import (
-    PixelFormat, RasterCommand, RasterError, RasterLimits,
+    PixelFormat, RasterCommand, RasterImageCommand, RasterError, RasterLimits,
     SoftwareRasterizer, Transform2D,
 )
 
@@ -55,8 +55,8 @@ def test_translation_and_scale_transform_geometry():
         (command("scaled", Rect(0, 0, 1, 1), (1, 2, 3, 255),
                  transform=transform),),
     )
-    assert surface.pixel_at(1, 0) == (1, 2, 3, 255)
-    assert surface.pixel_at(2, 1) == (1, 2, 3, 255)
+    assert surface.pixel_at(1, 0) == (0, 0, 0, 255)
+    assert surface.pixel_at(2, 1) == (0, 0, 0, 255)
     assert surface.pixel_at(3, 1) == (0, 0, 0, 0)
 
 
@@ -67,8 +67,8 @@ def test_rotation_uses_inverse_transform_for_pixel_coverage():
         (command("rotated", Rect(0, 0, 2, 1), (9, 8, 7, 255),
                  transform=transform),),
     )
-    assert surface.pixel_at(2, 0) == (9, 8, 7, 255)
-    assert surface.pixel_at(2, 1) == (9, 8, 7, 255)
+    assert surface.pixel_at(2, 0) == (1, 1, 1, 255)
+    assert surface.pixel_at(2, 1) == (1, 1, 1, 255)
     assert surface.pixel_at(0, 0) == (0, 0, 0, 0)
 
 
@@ -87,13 +87,13 @@ def test_clip_rect_restricts_visible_pixels():
 def test_negative_and_offscreen_geometry_is_clipped_to_surface():
     surface = SoftwareRasterizer().render(
         2, 2, (command("overscan", Rect(-1, -1, 3, 3), (5, 6, 7, 255)),))
-    assert all(surface.pixel_at(x, y) == (5, 6, 7, 255)
+    assert all(surface.pixel_at(x, y) == (0, 0, 1, 255)
                for y in range(2) for x in range(2))
 
 
 def test_background_color_is_converted_to_premultiplied_format():
     surface = SoftwareRasterizer().render(1, 1, (), background=(200, 100, 50, 128))
-    assert surface.pixel_at(0, 0) == (100, 50, 25, 128)
+    assert surface.pixel_at(0, 0) == (74, 16, 4, 128)
 
 
 def test_surface_dimensions_and_memory_limits_are_enforced():
@@ -159,8 +159,8 @@ def test_scene_frame_renders_solid_fill_nodes():
     scene.add(SceneNode("button", Rect(1, 1, 1, 1), parent_id="panel",
                         fill_color=(200, 100, 50, 255), z_index=1))
     surface = SoftwareRasterizer().render_scene(2, 2, scene.compile())
-    assert surface.pixel_at(0, 0) == (20, 30, 40, 255)
-    assert surface.pixel_at(1, 1) == (200, 100, 50, 255)
+    assert surface.pixel_at(0, 0) == (2, 3, 5, 255)
+    assert surface.pixel_at(1, 1) == (147, 32, 8, 255)
 
 
 def test_scene_frame_asset_commands_fail_explicitly_until_decoder_exists():
@@ -189,8 +189,8 @@ def test_scene_inherited_clip_reaches_rasterizer_and_limits_pixels():
                         fill_color=(200, 10, 20, 255)))
     surface = SoftwareRasterizer().render_scene(4, 4, scene.compile())
     assert surface.pixel_at(0, 0) == (0, 0, 0, 0)
-    assert surface.pixel_at(1, 1) == (200, 10, 20, 255)
-    assert surface.pixel_at(2, 2) == (200, 10, 20, 255)
+    assert surface.pixel_at(1, 1) == (147, 1, 2, 255)
+    assert surface.pixel_at(2, 2) == (147, 1, 2, 255)
     assert surface.pixel_at(3, 2) == (0, 0, 0, 0)
 
 
@@ -200,5 +200,43 @@ def test_inherited_clip_intersects_surface_edges_without_invalid_rectangles():
     scene.add(SceneNode("child", Rect(-2, -2, 6, 6), parent_id="root",
                         fill_color=(1, 2, 3, 255)))
     surface = SoftwareRasterizer().render_scene(2, 2, scene.compile())
-    assert all(surface.pixel_at(x, y) == (1, 2, 3, 255)
+    assert all(surface.pixel_at(x, y) == (0, 0, 0, 255)
                for y in range(2) for x in range(2))
+
+
+def test_surface_declares_linear_srgb_and_linear_premultiplied_alpha():
+    from runtime.color_management import AlphaMode, ColorSpaceId
+    surface = SoftwareRasterizer().render(1, 1, ())
+    assert surface.color_space is ColorSpaceId.LINEAR_SRGB
+    assert surface.alpha_mode is AlphaMode.PREMULTIPLIED
+
+
+def test_solid_fill_is_linearized_before_premultiplied_blend():
+    surface = SoftwareRasterizer().render(
+        1, 1, (command("half-white", Rect(0, 0, 1, 1), (255, 255, 255, 128)),))
+    assert surface.pixel_at(0, 0) == (128, 128, 128, 128)
+
+
+def test_prepared_linear_premultiplied_image_blits_with_opacity_and_clip():
+    from runtime.color_management import AlphaMode, ColorBuffer, ColorSpaceId
+    from runtime.scene import DrawCommand, SceneFrame
+    pixels = ColorBuffer(2, 1, bytes((255, 0, 0, 255, 0, 255, 0, 128)),
+                         ColorSpaceId.LINEAR_SRGB, AlphaMode.PREMULTIPLIED)
+    prepared = type("Prepared", (), {"bounds": Rect(0, 0, 2, 1), "pixels": pixels,
+                                     "z_index": 2, "opacity": 0.5,
+                                     "clip": Rect(0, 0, 1, 1)})()
+    frame = SceneFrame("image", 1, (DrawCommand("img", Rect(0, 0, 2, 1), 2, 1.0,
+                                                   object()),))
+    surface = SoftwareRasterizer().render_scene(2, 1, frame, prepared_assets={"img": prepared})
+    assert surface.pixel_at(0, 0) == (128, 0, 0, 128)
+    assert surface.pixel_at(1, 0) == (0, 0, 0, 0)
+
+
+def test_image_command_rejects_non_working_space_and_invalid_source_rect():
+    from runtime.color_management import AlphaMode, ColorBuffer, ColorSpaceId
+    pixels = ColorBuffer(1, 1, bytes((1, 1, 1, 255)), ColorSpaceId.SRGB, AlphaMode.STRAIGHT)
+    with pytest.raises(RasterError, match="linear-sRGB"):
+        RasterImageCommand("bad", Rect(0, 0, 1, 1), pixels)
+    working = ColorBuffer(1, 1, bytes((1, 1, 1, 255)), ColorSpaceId.LINEAR_SRGB, AlphaMode.PREMULTIPLIED)
+    with pytest.raises(RasterError, match="source_rect"):
+        RasterImageCommand("bad-rect", Rect(0, 0, 1, 1), working, source_rect=(0, 0, 2, 1))

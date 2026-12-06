@@ -8,7 +8,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 from types import MappingProxyType
-from typing import Mapping
+from typing import Mapping, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from runtime.text_shaping import ShapedText
 
 from runtime.presentation import AssetRef, PresentationContractError, Rect, SemanticNode
 
@@ -29,6 +32,10 @@ class SceneNode:
     semantics: SemanticNode | None = None
     fill_color: tuple[int, int, int, int] | None = None
     clip_children: bool = False
+    shaped_text: "ShapedText | None" = None
+    text_color: tuple[int, int, int, int] = (0, 0, 0, 255)
+    text_font_size_px: float = 16.0
+    text_line_height_px: float | None = None
 
     def __post_init__(self) -> None:
         if not self.node_id.strip():
@@ -47,6 +54,20 @@ class SceneNode:
                    or not 0 <= value <= 255 for value in self.fill_color)
         ):
             raise SceneError("fill_color must be an RGBA tuple of bytes")
+        if self.shaped_text is not None:
+            from runtime.text_shaping import ShapedText
+            if not isinstance(self.shaped_text, ShapedText):
+                raise SceneError("shaped_text must be ShapedText")
+        if (not isinstance(self.text_color, tuple) or len(self.text_color) != 4
+                or any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 255 for v in self.text_color)):
+            raise SceneError("text_color must be an RGBA tuple of bytes")
+        if (isinstance(self.text_font_size_px, bool) or not isinstance(self.text_font_size_px, (int, float))
+                or not math.isfinite(self.text_font_size_px) or self.text_font_size_px <= 0):
+            raise SceneError("text_font_size_px must be finite and positive")
+        if self.text_line_height_px is not None and (isinstance(self.text_line_height_px, bool)
+                or not isinstance(self.text_line_height_px, (int, float))
+                or not math.isfinite(self.text_line_height_px) or self.text_line_height_px <= 0):
+            raise SceneError("text_line_height_px must be finite and positive")
         if not isinstance(self.clip_children, bool):
             raise SceneError("clip_children must be bool")
 
@@ -60,6 +81,11 @@ class DrawCommand:
     asset: AssetRef | None
     fill_color: tuple[int, int, int, int] | None = None
     clip: Rect | None = None
+    semantics: SemanticNode | None = None
+    shaped_text: "ShapedText | None" = None
+    text_color: tuple[int, int, int, int] = (0, 0, 0, 255)
+    text_font_size_px: float = 16.0
+    text_line_height_px: float | None = None
 
 
 @dataclass(frozen=True)
@@ -158,6 +184,8 @@ class SceneGraph:
                 command = DrawCommand(
                     node.node_id, absolute, node.z_index, opacity, node.asset,
                     node.fill_color, inherited_clip if clip_active else None,
+                    node.semantics, node.shaped_text, node.text_color,
+                    node.text_font_size_px, node.text_line_height_px,
                 )
                 commands.append((depth, self._order[node.node_id], command))
 

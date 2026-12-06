@@ -33,7 +33,7 @@ def test_nested_clip_intersects_all_clipping_ancestors():
     assert leaf.bounds == Rect(4, 4, 4, 4)
     assert leaf.clip == Rect(2, 2, 4, 4)
     surface = SoftwareRasterizer().render_scene(10, 10, graph.compile())
-    assert surface.pixel_at(4, 4) == (12, 34, 56, 255)
+    assert surface.pixel_at(4, 4) == (1, 4, 10, 255)
     assert surface.pixel_at(6, 6) == (0, 0, 0, 0)
 
 
@@ -41,11 +41,11 @@ def test_clipping_is_opt_in_and_preserves_legacy_overflow_by_default():
     graph = SceneGraph("legacy-overflow")
     graph.add(SceneNode("parent", Rect(0, 0, 2, 2)))
     graph.add(SceneNode("child", Rect(1, 1, 4, 4), parent_id="parent",
-                        fill_color=(1, 2, 3, 255)))
+                        fill_color=(0, 0, 0, 255)))
     child = graph.compile().commands[-1]
     assert child.clip is None
     surface = SoftwareRasterizer().render_scene(8, 8, graph.compile())
-    assert surface.pixel_at(4, 4) == (1, 2, 3, 255)
+    assert surface.pixel_at(4, 4) == (0, 0, 0, 255)
 
 
 def test_intermediate_non_clipping_node_preserves_ancestor_clip():
@@ -57,7 +57,7 @@ def test_intermediate_non_clipping_node_preserves_ancestor_clip():
     leaf = graph.compile().commands[-1]
     assert leaf.clip == Rect(0, 0, 3, 3)
     surface = SoftwareRasterizer().render_scene(8, 8, graph.compile())
-    assert surface.pixel_at(2, 2) == (20, 40, 60, 255)
+    assert surface.pixel_at(2, 2) == (2, 5, 12, 255)
     assert surface.pixel_at(4, 4) == (0, 0, 0, 0)
 
 

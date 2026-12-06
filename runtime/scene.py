@@ -28,6 +28,7 @@ class SceneNode:
     asset: AssetRef | None = None
     semantics: SemanticNode | None = None
     fill_color: tuple[int, int, int, int] | None = None
+    clip_children: bool = False
 
     def __post_init__(self) -> None:
         if not self.node_id.strip():
@@ -46,6 +47,10 @@ class SceneNode:
                    or not 0 <= value <= 255 for value in self.fill_color)
         ):
             raise SceneError("fill_color must be an RGBA tuple of bytes")
+        if not isinstance(self.clip_children, bool):
+            raise SceneError("clip_children must be bool")
+        if not isinstance(self.clip_children, bool):
+            raise SceneError("clip_children must be bool")
 
 
 @dataclass(frozen=True)
@@ -56,6 +61,7 @@ class DrawCommand:
     opacity: float
     asset: AssetRef | None
     fill_color: tuple[int, int, int, int] | None = None
+    clip: Rect | None = None
 
 
 @dataclass(frozen=True)
@@ -130,31 +136,57 @@ class SceneGraph:
     def compile(self) -> SceneFrame:
         commands: list[tuple[int, int, DrawCommand]] = []
 
+        def intersect_clip(current: Rect | None, bounds: Rect) -> tuple[bool, Rect | None]:
+            if current is None:
+                return True, bounds
+            left = max(current.x, bounds.x)
+            top = max(current.y, bounds.y)
+            right = min(current.x + current.width, bounds.x + bounds.width)
+            bottom = min(current.y + current.height, bounds.y + bounds.height)
+            if right <= left or bottom <= top:
+                return False, None
+            return True, Rect(left, top, right - left, bottom - top)
+
         def visit(node: SceneNode, parent_x: float, parent_y: float,
                   parent_opacity: float, ancestors_visible: bool,
+                  inherited_clip: Rect | None, clip_active: bool,
                   depth: int) -> None:
             visible = ancestors_visible and node.visible
             x = parent_x + node.bounds.x
             y = parent_y + node.bounds.y
             opacity = parent_opacity * node.opacity
+            absolute = Rect(x, y, node.bounds.width, node.bounds.height)
             if visible and opacity > 0:
-                absolute = Rect(x, y, node.bounds.width, node.bounds.height)
-                command = DrawCommand(node.node_id, absolute, node.z_index,
-                                      opacity, node.asset, node.fill_color)
+                command = DrawCommand(
+                    node.node_id, absolute, node.z_index, opacity, node.asset,
+                    node.fill_color, inherited_clip if clip_active else None,
+                )
                 commands.append((depth, self._order[node.node_id], command))
+
+            child_clip = inherited_clip
+            child_clip_active = clip_active
+            if node.clip_children:
+                has_area, child_clip = intersect_clip(
+                    inherited_clip if clip_active else None, absolute,
+                )
+                if not has_area:
+                    return
+                child_clip_active = True
+
             children = sorted(
                 (self._nodes[child_id] for child_id in self._children[node.node_id]),
                 key=lambda item: (item.z_index, self._order[item.node_id]),
             )
             for child in children:
-                visit(child, x, y, opacity, visible, depth + 1)
+                visit(child, x, y, opacity, visible,
+                      child_clip, child_clip_active, depth + 1)
 
         roots = sorted(
             (node for node in self._nodes.values() if node.parent_id is None),
             key=lambda item: (item.z_index, self._order[item.node_id]),
         )
         for root in roots:
-            visit(root, 0.0, 0.0, 1.0, True, 0)
+            visit(root, 0.0, 0.0, 1.0, True, None, False, 0)
         # Parent depth is preserved; siblings are ordered by insertion, with
         # z_index retained as explicit backend metadata for later compositing.
         return SceneFrame(self.scene_id, self._generation,

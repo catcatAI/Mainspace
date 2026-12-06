@@ -74,3 +74,75 @@ def test_scene_carries_optional_solid_fill_style_to_draw_commands():
 def test_scene_rejects_invalid_fill_color():
     with pytest.raises(SceneError, match="fill_color"):
         SceneNode("bad", Rect(0, 0, 1, 1), fill_color=(0, 0, 0, 300))
+
+
+def test_clip_children_inherits_absolute_parent_bounds_to_descendants():
+    scene = SceneGraph("clip-parent")
+    scene.add(SceneNode(
+        "root", Rect(10, 20, 8, 6), clip_children=True,
+    ))
+    scene.add(SceneNode("child", Rect(-2, -2, 12, 10), parent_id="root"))
+    root, child = scene.compile().commands
+    assert root.clip is None  # clip_children never clips the node itself
+    assert child.clip == Rect(10, 20, 8, 6)
+    assert child.bounds == Rect(8, 18, 12, 10)
+
+
+def test_nested_clip_children_intersects_inherited_clip_rectangles():
+    scene = SceneGraph("nested-clip")
+    scene.add(SceneNode("root", Rect(1, 1, 8, 8), clip_children=True))
+    scene.add(SceneNode(
+        "panel", Rect(2, 2, 4, 4), parent_id="root", clip_children=True,
+    ))
+    scene.add(SceneNode("leaf", Rect(-2, -2, 10, 10), parent_id="panel"))
+    root, panel, leaf = scene.compile().commands
+    assert root.clip is None
+    assert panel.clip == Rect(1, 1, 8, 8)
+    assert leaf.clip == Rect(3, 3, 4, 4)
+
+
+def test_clip_children_is_scoped_to_its_branch_and_default_preserves_overflow():
+    scene = SceneGraph("clip-siblings")
+    scene.add(SceneNode("root", Rect(0, 0, 10, 10)))
+    scene.add(SceneNode("clipped", Rect(0, 0, 2, 2), parent_id="root",
+                        clip_children=True))
+    scene.add(SceneNode("clipped-leaf", Rect(3, 3, 2, 2), parent_id="clipped"))
+    scene.add(SceneNode("overflow", Rect(12, 12, 2, 2), parent_id="root"))
+    scene.add(SceneNode("overflow-leaf", Rect(3, 3, 2, 2), parent_id="overflow"))
+    commands = {item.node_id: item for item in scene.compile().commands}
+    assert commands["clipped"].clip is None
+    assert commands["clipped-leaf"].clip == Rect(0, 0, 2, 2)
+    assert commands["overflow"].clip is None
+    assert commands["overflow-leaf"].clip is None
+
+
+def test_empty_nested_clip_intersection_prunes_only_descendants_of_that_node():
+    scene = SceneGraph("empty-clip")
+    scene.add(SceneNode("root", Rect(0, 0, 2, 2), clip_children=True))
+    scene.add(SceneNode("outside", Rect(4, 4, 2, 2), parent_id="root",
+                        clip_children=True))
+    scene.add(SceneNode("pruned", Rect(0, 0, 1, 1), parent_id="outside"))
+    scene.add(SceneNode("sibling", Rect(1, 1, 1, 1), parent_id="root"))
+    commands = {item.node_id: item for item in scene.compile().commands}
+    assert "outside" in commands  # clipped by its parent at raster time
+    assert "pruned" not in commands
+    assert commands["sibling"].clip == Rect(0, 0, 2, 2)
+
+
+def test_inherited_clip_composes_with_visibility_and_opacity():
+    scene = SceneGraph("clip-state")
+    scene.add(SceneNode("root", Rect(0, 0, 4, 4), clip_children=True,
+                        opacity=0.5))
+    scene.add(SceneNode("hidden", Rect(0, 0, 3, 3), parent_id="root",
+                        visible=False, clip_children=True))
+    scene.add(SceneNode("hidden-leaf", Rect(0, 0, 1, 1), parent_id="hidden"))
+    scene.add(SceneNode("visible", Rect(0, 0, 2, 2), parent_id="root"))
+    commands = {item.node_id: item for item in scene.compile().commands}
+    assert "hidden" not in commands and "hidden-leaf" not in commands
+    assert commands["visible"].opacity == 0.5
+    assert commands["visible"].clip == Rect(0, 0, 4, 4)
+
+
+def test_clip_children_requires_boolean_value():
+    with pytest.raises(SceneError, match="clip_children"):
+        SceneNode("bad-clip", Rect(0, 0, 1, 1), clip_children=1)

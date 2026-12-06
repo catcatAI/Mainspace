@@ -180,3 +180,25 @@ def test_peak_working_memory_budget_accounts_for_mutable_and_immutable_buffers()
         max_working_bytes=31))
     with pytest.raises(RasterError, match="memory"):
         rasterizer.render(2, 2, ())
+
+
+def test_scene_inherited_clip_reaches_rasterizer_and_limits_pixels():
+    scene = SceneGraph("inherited-raster-clip")
+    scene.add(SceneNode("root", Rect(1, 1, 2, 2), clip_children=True))
+    scene.add(SceneNode("child", Rect(-1, -1, 4, 4), parent_id="root",
+                        fill_color=(200, 10, 20, 255)))
+    surface = SoftwareRasterizer().render_scene(4, 4, scene.compile())
+    assert surface.pixel_at(0, 0) == (0, 0, 0, 0)
+    assert surface.pixel_at(1, 1) == (200, 10, 20, 255)
+    assert surface.pixel_at(2, 2) == (200, 10, 20, 255)
+    assert surface.pixel_at(3, 2) == (0, 0, 0, 0)
+
+
+def test_inherited_clip_intersects_surface_edges_without_invalid_rectangles():
+    scene = SceneGraph("clip-surface-edge")
+    scene.add(SceneNode("root", Rect(-1, -1, 3, 3), clip_children=True))
+    scene.add(SceneNode("child", Rect(-2, -2, 6, 6), parent_id="root",
+                        fill_color=(1, 2, 3, 255)))
+    surface = SoftwareRasterizer().render_scene(2, 2, scene.compile())
+    assert all(surface.pixel_at(x, y) == (1, 2, 3, 255)
+               for y in range(2) for x in range(2))

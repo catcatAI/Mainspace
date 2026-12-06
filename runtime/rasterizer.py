@@ -205,6 +205,7 @@ class SoftwareRasterizer:
             RasterCommand(
                 command.node_id, command.bounds, command.fill_color,
                 command.z_index, command.opacity,
+                clip=command.clip,
             )
             for command in frame.commands if command.fill_color is not None
         )

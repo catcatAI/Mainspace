@@ -79,11 +79,13 @@ def test_delta_and_compensation_commands_bind_domain_and_original_operation():
         AccountingCommand("bad", AccountingAction.COMPENSATE, -1, AccountingDomain.GC)
 
 
-def test_quarantine_accounting_transfer_is_explicit_and_atomic():
+def test_quarantine_accounting_transfer_is_explicit_and_identity_bound():
+    record = ObjectPlacementRecord("obj-q1", 512, False, "DURABLE", "reliable", "rule-A")
     transfer = AccountingCommand(
-        "quarantine:q1", AccountingAction.TRANSFER, 512,
+        "quarantine:q1:to-r", AccountingAction.TRANSFER, 512,
         AccountingDomain.CAPACITY_TRANSFER, source_bucket=CapacityBucket.USED,
-        target_bucket=CapacityBucket.RESERVED,
+        target_bucket=CapacityBucket.RESERVED, object_id="obj-q1",
+        quarantine_item_id="q1", object_record=record,
     )
     assert transfer.source_bucket is CapacityBucket.USED
     assert transfer.target_bucket is CapacityBucket.RESERVED
@@ -91,6 +93,7 @@ def test_quarantine_accounting_transfer_is_explicit_and_atomic():
         AccountingCommand(
             "bad", AccountingAction.TRANSFER, 1, AccountingDomain.CAPACITY_TRANSFER,
             source_bucket=CapacityBucket.USED, target_bucket=CapacityBucket.USED,
+            object_id="obj-q1", quarantine_item_id="q1", object_record=record,
         )
 
 

@@ -55,7 +55,7 @@ def test_gc_unregister_preserves_blob_when_parent_release_fails():
     assert gc.status()["tracked_bytes"] == 64
 
 
-def test_gc_sweep_does_not_publish_candidate_when_capacity_credit_fails():
+def test_gc_sweep_publishes_pending_candidate_when_capacity_credit_fails():
     gc = GCManager(
         capacity_bytes=1024,
         add_used_fn=lambda _size: None,
@@ -65,9 +65,10 @@ def test_gc_sweep_does_not_publish_candidate_when_capacity_credit_fails():
     assert gc.register_blob(blob_id="orphan", size=64)["ok"]
     swept = gc.sweep()
     assert swept == []
-    assert gc.status()["candidates"] == 0
+    assert gc.status()["candidates"] == 1
     assert gc.status()["tracked_bytes"] == 64
-    assert gc.list_candidates() == []
+    assert len(gc.list_candidates()) == 1
+    assert gc.list_candidates()[0]["accounting_released"] is False
 
 
 def _raise_once_after_apply(owner, method_name):
@@ -127,14 +128,16 @@ def test_resmgr_gc_accounting_retry_is_idempotent_after_effect_then_raise():
     assert mgr._gc_bytes == 96
     assert mgr.gc_remove_root("missing")["ok"] is False
 
-    # The same release operation ID is reused if the parent committed but the
-    # callback response was lost before the candidate became visible.
+    # Candidate publication is separate from accounting confirmation. The
+    # capacity credit is applied once (effect-then-raise), but the candidate
+    # stays pending (accounting_released=False) because the response was lost;
+    # re-sweep does not re-run or re-publish it.
     _raise_once_after_apply(mgr._gc, "accounting_operation_fn")
     assert mgr.gc_sweep() == []
     assert mgr._gc_bytes == 0
-    assert mgr.gc_status()["candidates"] == 0
-    assert mgr.gc_sweep() == ["blob-1"]
-    assert mgr._gc_bytes == 0
+    assert mgr.gc_status()["candidates"] == 1
+    assert mgr.gc_list_candidates()[0]["accounting_released"] is False
+    assert mgr.gc_sweep() == []
     assert mgr.gc_status()["candidates"] == 1
 
 
@@ -388,7 +391,9 @@ def test_migration_callback_action_rejects_replaced_job_generation():
     replacement = scheduler.create_job(obj_id="b", from_tier="x", to_tier="y", data=b"b" * 8,
                                        job_id="replacement")
     scheduler.jobs[first.job_id] = replacement
-    assert scheduler.execute_callback(action) == "stale migration callback generation"
+    # The callback action is detached at prepare time; execute never re-reads
+    # the live job. The generation mismatch is rejected at locked finalize.
+    assert scheduler.execute_callback(action) is None
     assert scheduler.finalize_callback(action, "stale") is False
 
 

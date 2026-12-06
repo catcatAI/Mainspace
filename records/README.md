@@ -153,3 +153,15 @@
 - `W4_11_D3A1_SPATIAL_OWNER_CONTRACTS_ACCEPTANCE_2026-12-06.md`：W4.11-D3A1 `spatial/1` shared contract extraction、compatibility import identity、12 tests、139 combined regression 與安全界線。
 
 - `W4_11_D3B0_WORKSPACE_SERVICE_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D3B0 Workspace owner scope、WindowManager membership separation、close/delete membership-drain prerequisite 與 D3B1 allowlist。
+
+- W4_11_D3B1_WORKSPACE_SERVICE_ACCEPTANCE_2026-12-06.md：W4.11-D3B1 Workspace service、36 tests、175 combined regression 與明確非目標。
+
+- W4_11_D3C0_DISPLAY_MAPPING_PROVIDER_SCOPE_ACCEPTANCE_2026-12-06.md：W4.11-D3C0 DisplayMapping provider static review、logical-only boundary 與 D3C1 allowlist。
+
+- W4_11_D3C1_DISPLAY_MAPPING_PROVIDER_ACCEPTANCE_2026-12-06.md：W4.11-D3C1 DisplayMapping provider、53 tests、192 combined regression 與純軟體證據邊界。
+
+- W4_11_D3D0_CAPABILITY_POLICY_SCOPE_ACCEPTANCE_2026-12-06.md：W4.11-D3D0 PolicyModule 靜態審查、typed adapter 範圍與 fail-closed grant 語義。
+
+- W4_11_D3D1_CAPABILITY_POLICY_ACCEPTANCE_2026-12-06.md：W4.11-D3D1 PolicyModule grants/adapter、30 tests、261 combined regression 與純軟體證據邊界。
+
+- W4_11_D3E0_FOCUS_POLICY_SCOPE_REVIEW_2026-12-06.md：W4.11-D3E0 FocusPolicy 靜態審查、Shell focus target 缺口與 D3E0A 前置條件。

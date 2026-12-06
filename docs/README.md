@@ -46,3 +46,15 @@
 - `SPATIAL_OWNER_CONTRACT_EXTRACTION_SCOPE.md` — W4.11-D3A0 shared identity/projection type extraction, import direction, compatibility and exact D3A1 allowlist.
 - `SPATIAL_OWNER_CONTRACTS.md` — W4.11-D3A1 neutral `spatial/1` immutable identity/projection values and canonical owner boundaries.
 - `WORKSPACE_SERVICE_SCOPE.md` — W4.11-D3B0 canonical Workspace ownership, bounded create/select/reorder scope and close/delete exclusion.
+
+- WORKSPACE_SERVICE_ARCHITECTURE.md — W4.11-D3B1 bounded canonical Workspace owner, immutable snapshot, capability decisions and selection acknowledgements.
+
+- DISPLAY_MAPPING_PROVIDER_SCOPE.md — W4.11-D3C0 logical DisplayMapping owner, generation/safe-inset contract and D3C1 exact software-only allowlist.
+
+- DISPLAY_MAPPING_PROVIDER_ARCHITECTURE.md — W4.11-D3C1 canonical logical mapping owner, immutable snapshots, safe-area geometry and generation/replay semantics.
+
+- CAPABILITY_POLICY_OWNER_SCOPE.md — W4.11-D3D0 canonical PolicyModule authority, exact grant semantics, generation fencing and D3D1 allowlist.
+
+- CAPABILITY_POLICY_OWNER_ARCHITECTURE.md — W4.11-D3D1 canonical PolicyModule grant authority, typed consumer adapter and generation/revocation semantics.
+
+- FOCUS_POLICY_OWNER_SCOPE.md — W4.11-D3E0 FocusPolicy owner boundary, WindowRef-only target gap, Shell focus targets and D3E0A prerequisite.

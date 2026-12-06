@@ -1,7 +1,7 @@
 # Mainspace Window Manager — 專項計畫
 
 **Work package:** W4.11
-**Status:** W4.11-A ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 runtime scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (12 tests); W4.11-D3B0 Workspace service owner scope review ACCEPTED; W4.11-D3B1 Workspace service pure owner NEXT
+**Status:** W4.11-A ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 runtime scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (12 tests); W4.11-D3B0 Workspace service owner scope review ACCEPTED; W4.11-D3B1 Workspace service pure owner ACCEPTED (36 tests); W4.11-D3C0 DisplayMapping provider scope review ACCEPTED; W4.11-D3C1 DisplayMapping provider pure software owner ACCEPTED (53 tests); W4.11-D3D0 Capability Policy owner scope review ACCEPTED; W4.11-D3D1 Capability Policy adapter/rules ACCEPTED (30 tests); W4.11-D3E0 FocusPolicy owner scope review ACCEPTED (shared target gap found); W4.11-D3E0A FocusTarget/FocusScope shared contract scope review NEXT
 **Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`
 **Prerequisites:** W4.10a A1/B/C/D/E/F/G/H/I semantic contracts and accepted integrated gate
 **Safety:** A-grade daily-host protection remains absolute; no device/kernel/VM/Guest/hardware work in this plan.
@@ -87,17 +87,59 @@ Implemented `runtime/spatial_contracts.py` (`spatial/1`) and compatibility re-ex
 
 Exact pure-software owner scope accepted in `docs/WORKSPACE_SERVICE_SCOPE.md` and `records/W4_11_D3B0_WORKSPACE_SERVICE_SCOPE_ACCEPTANCE_2026-12-06.md`. Workspace service owns catalog/labels/order/active selection; WindowManager owns window membership. Close/delete is excluded until a two-phase membership-drain protocol exists.
 
-### W4.11-D3B1 — Workspace service pure software owner (NEXT)
+### W4.11-D3B1 — Workspace service pure software owner (ACCEPTED)
 
-Implement only `runtime/workspace_service.py` and `tests/test_workspace_service.py` plus docs/plan/status/record/index. Use the shared `WorkspaceRef` from `runtime.spatial_contracts`; provide bounded capability-gated create/select/reorder, immutable snapshots and revision-fenced selection acknowledgements. No Workspace close/delete, filesystem/L5, persistence, display probing, App lifecycle or hardware operations.
+Implemented runtime/workspace_service.py and tests/test_workspace_service.py within the D3B0 allowlist. The service owns WorkspaceRef catalog, labels, ordering and active selection; it consumes injected tri-state capability decisions, publishes immutable snapshots and revision-fenced selection acknowledgements, and uses bounded idempotency receipts/requester high-water cursors. Workspace suite 36 passed; combined spatial + G1/G2/D2B + Workspace regression 175 passed. Evidence: docs/WORKSPACE_SERVICE_ARCHITECTURE.md and records/W4_11_D3B1_WORKSPACE_SERVICE_ACCEPTANCE_2026-12-06.md.
 
-### W4.11-D3B–D3G — Canonical owner prerequisites (BLOCKED)
+Workspace close/delete remains deferred until a separate two-phase WindowManager membership-drain contract is accepted. No filesystem, persistence, display probe, App lifecycle or hardware operations.
 
-Workspace service; logical DisplayMapping provider; Capability Policy adapter/rules; FocusPolicy + W4.13 normalized Input integration; Shell Composition Coordinator; and narrow GraphApplicationSupervisor lifecycle adapter. Each owner gets one canonical state authority and its own explicit contract/test gate. No direct hardware/backend integration.
+### W4.11-D3B2 — Workspace close/delete membership-drain contract (BLOCKED)
+
+Deferred until WindowManager can publish an exact generation/revision-fenced membership snapshot and accept a two-phase close intent/drain/finalize protocol. A caller-supplied empty boolean is never sufficient. This follow-up must receive its own source/test scope review; it is not part of D3B1.
+
+### W4.11-D3C0 — DisplayMapping provider owner scope review (ACCEPTED)
+
+Static source review found no canonical logical DisplayMapping provider. The exact owner boundary, shared type reuse, generation/invalidation semantics, trusted input, bounded model, D3C1 source/test allowlist and hardware exclusions are frozen in docs/DISPLAY_MAPPING_PROVIDER_SCOPE.md; acceptance: records/W4_11_D3C0_DISPLAY_MAPPING_PROVIDER_SCOPE_ACCEPTANCE_2026-12-06.md.
+
+### W4.11-D3C1 — DisplayMapping provider pure software owner (ACCEPTED)
+
+Implemented runtime/display_mapping.py and tests/test_display_mapping.py within the D3C0 allowlist. The provider reuses shared DisplayMappingRef/LogicalRect; publishes immutable logical viewport/safe-area snapshots; stores rational scale, rotation and source identity/revision; and implements bounded publish/invalidate, per-display generation, provider revision, canonical payload fingerprints, trusted-source fencing, source-revision monotonicity, request replay cursors and idempotency receipts. Provider suite 53 passed; combined DisplayMapping + spatial + G1/G2/D2B explicit regression 192 passed. Evidence: docs/DISPLAY_MAPPING_PROVIDER_ARCHITECTURE.md and records/W4_11_D3C1_DISPLAY_MAPPING_PROVIDER_ACCEPTANCE_2026-12-06.md.
+
+No physical pixel/DPI/EDID, display probe, X11/XWD, subprocess, compositor, persistence, IPC or hardware operation.
+
+### W4.11-D3D0 — Capability Policy owner scope review (ACCEPTED)
+
+Static review confirmed PolicyModule is the only existing policy authority, but it lacks typed capability grants, owner/policy generation and consumer decision adapters. The accepted design preserves PolicyModule as sole authority, adds exact in-memory grants/denials and generation fencing, and introduces a narrow typed adapter for WindowManager/Workspace. Exact contract and D3D1 allowlist: docs/CAPABILITY_POLICY_OWNER_SCOPE.md; acceptance: records/W4_11_D3D0_CAPABILITY_POLICY_SCOPE_ACCEPTANCE_2026-12-06.md.
+
+### W4.11-D3D1 — Capability Policy adapter/rules (ACCEPTED)
+
+Extended runtime/policy.py with immutable exact capability grants/denials, a 1,024-entry bound, registered PO_WINDOW_*/PO_WORKSPACE_* point registry, monotonic policy generation and additive PolicyReply owner/generation/decision identity metadata while preserving its original four positional fields. Added runtime/policy_capability.py to convert typed WindowManager/Workspace requests into the exact existing consumer decision types. Only exact grant matches ALLOW/DENY; unknown/missing/malformed requests DEFER; ALLOW_ONCE fails closed. Policy suite 30 tests; selected existing pure PolicyModule compatibility 3 tests; combined Workspace + DisplayMapping + Spatial + G1/G2/D2B + Policy regression 261 passed. Evidence: docs/CAPABILITY_POLICY_OWNER_ARCHITECTURE.md and records/W4_11_D3D1_CAPABILITY_POLICY_ACCEPTANCE_2026-12-06.md.
+
+No consumer schema/reducer changes, path-backed policy tests, persistent grants, IPC, filesystem, process, network or hardware work.
+
+### W4.11-D3E0 — FocusPolicy owner scope review (ACCEPTED — IMPLEMENTATION BLOCKED)
+
+Static review confirmed no canonical FocusPolicy runtime. Existing shared FocusRequest/FocusOutcome target only WindowRef, while accepted focus semantics require OS Shell targets such as SystemTray and the OS safe anchor. Focus restoration token and modal FocusScope also lack typed shared values. Exact findings and follow-up sequence: docs/FOCUS_POLICY_OWNER_SCOPE.md; acceptance: records/W4_11_D3E0_FOCUS_POLICY_SCOPE_REVIEW_2026-12-06.md.
+
+### W4.11-D3E0A — FocusTarget / FocusScope shared contract extension scope review (NEXT)
+
+Documentation-only review to freeze neutral FocusTargetKind/FocusTargetRef, FocusScopeSnapshot, generic FocusTransitionRequest/Outcome, FocusRestorationToken and backward-compatible WindowRef adapter semantics. No code changes.
+
+### W4.11-D3E0B — FocusTarget / FocusScope shared contract extension (BLOCKED)
+
+After D3E0A acceptance, add only the accepted neutral shared types to runtime/spatial_contracts.py and tests/test_spatial_contracts.py. Preserve existing FocusRequest/FocusOutcome compatibility.
+
+### W4.11-D3E1 — FocusPolicy pure software owner (BLOCKED)
+
+After D3E0B acceptance, implement runtime/focus_policy.py and tests/test_focus_policy.py. Consume immutable WindowManager and trusted Shell focus-scope snapshots; publish generic focus transition outcomes and a WindowManager compatibility projection. No InputRouter or DisplayBroker edits.
+
+### W4.11-D3F–D3G — Canonical owner prerequisites (BLOCKED)
+
+After D3E1 implementation, remaining owners are W4.13 normalized Input integration; Shell Composition Coordinator; and narrow GraphApplicationSupervisor lifecycle adapter. Each owner gets one canonical state authority and its own explicit contract/test gate. No direct hardware/backend integration.
 
 ### W4.11-D3H — Cross-owner integration replay (BLOCKED)
 
-Only after D3B–D3G owner implementations are accepted. Use actual software owner adapters, not fake-only evidence, and verify rollback, generation fencing, privacy, focus/modal and presentation handoff. Platform/hardware remains separately gated.
+Only after D3B1, D3C1, D3D1, D3E1 and D3F–D3G owner implementations are accepted. Use actual software owner adapters, not fake-only evidence, and verify rollback, generation fencing, privacy, focus/modal and presentation handoff. Platform/hardware remains separately gated.
 
 ### W4.11-E — Integration acceptance
 
@@ -128,4 +170,4 @@ Explicitly selected pure/in-memory test nodes only; verify model/runtime parity,
 
 W4.11-A may start because W4.10a's integrated semantic gate is accepted. W4.11-B cannot start until the WindowManager contract is accepted. W4.11-D2B is accepted only within D2A exact scope; D2C owner readiness review is ACCEPTED. D3A0 shared spatial contract extraction scope review is NEXT; D3B–D3H owner integration remains blocked until canonical services and separate scope reviews exist. W4.15+ platform/backend work remains separately gated.
 
-**Current NEXT:** W4.11-D3B1 — Workspace service pure in-memory owner.
+**Current NEXT:** W4.11-D3E0A — FocusTarget / FocusScope shared contract extension scope review (documentation-only).

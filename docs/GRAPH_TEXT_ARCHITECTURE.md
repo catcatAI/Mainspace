@@ -157,7 +157,15 @@ Graph Text 是知識／文本圖，不等同 Graph-native Application graph。�
 - 匯出純文字時明確提示哪些 Graph 語意被扁平化。
 - 全程先採純資料、mock、synthetic/replay 測試；不需要也不授權日用主機硬體、核心或裝置整合。
 
-## 8. 尚待決策
+## 8. 真實資料集驗收目標（未執行）
+
+Graph Text 完成可整合實作後，使用 `/home/cxuo/文件/GitHub/遊戲BOX/卡片堆與遊戲整理` 作為真實資料集，建立單一可攜文件 `卡片堆.mgtf`。2026-12-06 唯讀盤點為 360 個檔案（359 Markdown、1 JSON），合計 1,584,497 bytes。來源資料不修改；產物放在來源目錄外的 `遊戲BOX/Graph Text 測試輸出/`。
+
+副檔名選擇 `.mgtf`（Mainspace Graph Text Format），不採 `.gtf`：本機雖無 `.gtf` 檔案，公開資料確認 `.gtf` 已是 Gene Transfer Format 的常用副檔名，可能導致工具關聯與使用者混淆。`.mgtf` 本機未發現同名副檔名，公開精確搜尋也未發現通用格式定義；仍需在格式註冊時配置 magic/header signature。詳見 `plans/MAINSPACE_GRAPH_TEXT_PLAN.md` 第 8 節。
+
+驗收涵蓋完整來源 manifest、解析失敗保留、ID 消歧、跨卡片關係、多 Route 共用節點、矛盾／版本／provenance、五種人類視圖、人工編輯 ChangeSet、round-trip、單檔攜帶與效能量測。這是未來 gate，不代表目前已實作或已轉換。
+
+## 9. 尚待決策
 
 - TextNode 粒度：句子、段落或可變長度片段的建議預設與自動切分策略。
 - Relation vocabulary 的核心集合與擴充命名空間。

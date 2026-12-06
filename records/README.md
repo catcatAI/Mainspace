@@ -2,9 +2,15 @@
 
 此目錄保存可追溯的工程事實：變更範圍、檔案、測試命令、測試結果、已知限制、未完成風險與對應 commit。
 
+- `W4_10A_E_ACCESSIBILITY_AND_PRIVACY_ACCEPTANCE_2026-12-06.md` — W4.10a-E Accessibility & Privacy acceptance record。
+- `W4_10A_D_VISIBILITY_AND_MOTION_POLICY_2026-12-06.md` — W4.10a-D Visibility & Motion Policy acceptance record。
+
 ## W4 Spatial Desktop
 
-- `W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`：W4.10a-A 靜態組成稽核；凍結 L0–L5、X 雙軸、Start Folder、附件交接與 OS/App 語意基線，列出 OPEN；整體 PARTIAL，不放行 W4.11。
+- `W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`：W4.10a-A 靜態組成稽核；凍結 L0–L5、X 雙軸、Start Folder、附件交接與 OS/App 語意基線。
+- `W4_10A_A1_COORDINATE_SYSTEM_SURFACE_OWNERSHIP_2026-12-06.md`：W4.10a-A1 接受 SystemRail/SystemTray、通知 canonical owner/projections、logical coordinate/responsive semantics 與 component owner matrix；numeric geometry/runtime 仍 OPEN。
+- `W4_10A_B_STATE_AND_FOCUS_CONTRACT_2026-12-06.md`：W4.10a-B 接受正交狀態模型、focus arbitration/restoration、OS overlay/modal 與失效回退語意；IME/key bindings/runtime 仍 OPEN。
+- `W4_10A_C_COMPONENT_CONTRACTS_ACCEPTANCE_2026-12-06.md`：W4.10a-C 接受邏輯組件 owner、lifecycle、error/fallback、capability 與依賴方向；API/wire schema、quota、runtime 仍 OPEN。
 
 ## 記錄規則
 
@@ -115,3 +121,31 @@
 - `B3_3_TYPED_ACCOUNTING_PORT_2026-12-06.md`：Update/Snapshot/GC typed AccountingPort、operation payload identity、精確補償與 118 項 pure/in-memory regression。
 
 - `B3_4_A1_DETACHED_CHILD_OBSERVATIONS_2026-12-06.md`：Migration/Quarantine/Scrub/KeyRotation detached child observations、ResMgr facade encapsulation 與 123 項 pure/in-memory regression。
+
+- `W4_10A_F_RESOURCE_AND_CONTINUITY_ACCEPTANCE_2026-12-06.md`：Spatial Desktop 與既有 Presentation P1–P6b/Theme 資源、LKG freshness、privacy/consent precedence、故障降級與 generation-aware recovery 的 documentation-only acceptance。
+
+- W4_10A_G_TEST_AND_ACCEPTANCE_MODEL_2026-12-06.md：A–F 測試／驗收模型、invariants、fault-injection scenarios、upstream test AST audit 與 A 級安全界線。
+- `W4_10A_H_CONVERSATION_TIMELINE_ACCEPTANCE_2026-12-06.md`：Timeline/Composer semantic contract acceptance、12 invariants、18 deterministic scenarios 與 documentation-only 邊界。
+- `W4_10A_I_SPATIAL_START_ACCEPTANCE_2026-12-06.md`：Spatial Start two-axis navigator acceptance、12 invariants、20 deterministic scenarios 與 conversational-help W4.10b requirement seed。
+
+- `W4_10A_FULL_GATE_REVIEW_2026-12-06.md`：W4.10a A1–I 整合 gate review；GR-01/02/03 blockers、W4.11 NOT RELEASED 與 remediation NEXT。
+
+- `W4_10A_GATE_REMEDIATION_ACCEPTANCE_2026-12-06.md`：W4.10a GR-01/02/03 remediation、focused static re-review PASS、SPECIFIED gate acceptance 與 W4.11-A release boundary。
+
+- `W4_11_A_WINDOW_MANAGER_CONTRACT_ACCEPTANCE_2026-12-06.md`：W4.11-A WindowManager canonical contract acceptance、legacy conflict ledger、15 invariants/20 scenarios 與 A 級安全界線。
+
+- `W4_11_B_WINDOW_MANAGER_G1_MODEL_ACCEPTANCE_2026-12-06.md`：W4.11-B WindowManager pure in-memory reducer，G1 explicit suite 57 passed，無 filesystem/device/hardware tests。
+
+- `W4_11_C_WINDOW_MANAGER_G2_REPLAY_ACCEPTANCE_2026-12-06.md`：W4.11-C fake-owner deterministic replay，G2 27 passed、G1+G2 合併 84 passed、owner ordering/rollback/false-success boundary 與安全界線。
+
+- `W4_11_D0_WINDOW_MANAGER_RUNTIME_RELEASE_GATE_2026-12-06.md`：W4.11-D0 runtime source boundary、owner topology、Policy/Graph capability audit、D1 schema requirements 與 D runtime blocked decision。
+
+- `W4_11_D1_WINDOW_MANAGER_REQUEST_CAPABILITY_SCHEMA_ACCEPTANCE_2026-12-06.md`：W4.11-D1 wm-model/2 request/capability binding、owner-generation fencing、bounded replay cursor、71 model tests 與安全界線。
+
+- `W4_11_D2A_WINDOW_MANAGER_RUNTIME_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D2A exact software-only runtime allowlist、RLock serialization、owner boundary 與 D2B release decision。
+
+- `W4_11_D2B_WINDOW_MANAGER_RUNTIME_ACCEPTANCE_2026-12-06.md`：W4.11-D2B bounded in-process runtime façade、29 runtime tests、127 combined regression、AST boundary audit 與安全界線。
+
+- `W4_11_D2C_WINDOW_MANAGER_OWNER_READINESS_ACCEPTANCE_2026-12-06.md`：W4.11-D2C owner service readiness/static audit、missing canonical owners、D3 dependency sequence 與 integration safety gate。
+
+- `W4_11_D3A0_SPATIAL_OWNER_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D3A0 neutral spatial contract extraction scope、type set、import direction、compatibility 與 D3A1 source/test allowlist。

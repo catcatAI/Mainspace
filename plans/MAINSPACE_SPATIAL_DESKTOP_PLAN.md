@@ -1,6 +1,6 @@
 # Mainspace Spatial Desktop — 專項實作計畫
 
-**狀態：** W4.10a-A PARTIAL（語意組成基線已接受；座標／System surface／owner 尚 OPEN）；唯一下一切片 W4.10a-A1 Coordinate, System Surface & Ownership Resolution；非 runtime 實作
+**狀態：** W4.10a-A1/B/C/D/E/F/G/H/I 個別 ACCEPTED；整合 semantic/specification gate ACCEPTED；W4.10a-GATE-REMEDIATION-01 ACCEPTED；無 Spatial runtime
 **排序權威：** plans/MAINSPACE_MASTER_EXECUTION_PLAN.md
 **正式設計：** docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md
 
@@ -26,12 +26,12 @@
 | WorkspaceCanvas | OS Shell / PresentationSupervisor | Workspace + Theme | 背景與空間錨點；last-known-good fallback |
 | SystemRail | OS Shell | system status / policy | 開始、工作區、狀態、快速設定、恢復入口 |
 | ContextDock | OS Shell + authorized providers | selection/context + capabilities | 可驗證的上下文操作 |
-| ConversationHistory | Conversation service adapter | event/history records | 可搜尋、只讀歷程 |
+| ConversationHistory | Conversation service owns conversation records；NotificationService owns notification records | event/history records | 可搜尋、只讀歷程投影；不建立第二份 notification truth |
 | ConversationComposer | OS Shell + service adapter | input/draft/attachments | 輸入、草稿、明確送出 |
 | ApplicationSurface | WindowManager | app scene + window state | 受 OS 管理的應用呈現表面 |
 | AppCapsule | Workspace Navigator | registry/runtime state | App 節點摘要、召回與工作區移動 |
-| FocusAttentionController | PresentationSupervisor | focus + policy + accessibility | 顯著度、透明度、焦點與動態政策 |
-| WorkspaceNavigator | WindowManager / Graph adapter | workspace/app/window graph | Overview、分組、搜尋、移動、恢復 |
+| FocusPolicy / FocusAttentionController | OS Input/Focus policy（keyboard focus authority）；Presentation adapter（attention effects） | focus + policy + accessibility | 焦點仲裁由 OS policy 持有；顯著度、透明度與動態僅為下游呈現 |
+| WorkspaceNavigator | OS Shell presentation owner | Workspace service、WindowManager、Registry/Graph immutable projections | Overview、分組、搜尋、移動、恢復 request surface |
 | AccessibilityInputAdapter | Accessibility + Input | semantic tree + normalized events | 可替代導航與輸入 |
 | ThemeArtMotionSound | Theme / Asset / Animation / Audio | tokens + licensed assets + policy | 視覺、動態與聲音表達 |
 
@@ -53,25 +53,40 @@ W4.10a 不取代 W4.11–W4.14；它先凍結跨組件體驗契約。W4.17 提�
 
 ## 5. W4.10a 交付切片
 
-**W4.10a-A 已完成第一輪靜態稽核，但整體 PARTIAL，不放行 W4.11。** 已凍結 L0–L5、X 雙軸、Start Folder、拖放交接與 OS/App trust 的語意不變式；SystemRail/SystemTray 關係、notification ownership、responsive coordinate mapping、部分 component owner/lifecycle 仍 OPEN。逐項證據見 `records/W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`。**目前唯一 NEXT：W4.10a-A1 — Coordinate, System Surface & Ownership Resolution。** 不得先寫 WindowManager 或 UI runtime。
+**W4.10a-A1/B/C/D/E/F/G/H/I 個別 ACCEPTED；整合 semantic/specification gate ACCEPTED；原始 GR-01/02/03 blockers 已修補並通過 focused static re-review。W4.11-A contract/design 已放行；W4.11 runtime 仍受 G1/G2、typed schema 與獨立 scope review 約束。** SystemRail 常駐、SystemTray 獨立 OS surface；NotificationService 擁有 canonical notification state；Display/Workspace/Component logical spaces、safe-area/semantic-anchor 與 responsive profiles 已定義；主要組件 canonical owner matrix 已建立。數值 breakpoint、最終幾何、focus/input/IME、typed API/schema 細節仍 OPEN。證據見 `records/W4_10A_A1_COORDINATE_SYSTEM_SURFACE_OWNERSHIP_2026-12-06.md` 與 `docs/SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md`。**H 已凍結 Conversation Timeline／Composer 契約**（`docs/SPATIAL_CONVERSATION_TIMELINE_CONTRACT.md`；12 invariants、18 scenarios；僅 SPECIFIED，非 runtime）。**I 已凍結 Spatial Start／Application Navigator 契約**（`docs/SPATIAL_START_NAVIGATOR_CONTRACT.md`；12 invariants、20 scenarios；僅 SPECIFIED，非 runtime）。**Gate review 原始結果 BLOCKED；本輪已將 H/I 逐項追溯補入 G，並新增 D/F 與 input routing combined scenarios；G 現在仍是 specification only。** G 原始 acceptance 已凍結 A–F 測試模型；remediation 已擴充為 A1/B/C/D/E/F/H/I traceability、29 個 G fault-injection scenarios、明確上游測試白名單與 A 級安全界線；不宣稱 Spatial runtime 已通過測試。F 已凍結資源優先級、既有 Presentation pipeline 對齊、LKG 與 privacy/consent freshness、故障降級與 generation-aware recovery。E 已凍結 semantic tree、非空間導航、assistive action ownership、content classification、分階段 consent、History/attachment redaction 與 revocation；不得先寫 WindowManager 或 UI runtime。
 
-- A — Spatial composition spec：PARTIAL；語意基線已接受，A1 補齊座標、System surface 與 owner resolution。
-- B — State & focus contract：Ambient/Focus/Context/History/Overview/System-Recovery 狀態與轉換（A1 後）。
-- C — Component contracts：輸入輸出、owner、lifecycle、error/fallback、capability。
-- D — Visibility & motion policy：opacity、contrast、reduced motion、pinning、focus semantics。
-- E — Accessibility & privacy：semantic tree、keyboard traversal、screen reader、history privacy、AI context consent。
-- F — Resource & continuity：OS critical > Presentation continuity > apps；last-known-good、fallback、bounded work、quality degradation。
-- G — Test & acceptance model：純記憶體、mock/replay、state transition、fault injection、contrast/semantic assertions。
-- H — Conversation Timeline：縱向時間序列、Timeline Rail、viewport fade boundary、歷史／輸入分離、Enter/IME input contract。
-- I — Spatial Start / Application Navigator：以 X 字符兩筆斜向筆劃構成兩條獨立應用導覽軸；每軸上、下分支都是同一軸的指標感應區。指標進入任一分支即使整軸前景浮起、另一軸下沉；交叉中心與軸外為同深度中性狀態。滾輪沿指標選定軸瀏覽，另含穩定命中區、獨立 System Tray、鍵盤／觸控等價路徑。
+- A — Spatial composition spec：A0/A1 語意與責任契約 ACCEPTED；數值幾何仍 OPEN。
+- B — State & focus contract：Ambient/Focus/Context/History/Overview/System-Recovery 狀態、正交 state dimensions、focus arbitration/restoration、overlay/modal 與 failure transitions；**ACCEPTED**。契約：`docs/SPATIAL_STATE_AND_FOCUS_CONTRACT.md`；驗收：`records/W4_10A_B_STATE_AND_FOCUS_CONTRACT_2026-12-06.md`。
+- C — Component contracts：輸入輸出、owner、lifecycle、error/fallback、capability、dependency direction 與 owner conflict resolution；**ACCEPTED**。契約：`docs/SPATIAL_COMPONENT_CONTRACTS.md`；驗收：`records/W4_10A_C_COMPONENT_CONTRACTS_ACCEPTANCE_2026-12-06.md`。
+- D — Visibility & motion policy：opacity、contrast、reduced motion/transparency、pinning、attention presentation 與 resource-pressure degradation；**ACCEPTED**。契約：`docs/SPATIAL_VISIBILITY_AND_MOTION_POLICY.md`；驗收：`records/W4_10A_D_VISIBILITY_AND_MOTION_POLICY_2026-12-06.md`。
+- E — Accessibility & privacy：semantic tree、keyboard traversal、screen reader、history privacy、AI context consent；**ACCEPTED**。契約：`docs/SPATIAL_ACCESSIBILITY_AND_PRIVACY_CONTRACT.md`；驗收：`records/W4_10A_E_ACCESSIBILITY_AND_PRIVACY_ACCEPTANCE_2026-12-06.md`。
+- F — Resource & continuity：OS critical > Presentation continuity > apps；既有 P1–P6b/Theme pipeline 對齊、LKG freshness、bounded work、failure/degradation/recovery；**ACCEPTED**。契約：`docs/SPATIAL_RESOURCE_AND_CONTINUITY_CONTRACT.md`；驗收：`records/W4_10A_F_RESOURCE_AND_CONTINUITY_ACCEPTANCE_2026-12-06.md`。
+- G — Test & acceptance model：18 項 shared invariants、29 個 G fault-injection scenarios、A1/B/C/D/E/F/H/I traceability（含 H/I per-invariant rows）、G0–G4 maturity 與 audited upstream test allowlist；**ACCEPTED（test specification only）**。契約：docs/SPATIAL_DESKTOP_TEST_AND_ACCEPTANCE_MODEL.md；驗收：records/W4_10A_G_TEST_AND_ACCEPTANCE_MODEL_2026-12-06.md。
+- H — Conversation Timeline：canonical owner／跨來源排序、縱向時間序列、Timeline Rail、viewport fade、Composer 獨立生命週期、Enter/Shift+Enter/IME transaction、virtualization generation safety、privacy/accessibility/continuity；**ACCEPTED（semantic/design contract only）**。契約：`docs/SPATIAL_CONVERSATION_TIMELINE_CONTRACT.md`；驗收：`records/W4_10A_H_CONVERSATION_TIMELINE_ACCEPTANCE_2026-12-06.md`。
+- I — Spatial Start / Application Navigator：**ACCEPTED（semantic/interaction contract only）**；凍結 X 雙軸／四分支映射、中心中性區、整軸景深、穩定 hit region、wheel routing、selection/activation/focus 分離、鍵盤／觸控／語意列表等價、Start Folder 與 SystemTray owner 隔離。契約：`docs/SPATIAL_START_NAVIGATOR_CONTRACT.md`；驗收：`records/W4_10A_I_SPATIAL_START_ACCEPTANCE_2026-12-06.md`；12 invariants、20 scenarios。
 
 ### W4.10a-A 稽核狀態（2026-12-06）
 
 - L0–L5、X 雙軸核心語意、Start Folder 主體／平行頁籤、Folder → Conversation pending-attachment handoff、OS/App trust boundary：`SPECIFIED`。
 - SystemRail/SystemTray 包含關係、responsive logical coordinate mapping、notification ownership、完整 component owner/lifecycle/schema、部分 focus/input/IME contract：`OPEN`。
 - 本輪未確認硬性互斥規格（`CONFLICT`：none identified）；OPEN 不等於衝突已解決。
-- W4.10a-A 整體狀態 `PARTIAL`，不放行 W4.11。下一步唯一切片為 W4.10a-A1 Coordinate, System Surface & Ownership Resolution。
+- W4.10a-A 整體狀態 `PARTIAL`，不放行 W4.11。A1 已 ACCEPTED；後續依 B/C/D/E/F/G/H/I 順序推進。
 - 詳見 `records/W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`。
+
+## 5.1 W4.10a Full Gate Review（歷史結果：BLOCKED；已進入 remediation）
+
+本工作包已完成 A1/B/C/D/E/F/G/H/I 的整合一致性、依賴與成熟度稽核。原始 Gate 結果 BLOCKED（GR-01/02/03）；後續修補進度與 focused re-review 由 §5.2 追蹤。完整原始結果見 `docs/SPATIAL_DESKTOP_CROSS_CONTRACT_GATE_REVIEW.md` 與 `records/W4_10A_FULL_GATE_REVIEW_2026-12-06.md`。
+
+1. Canonical owner matrix：逐一核對每個 mutable state 僅一個 owner；投影、service adapter、通知、Timeline、Composer、Start Folder、Spatial Start、SystemRail/SystemTray 不互相搶權。
+2. Cross-contract traceability：A1–I 每個 invariant 都有上游來源、下游依賴、失效行為與 G/H/I 對應 scenario；處理重複、衝突與未覆蓋項。
+3. Coordinate/focus/input routing：DisplayMapping generation、hit/render/semantic coherence、hover/focus/cursor/selection 正交、History/Composer/Folder/Spatial Start/Tray 事件路由無歧義。
+4. Privacy/consent ordering：classification/redaction 先於 render/search/semantic/notification/diagnostics；附件 read、submit、AI context inclusion 分階段授權。
+5. Resource/continuity：OS critical > Presentation continuity > apps；LKG、privacy freshness、bounded work、generation fencing 與 recovery 不互相矛盾。
+6. Accessibility/degraded profiles：keyboard/touch/screen-reader/list/search 路徑完整；Reduced Motion/Transparency、High Contrast、constrained layout 不改語意。
+7. Evidence maturity：逐項標記 SPECIFIED、UPSTREAM-VERIFIED、MODEL-TESTED、INTEGRATION-TESTED、PLATFORM-TESTED；不得把上游測試當 Spatial integration。
+8. W4.11 release decision：列出尚未凍結的 numeric geometry、typed API/schema、runtime owner prerequisites 與風險；只有 gate 全部通過才提出 W4.11 release recommendation，不能由文件完成自動放行。
+
+Gate 輸出已建立：整合 owner matrix、cross-contract traceability matrix、缺口／衝突 ledger、最小補件清單與 BLOCKED record。Remediation 已將 F 設為 global resource admission authority、D 限定為 Presentation-local quality policy；B §5.1/C §7.1/I §5.1 凍結單一 input routing transaction；G §6 增加 H/I 24 個 per-invariant rows 與 G-S27–G-S29；A1 §4.4 定義 atomic composition-generation transaction；新增 `docs/SPATIAL_CANONICAL_OWNER_MATRIX.md`。目前只剩 static audit/focused re-review。所有測試範圍仍受 A 級硬體保護；本 gate 僅靜態文件檢查，未執行 runtime/VM/kernel/hardware。
 
 ## 6. 驗收標準
 
@@ -116,6 +131,21 @@ W4.10a 不取代 W4.11–W4.14；它先凍結跨組件體驗契約。W4.17 提�
 - `plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md`：W4.17 美術方向、元件狀態、動態／聲音、資產與本地化交付計畫。
 - 概念圖：視覺討論產物，不是正式資產。
 - docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md：本體驗的第一版設計規格與可重用提示詞。
+- docs/SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md：W4.10a-A1 System surface、notification、logical coordinate、responsive 與 owner 契約。
 - docs/PRESENTATION_SYSTEM_ARCHITECTURE.md：OS Presentation 架構與既有 runtime 邊界。
 - docs/SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md：OS/Presentation/App 優先權與 last-known-good 約束。
 - W4.10a 尚未進入 runtime 實作；不代表完整桌面已存在。
+
+
+## 5.2 W4.10a Gate Remediation（完成；ACCEPTED）
+
+**W4.10a-GATE-REMEDIATION-01** 僅修補 full gate review 的整合缺口，不開始 runtime：
+
+1. D/F precedence：F 是跨服務的全域 resource admission/priority authority；D 僅定義 Presentation 內部品質降級，不得覆蓋 F。更新 D §8 並在 F 明確引用。
+2. Input routing：已在 B/C/I 凍結 modal/critical scope/preemption → current DisplayMapping generation validation → compatible pointer capture（pointer stream only）→ exact hit owner → owner-local scroll/gesture 的單一 transaction precedence；wheel 不由 capture 接管；neutral/outside-X 不 fall through，cancel/owner loss 有明確行為。
+3. Traceability：已擴充 G §6 canonical matrix，逐項納入 H-INV-01–12 與 I-INV-01–12，記錄 upstream、downstream、failure oracle、G/H/I scenario IDs。
+4. 已將 normalized state-domain owner matrix 提升為 `docs/SPATIAL_CANONICAL_OWNER_MATRIX.md`，明確拆開 view/projection state 與 source-service state。
+5. 已在 A1 §4.4 定義 render/hit/semantic/focus projection 共用的 atomic generation-publication transaction envelope、OS Shell Composition Coordinator commit/rollback 邊界；typed wire schema 仍 OPEN。
+6. 靜態驗收：owner uniqueness、invariant/scenario ID uniqueness、relative link integrity、唯一 NEXT、whitespace 與 `git diff --check`。
+
+六項文件修補與 focused static re-review 已完成；驗收見 `records/W4_10A_GATE_REMEDIATION_ACCEPTANCE_2026-12-06.md`。W4.10a 整合 gate 以 SPECIFIED maturity ACCEPTED。唯一 NEXT 已移交 W4.11-A。A 級硬體保護不變。

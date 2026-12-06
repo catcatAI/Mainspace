@@ -13,7 +13,7 @@ Unified AI 是 Presentation System 的使用者之一；它可以提出畫面、
 | Layer | 節點／服務 | 職責 | 不應承擔 |
 |---|---|---|---|
 | Presentation API | PresentationRequest / Scene | App/AI 提交語意化呈現意圖 | 直接碰 DRM、GPU、音效卡 |
-| Window & Workspace | WindowManager / Workspace | 視窗、工作區、焦點、層級、幾何、生命週期 | 神經推理 |
+| Window & Workspace | WindowManager / Workspace service / OS FocusPolicy | 視窗幾何與生命週期、工作區 identity/selection、視窗層級；FocusPolicy owns actual keyboard focus | 神經推理 |
 | Scene & Compositor | SceneGraph / Compositor | 場景樹、裁切、變換、透明度、合成與幀節奏 | App 自行取得顯示裝置 |
 | Rendering Backend | CPU reference / GPU backend | 光柵化、向量、材質、色彩管理、輸出 | 決定使用者權限 |
 | Asset & Art | AssetCatalog / AssetPipeline | 圖示、字型、材質、貼圖、插畫、角色、動態資產、授權與版本 | 把任意檔案當可信可執行程式 |

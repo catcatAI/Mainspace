@@ -2,13 +2,22 @@
 
 本目錄保存已選定或正在收斂的子系統架構、邊界與設計契約。規格描述「系統應如何工作」，不代表所有內容都已實作。
 
+- `SPATIAL_ACCESSIBILITY_AND_PRIVACY_CONTRACT.md` — W4.10a-E semantic tree/navigation parity、privacy classification、consent stages、redaction 與 revocation contract。
+- `SPATIAL_DESKTOP_CROSS_CONTRACT_GATE_REVIEW.md` — W4.10a A1–I normalized owner matrix、cross-contract traceability、gate findings、maturity 與 W4.11 release decision（BLOCKED）。
+- `SPATIAL_VISIBILITY_AND_MOTION_POLICY.md` — W4.10a-D visibility/opacity/contrast、attention、motion、Reduced Motion/Transparency、pinning 與 resource-pressure degradation policy。
+
 ## 子系統規格
 
 - [GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md](GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md) — Graph-native Application、typed relations、ExecutionPlan、CAS catalog、lazy loading、Registry、Runtime lease 與 Supervisor。
 - [GRAPH_TEXT_ARCHITECTURE.md](GRAPH_TEXT_ARCHITECTURE.md) — AI 原生 Graph Text、bounded read/write、來源／版本追溯，以及人類 Reading/Outline/Graph/Compare/Provenance 閱讀與編輯介面。
 - [THEME_DESIGN_TOKEN_CONTRACT.md](THEME_DESIGN_TOKEN_CONTRACT.md) — Theme manifest、semantic token identity/type/role、bounded values、fallback、asset provenance 與 authority boundaries（W4.10-A1 SPECIFIED；A0–A5 schema/adapters/CPU preview ACCEPTED）。
 - [PRESENTATION_SYSTEM_ARCHITECTURE.md](PRESENTATION_SYSTEM_ARCHITECTURE.md) — Display、Window、Workspace、Scene Graph、Compositor、Art/Asset、Theme、Animation、Audio、Input、Accessibility 與 Presentation Supervisor。
-- [MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md](MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md) — 空間式 OS 桌面、Conversation Timeline、X 雙軸 Spatial Start、Start Folder／拖放交接與語意組成基線；幾何／座標與部分 owner 仍 OPEN。
+- [MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md](MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md) — 空間式 OS 桌面與互動語意。
+- [SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md](SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md) — W4.10a-A1 SystemRail/SystemTray、通知 ownership、logical coordinate、responsive profile 與 component owner 契約。
+- [SPATIAL_STATE_AND_FOCUS_CONTRACT.md](SPATIAL_STATE_AND_FOCUS_CONTRACT.md) — W4.10a-B 正交 workspace/overlay/focus/attention/lifecycle state、focus arbitration/restoration 與失效回退語意契約。
+- [SPATIAL_CONVERSATION_TIMELINE_CONTRACT.md](SPATIAL_CONVERSATION_TIMELINE_CONTRACT.md) — W4.10a-H Timeline/Composer canonical ownership、時間序列、fade/virtualization、IME、privacy/accessibility/continuity 語意契約。
+- [SPATIAL_START_NAVIGATOR_CONTRACT.md](SPATIAL_START_NAVIGATOR_CONTRACT.md) — W4.10a-I Spatial Start X 雙軸／四分支、軸景深、wheel、activation/focus、Start Folder/SystemTray 與多模態導航語意契約。
+- [SPATIAL_COMPONENT_CONTRACTS.md](SPATIAL_COMPONENT_CONTRACTS.md) — W4.10a-C 組件 canonical owner、輸入輸出、lifecycle、error/fallback、capability 與依賴方向契約。
 - [SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md](SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md) — OS critical path 優先、Presentation continuity 保底、一般應用最低；壓力狀態、降級策略與 last-known-good 畫面。
 - [MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md](MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md) — 虛擬儲存命名空間、裝置/故障域、pool、placement、遷移、完整性與一般/專家介面。
 - [PROJECT_DOCUMENTATION_GOVERNANCE.md](PROJECT_DOCUMENTATION_GOVERNANCE.md) — 文件分區、權威來源、成熟度與公開版本紀律。
@@ -24,3 +33,14 @@
 [DESIGN.md](../DESIGN.md) 與 [design/](../design/README.md) 保存原始 Mainspace 架構基線；本目錄則保存後續子系統規格。兩者若有張力，應明確記錄待決議事項，不應自行假設其中一方已取代另一方。
 
 - [TRANSLATION_ABI_BOUNDARY_CONTRACT.md](TRANSLATION_ABI_BOUNDARY_CONTRACT.md) — Guest/Host ABI、buffer/handle/error/capability 與 translation trace 的初版邊界契約（T1-A Draft 0.1）。
+
+- SPATIAL_DESKTOP_TEST_AND_ACCEPTANCE_MODEL.md — W4.10a-G A–F traceability、invariants、fault injection、test maturity、upstream regression allowlist 與安全界線。
+
+- `SPATIAL_CANONICAL_OWNER_MATRIX.md` — W4.10a canonical state-domain owner matrix, surface/source-state separation, input routing authority and atomic composition-generation transaction.
+
+- `WINDOW_MANAGER_ARCHITECTURE_CONTRACT.md` — W4.11-A canonical WindowManager ownership, orthogonal state, logical geometry, focus integration, restoration, failure behavior and G1/G2 acceptance oracles.
+- `WINDOW_MANAGER_G2_REPLAY_MODEL.md` — W4.11-C fake-owner topology, deterministic ordering, acknowledgement, rollback and G2 evidence boundaries.
+- `WINDOW_MANAGER_RUNTIME_RELEASE_GATE.md` — W4.11-D0 static source findings, canonical owner topology, capability IDs, runtime allowlist and release blockers.
+- `WINDOW_MANAGER_D2_RUNTIME_SCOPE.md` — W4.11-D2A exact bounded in-process runtime API, serialization and implementation/test allowlist.
+- `WINDOW_MANAGER_OWNER_INTEGRATION_READINESS.md` — W4.11-D2C canonical owner readiness matrix, missing service implementations and integration dependency order.
+- `SPATIAL_OWNER_CONTRACT_EXTRACTION_SCOPE.md` — W4.11-D3A0 shared identity/projection type extraction, import direction, compatibility and exact D3A1 allowlist.

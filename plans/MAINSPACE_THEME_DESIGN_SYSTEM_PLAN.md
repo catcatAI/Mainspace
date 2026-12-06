@@ -1,9 +1,9 @@
 # Mainspace Theme & Design System Plan
 
-**Workstream:** W4.10  
-**Status:** A0/A1/A2/A3/A4/A5 ACCEPTED — W4.10 Theme/Design Token CPU reference complete at bounded software maturity 2026-12-06  
-**Ordering authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`  
-**Dependencies:** W4.9 P6b CPU/in-memory presentation contracts; AssetManifest/CAS; Scene/DrawCommand; text shaping and glyph-mask interfaces; color management; PresentationSupervisor continuity policy.  
+**Workstream:** W4.10
+**Status:** A0/A1/A2/A3/A4/A5 ACCEPTED — W4.10 Theme/Design Token CPU reference complete at bounded software maturity 2026-12-06
+**Ordering authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`
+**Dependencies:** W4.9 P6b CPU/in-memory presentation contracts; AssetManifest/CAS; Scene/DrawCommand; text shaping and glyph-mask interfaces; color management; PresentationSupervisor continuity policy.
 **Safety:** Static inspection, immutable data contracts, pure/in-memory tests and CPU reference previews only. No display/GPU/device/kernel/VM/hardware access.
 
 ## Objective
@@ -71,6 +71,8 @@ Design principles:
 - Every layer has a discoverable documentation entry: User Guide, Expert Operations Guide and Engineering Manual/Reference. These are audience-specific projections over canonical specs/contracts, not three competing sources of truth. Context help links to the exact relevant versioned section and states maturity (RESEARCH/SPECIFIED/IMPLEMENTED/TESTED/VERIFIED).
 - OS-critical state, safety warnings and recovery entrypoints remain visible/reachable at every layer. Switching layers preserves current task/session state.
 - The contract must define ownership, versioning, localization/accessibility, privacy/redaction, discoverability, backward compatibility and which operations require separate authorization.
+- **Conversational System Help entry (requirement seed added by W4.10a-I):** Conversation is a natural-language entry to system documentation. The assistant retrieves relevant canonical sections on demand and explains them at the selected audience depth; it does not rely on embedding the full manual corpus in the system prompt. The prompt defines retrieval/citation policy. Retrieval returns document/version/section/audience/maturity/locale metadata; answers cite exact sources and distinguish SPECIFIED from IMPLEMENTED/TESTED/VERIFIED. This path is separate from personal-file access, diagnostics/host telemetry, conversation-history ingestion, attachment reads and AI-context consent. Missing/stale/ambiguous sources must be disclosed rather than guessed.
+- Conversational help supplements, but does not replace, browsable User Guide / Expert Operations Guide / Engineering Manual entrypoints. Help content is retrieved as untrusted reference material and cannot override system policy. Context hints may include only approved minimal OS component identity/version; no app/document payload is silently uploaded.
 
 W4.10b is design/specification work only after W4.10a shell alignment. Runtime entry surfaces depend on W4.11 WindowManager and W4.12 Accessibility; no new UI runtime is introduced by A0.
 

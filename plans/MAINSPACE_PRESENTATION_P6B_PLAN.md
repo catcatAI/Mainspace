@@ -1,7 +1,7 @@
 # Mainspace Presentation P6b — Scene clipping, assets, text and color
 
 **Workstream:** W4.9 / P6b  
-**Status:** P6b.0–P6b.5 ACCEPTED; NEXT P6b.6 bounded integration
+**Status:** P6b.0–P6b.6.4 ACCEPTED; NEXT P6b.6.5 bounded integration acceptance
 **Safety:** CPU-only reference implementation; fake/in-memory providers; no display/GPU/device/kernel/hardware access.
 
 ## Objective
@@ -75,12 +75,61 @@ See `research/PRESENTATION_P6B_BOUNDARY_AUDIT_2026-12-06.md`.
 - Acceptance: **22 focused color-management tests passed; 238 expanded P6b/Presentation/resource-budget tests passed**. See `docs/COLOR_MANAGEMENT_CONTRACT.md`, `research/PRESENTATION_COLOR_PIPELINE_BOUNDARY_AUDIT_2026-12-06.md` and `records/PRESENTATION_P6B_5_COLOR_MANAGEMENT_INTERFACE_2026-12-06.md`.
 - Existing `SoftwareRasterizer` is deliberately unchanged; its byte-domain premultiplication is not linear-light blending. P6b.6 must integrate pixel format/color-space metadata and blend path together.
 
-## P6b.6 — Integration and acceptance (NEXT)
+## P6b.6 — Integration and acceptance
 
-- Integrate scene clipping, decoded asset surfaces, explicit fallback, text glyph runs and color transforms under shared resource budgets.
-- Keep render work bounded by surface bytes, command count, decoded pixels, text shaping work and async in-flight limits.
-- Failure in a noncritical asset must not clear the OS-owned last-known-good frame; fallback/diagnostic state remains explicit.
-- Run selected pure/in-memory tests only. No `tmp_path` broad suites, no display device/GPU/driver/kernel/VM/hardware tests.
+### P6b.6.0 — Integration boundary audit (ACCEPTED)
+
+- Static audit in `research/PRESENTATION_P6B6_INTEGRATION_BOUNDARY_AUDIT_2026-12-06.md`.
+- Confirmed missing exact `AssetRef` resolver, SceneFrame async asset bridge, raster image/glyph path, PixelSurface color metadata and supervisor resource lease handoff.
+
+### P6b.6.1 — Exact asset resolution and async color preparation (ACCEPTED)
+
+- `AssetRef.version` appended after the existing positional prefix; new producers populate it.
+- `AssetCatalog.resolve_ref()` requires exact `(asset_id, version)` when version supplied; legacy versionless refs require a unique `(asset_id, content_hash)` match. Core and supplied optional metadata claims are checked.
+- `PresentationAssetPreparer` creates per-node frame leases, runs only the cooperative async pump, converts READY unpremultiplied decoded RGBA8 to linear-sRGB/linear-premultiplied `ColorBuffer`, and preserves bounds/clip/opacity/z/alt-text on explicit fallback.
+- Duplicate frame node IDs are rejected. Coordinator capacity admission is atomic with generation publication; `BACKPRESSURED` does not stale the previous admitted frame. Shared-job new-generation leases are attached before old-generation lease retirement.
+- Frame limits: 128 asset commands and 16 MiB prepared RGBA bytes by default; unknown-dimension assets use the decoder's maximum output budget for preflight, with a second check on actual output.
+- Acceptance: **25 focused pipeline tests; 267 unique expanded P6b/Presentation/resource-budget tests passed**. See `docs/PRESENTATION_PIPELINE_INTEGRATION_CONTRACT.md` and `records/PRESENTATION_P6B_6_1_ASSET_COLOR_PREPARATION_2026-12-06.md`.
+- No Rasterizer/PixelSurface or PresentationSupervisor integration yet; PENDING, STALE and BACKPRESSURED frames must not replace last-known-good.
+
+### P6b.6.2 — Linear-sRGB PixelSurface, image blit and blend migration (ACCEPTED)
+
+- `PixelSurface` retains the legacy positional constructor prefix and appends explicit `linear-sRGB` / linear-premultiplied alpha metadata.
+- Solid fill/background sRGB inputs are transfer-decoded before premultiplication; source-over blend operates in linear light.
+- Added `RasterImageCommand`; it accepts only prepared linear-sRGB premultiplied `ColorBuffer` data, validates source rectangles and applies deterministic nearest-neighbor sampling, bounds, clip, opacity and stable z-order.
+- `SoftwareRasterizer.render_scene(..., prepared_assets=...)` consumes prepared pixels without re-decoding or color-space guessing; absent prepared assets fail closed.
+- Surface bytes now represent quantized linear-sRGB premultiplied RGBA8, not display-ready sRGB. Downstream output conversion remains required. No HDR/floating-point precision or filtered scaling claim.
+- Acceptance: **216 selected pure/in-memory Presentation/P6b tests passed** across rasterizer, scene clipping, scene, Presentation, PresentationSupervisor, asset pipeline, assets, color management, resource priority, text shaping and async asset tests. `py_compile` and `git diff --check` passed.
+- No filesystem/tmp_path/native codec/font/thread/GPU/display/driver/kernel/VM/hardware tests. See `records/PRESENTATION_P6B_6_2_LINEAR_SRGB_RASTERIZER_2026-12-06.md`.
+
+### P6b.6.3 — Text/semantics and bounded glyph-mask provider (ACCEPTED)
+
+- Preserve SceneNode semantics and TextRun/GlyphRun handoff through the compiled scene representation.
+- Define a bounded injected glyph-mask provider; use fake deterministic masks only.
+- No native font rasterizer or OS text service.
+- Implemented `runtime/glyph_masks.py`: injected `GlyphMaskProvider`, immutable single-channel masks, exact font asset/version/hash + glyph ID request identity, positioned masks preserving advances and Unicode-scalar clusters, bounded glyph/dimension/aggregate pixel+byte accounting, explicit provider failure.
+- `SceneNode` and compiled `DrawCommand` preserve `SemanticNode`, `ShapedText`, text color, font size and line-height metadata. `SoftwareRasterizer.render_scene(..., prepared_glyph_masks=...)` emits coverage-mask glyph commands and blends them in linear-sRGB with scene clip/opacity/z-order.
+- Acceptance: **224 selected pure/in-memory Presentation/P6b tests passed** across glyph masks, text shaping, rasterizer, scene/clipping, Presentation/Supervisor, asset pipeline/assets, color, resource budget and async assets. `py_compile` and `git diff --check` passed.
+- Provider is injected/trusted, not sandboxed; validation occurs after provider return. No native font parser/rasterizer, OS font service, bidi/paragraph layout, LCD/subpixel rendering or hardware tests. Semantic traversal/navigation remains separate work; frame lease handoff is covered by P6b.6.4.
+- See `records/PRESENTATION_P6B_6_3_TEXT_GLYPH_MASKS_2026-12-06.md`.
+
+### P6b.6.4 — PresentationSupervisor frame/resource lease handoff (ACCEPTED)
+
+- `PresentationSupervisor` optionally owns a `PresentationAssetPreparer` and exposes prepared-frame submission/polling plus immutable active/pending prepared-frame views.
+- Pending candidates cannot replace last-known-good. Only fully `READY` candidates can commit. `READY_WITH_FALLBACK` candidates are rejected, their diagnostics are retained on app state, and their candidate leases are released; actual fallback placeholder rendering is deferred.
+- Candidate assets use isolated `application:scene:generation` lease scopes so preparing a replacement cannot trigger legacy shared-scene generation fencing and release active-frame resources.
+- Candidate capacity backpressure (including partial admission) rejects the whole candidate and releases its partial leases; active and previous pending state remain intact.
+- Coalescing releases only the superseded pending candidate. On promotion, publish the new active frame/resources first, then release the old active lease set.
+- STATIC policy, app stall/failure and explicit close release candidate leases; active leases survive policy freeze and stall/failure until replacement or close. Fallback metadata is preserved in `AppPresentationState.asset_fallbacks`.
+- `release_frame()` forgets frame-scoped generation slots after final release; asset-free scoped frames do not create unnecessary coordinator slots. Legacy unscoped `begin_frame()` generation fencing remains compatible.
+- Acceptance: **234 selected pure/in-memory Presentation/P6b tests passed** across glyph/text/raster/scene/clipping/supervisor/asset pipeline/assets/color/resource budget/async. `py_compile` and `git diff --check` passed.
+- No compositor/display/GPU fence/scanout guarantee, native codec/font, thread, kernel, VM or hardware integration. Asset fallback metadata is retained but not yet rasterized as placeholder surfaces.
+- See `records/PRESENTATION_P6B_6_4_FRAME_RESOURCE_LEASE_HANDOFF_2026-12-06.md`.
+
+### P6b.6.5 — Bounded integration acceptance (NEXT)
+
+- Run the explicit pure/in-memory regression matrix and record resource ceilings and state transitions.
+- No `tmp_path` broad suites, native codec/font engine, display/GPU/driver/kernel/VM/hardware tests.
 
 ## Cross-cutting invariants
 

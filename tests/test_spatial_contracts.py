@@ -95,3 +95,58 @@ def test_enum_values_are_stable_for_cross_owner_exchange():
     assert shared.PresentationOutcomeKind.UNAVAILABLE.value == "unavailable"
     assert shared.WindowProjectionOutcome.ACCEPTED.value == "accepted"
     assert shared.AppRuntimeState.RUNNING.value == "running"
+
+
+
+def test_projection_validation_preserves_legacy_string_length_behavior():
+    app = shared.AppInstanceRef("supervisor", "instance-long-owner", 1, "app", "1")
+    window = shared.WindowRef("window-manager", "window-long-owner", 1)
+    workspace = shared.WorkspaceRef("workspace-service", "workspace-long-owner", 1)
+    mapping = shared.DisplayMappingRef("display-provider", "display-long-owner", 1)
+    geometry = shared.LogicalRect("logical-space", 0, 0, 10, 10, mapping)
+    long_owner = "o" * 300
+    projection = shared.WindowProjection(
+        long_owner, long_owner, 1, window, 1, app, workspace, geometry,
+        shared.WindowLifecycle.READY, shared.WindowVisibility.VISIBLE,
+        shared.AppRuntimeState.RUNNING, True,
+    )
+    ack = shared.WindowProjectionAck(
+        long_owner, window, 1, shared.WindowProjectionOutcome.ACCEPTED, long_owner,
+    )
+    assert projection.shell_owner == long_owner
+    assert ack.reason == long_owner
+
+
+def test_shared_module_imports_only_standard_library_contract_dependencies():
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse(Path(shared.__file__).read_text(encoding="utf-8"))
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".")[0])
+    assert imported <= {"dataclasses", "enum", "math", "__future__"}
+
+
+def test_extracted_shared_type_definitions_exist_only_in_neutral_module():
+    import ast
+    from pathlib import Path
+
+    names = {
+        "AppDefinitionRef", "AppInstanceRef", "AppRuntimeState", "WindowRef",
+        "WindowLifecycle", "WindowVisibility", "WorkspaceRef", "DisplayMappingRef",
+        "LogicalRect", "FocusRequest", "FocusOutcomeKind", "FocusOutcome",
+        "WorkspaceSelectionRequest", "PresentationOutcomeKind", "PresentationOutcome",
+        "WindowProjectionOutcome", "WindowProjection", "WindowProjectionAck",
+    }
+    for path in Path("runtime").glob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        definitions = [node.name for node in tree.body if isinstance(node, ast.ClassDef) and node.name in names]
+        if path.name == "spatial_contracts.py":
+            assert set(definitions) == names
+            assert len(definitions) == len(names)
+        else:
+            assert not definitions, f"duplicate shared type definitions in {path}: {definitions}"

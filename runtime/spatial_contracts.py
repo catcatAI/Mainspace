@@ -222,9 +222,12 @@ class WindowProjection:
 
     def __post_init__(self) -> None:
         for name, value in (("Shell owner", self.shell_owner), ("WindowManager owner", self.window_owner)):
-            _required(value, name)
-        _positive_generation(self.window_owner_generation, "WindowManager owner generation")
-        _positive_generation(self.source_revision, "WindowProjection source revision")
+            if not isinstance(value, str) or not value.strip():
+                raise SpatialContractError(f"{name} must be a non-empty string")
+        if isinstance(self.window_owner_generation, bool) or not isinstance(self.window_owner_generation, int) or self.window_owner_generation < 1:
+            raise SpatialContractError("WindowManager owner generation must be positive")
+        if isinstance(self.source_revision, bool) or not isinstance(self.source_revision, int) or self.source_revision < 1:
+            raise SpatialContractError("WindowProjection source revision must be positive")
         if not isinstance(self.target, WindowRef):
             raise SpatialContractError("WindowProjection target must be a WindowRef")
         if not isinstance(self.app_instance, AppInstanceRef):
@@ -252,13 +255,16 @@ class WindowProjectionAck:
     reason: str
 
     def __post_init__(self) -> None:
-        _required(self.shell_owner, "Shell acknowledgement owner")
+        if not isinstance(self.shell_owner, str) or not self.shell_owner.strip():
+            raise SpatialContractError("Shell acknowledgement owner must be non-empty")
         if not isinstance(self.target, WindowRef):
             raise SpatialContractError("Shell acknowledgement target must be a WindowRef")
-        _positive_generation(self.source_revision, "Shell acknowledgement revision")
+        if isinstance(self.source_revision, bool) or not isinstance(self.source_revision, int) or self.source_revision < 1:
+            raise SpatialContractError("Shell acknowledgement revision must be positive")
         if not isinstance(self.outcome, WindowProjectionOutcome):
             raise SpatialContractError("Shell acknowledgement outcome must be typed")
-        _required(self.reason, "Shell acknowledgement reason")
+        if not isinstance(self.reason, str) or not self.reason.strip():
+            raise SpatialContractError("Shell acknowledgement reason must be non-empty")
 
 
 __all__ = [

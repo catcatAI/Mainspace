@@ -44,3 +44,4 @@
 - `WINDOW_MANAGER_D2_RUNTIME_SCOPE.md` — W4.11-D2A exact bounded in-process runtime API, serialization and implementation/test allowlist.
 - `WINDOW_MANAGER_OWNER_INTEGRATION_READINESS.md` — W4.11-D2C canonical owner readiness matrix, missing service implementations and integration dependency order.
 - `SPATIAL_OWNER_CONTRACT_EXTRACTION_SCOPE.md` — W4.11-D3A0 shared identity/projection type extraction, import direction, compatibility and exact D3A1 allowlist.
+- `SPATIAL_OWNER_CONTRACTS.md` — W4.11-D3A1 neutral `spatial/1` immutable identity/projection values and canonical owner boundaries.

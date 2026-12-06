@@ -58,3 +58,5 @@
 - CAPABILITY_POLICY_OWNER_ARCHITECTURE.md — W4.11-D3D1 canonical PolicyModule grant authority, typed consumer adapter and generation/revocation semantics.
 
 - FOCUS_POLICY_OWNER_SCOPE.md — W4.11-D3E0 FocusPolicy owner boundary, WindowRef-only target gap, Shell focus targets and D3E0A prerequisite.
+
+- FOCUS_TARGET_CONTRACT_EXTENSION_SCOPE.md — W4.11-D3E0A FocusTarget/FocusScope shared contract extension scope, additive neutral types and D3E0B allowlist.

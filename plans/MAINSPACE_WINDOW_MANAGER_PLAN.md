@@ -1,7 +1,7 @@
 # Mainspace Window Manager — 專項計畫
 
 **Work package:** W4.11
-**Status:** W4.11-A ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 runtime scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (12 tests); W4.11-D3B0 Workspace service owner scope review ACCEPTED; W4.11-D3B1 Workspace service pure owner ACCEPTED (36 tests); W4.11-D3C0 DisplayMapping provider scope review ACCEPTED; W4.11-D3C1 DisplayMapping provider pure software owner ACCEPTED (53 tests); W4.11-D3D0 Capability Policy owner scope review ACCEPTED; W4.11-D3D1 Capability Policy adapter/rules ACCEPTED (30 tests); W4.11-D3E0 FocusPolicy owner scope review ACCEPTED (shared target gap found); W4.11-D3E0A FocusTarget/FocusScope shared contract scope review NEXT
+**Status:** W4.11-A ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 runtime scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (12 tests); W4.11-D3B0 Workspace service owner scope review ACCEPTED; W4.11-D3B1 Workspace service pure owner ACCEPTED (36 tests); W4.11-D3C0 DisplayMapping provider scope review ACCEPTED; W4.11-D3C1 DisplayMapping provider pure software owner ACCEPTED (53 tests); W4.11-D3D0 Capability Policy owner scope review ACCEPTED; W4.11-D3D1 Capability Policy adapter/rules ACCEPTED (30 tests); W4.11-D3E0 FocusPolicy owner scope review ACCEPTED (shared target gap found); W4.11-D3E0A FocusTarget/FocusScope shared contract scope review ACCEPTED; W4.11-D3E0B FocusTarget/FocusScope shared contract extension NEXT
 **Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`
 **Prerequisites:** W4.10a A1/B/C/D/E/F/G/H/I semantic contracts and accepted integrated gate
 **Safety:** A-grade daily-host protection remains absolute; no device/kernel/VM/Guest/hardware work in this plan.
@@ -121,11 +121,11 @@ No consumer schema/reducer changes, path-backed policy tests, persistent grants,
 
 Static review confirmed no canonical FocusPolicy runtime. Existing shared FocusRequest/FocusOutcome target only WindowRef, while accepted focus semantics require OS Shell targets such as SystemTray and the OS safe anchor. Focus restoration token and modal FocusScope also lack typed shared values. Exact findings and follow-up sequence: docs/FOCUS_POLICY_OWNER_SCOPE.md; acceptance: records/W4_11_D3E0_FOCUS_POLICY_SCOPE_REVIEW_2026-12-06.md.
 
-### W4.11-D3E0A — FocusTarget / FocusScope shared contract extension scope review (NEXT)
+### W4.11-D3E0A — FocusTarget / FocusScope shared contract extension scope review (ACCEPTED)
 
 Documentation-only review to freeze neutral FocusTargetKind/FocusTargetRef, FocusScopeSnapshot, generic FocusTransitionRequest/Outcome, FocusRestorationToken and backward-compatible WindowRef adapter semantics. No code changes.
 
-### W4.11-D3E0B — FocusTarget / FocusScope shared contract extension (BLOCKED)
+### W4.11-D3E0B — FocusTarget / FocusScope shared contract extension (NEXT)
 
 After D3E0A acceptance, add only the accepted neutral shared types to runtime/spatial_contracts.py and tests/test_spatial_contracts.py. Preserve existing FocusRequest/FocusOutcome compatibility.
 
@@ -170,4 +170,4 @@ Explicitly selected pure/in-memory test nodes only; verify model/runtime parity,
 
 W4.11-A may start because W4.10a's integrated semantic gate is accepted. W4.11-B cannot start until the WindowManager contract is accepted. W4.11-D2B is accepted only within D2A exact scope; D2C owner readiness review is ACCEPTED. D3A0 shared spatial contract extraction scope review is NEXT; D3B–D3H owner integration remains blocked until canonical services and separate scope reviews exist. W4.15+ platform/backend work remains separately gated.
 
-**Current NEXT:** W4.11-D3E0A — FocusTarget / FocusScope shared contract extension scope review (documentation-only).
+**Current NEXT:** W4.11-D3E0B — FocusTarget / FocusScope shared contract extension (additive shared types only).

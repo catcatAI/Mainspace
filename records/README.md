@@ -165,3 +165,5 @@
 - W4_11_D3D1_CAPABILITY_POLICY_ACCEPTANCE_2026-12-06.md：W4.11-D3D1 PolicyModule grants/adapter、30 tests、261 combined regression 與純軟體證據邊界。
 
 - W4_11_D3E0_FOCUS_POLICY_SCOPE_REVIEW_2026-12-06.md：W4.11-D3E0 FocusPolicy 靜態審查、Shell focus target 缺口與 D3E0A 前置條件。
+
+- W4_11_D3E0A_FOCUS_TARGET_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md：W4.11-D3E0A FocusTarget/FocusScope shared contract scope review、additive neutral types 與 D3E0B allowlist。

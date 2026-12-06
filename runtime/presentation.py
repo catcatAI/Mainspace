@@ -36,10 +36,16 @@ class AssetRef:
     duration_ms: int | None = None
     color_space: str | None = None
     license_id: str | None = None
+    version: str | None = None
 
     def __post_init__(self) -> None:
-        if not self.asset_id.strip() or not self.media_type.strip():
+        if (not isinstance(self.asset_id, str) or not self.asset_id.strip()
+                or not isinstance(self.media_type, str) or not self.media_type.strip()):
             raise PresentationContractError("asset identity and media type are required")
+        if self.version is not None and (
+            not isinstance(self.version, str) or not self.version.strip()
+        ):
+            raise PresentationContractError("asset version must be non-empty when provided")
         if not _HASH.fullmatch(self.content_hash):
             raise PresentationContractError("asset content_hash must be SHA-256")
         if isinstance(self.byte_length, bool) or not isinstance(self.byte_length, int) or self.byte_length < 0:

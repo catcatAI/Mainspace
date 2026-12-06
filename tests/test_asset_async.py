@@ -396,3 +396,16 @@ def test_failed_admission_does_not_consume_new_scene_generation_slot():
         submit(c, manifest("second"), scene="scene-b")
     assert c.scene_generation_count == 1
     assert c.lease_count == 1
+
+
+def test_failed_admission_for_existing_scene_does_not_advance_generation_or_release_old_lease():
+    c, _ = coordinator(limits=AssetAsyncLimits(
+        max_pending_jobs=1, max_retained_jobs=1, max_inflight=1,
+        max_scene_generations=4,
+    ))
+    old = submit(c, manifest("first"), scene="scene-a", generation=1)
+    with pytest.raises(AssetBudgetExceeded, match="pending asset job"):
+        submit(c, manifest("second"), scene="scene-a", generation=2)
+    assert c.poll(old).status is AssetLoadStatus.PENDING
+    assert c.lease_count == 1
+    assert c.scene_generation_count == 1

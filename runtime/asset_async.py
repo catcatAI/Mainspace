@@ -247,10 +247,7 @@ class AssetAsyncCoordinator:
             raise AssetBudgetExceeded("scene generation registry capacity exhausted")
         if current is not None and scene_generation < current:
             raise AssetAsyncStaleError("request scene generation is stale")
-        if current is not None and scene_generation > current:
-            # A new scene generation is authoritative even if this particular asset
-            # request later encounters backpressure; old-generation leases are stale.
-            self.advance_scene_generation(scene_id, scene_generation)
+        generation_advance = current is not None and scene_generation > current
 
         key = AssetKey.from_manifest(manifest)
         job = self._jobs_by_key.get(key)
@@ -261,6 +258,8 @@ class AssetAsyncCoordinator:
                 raise AssetBudgetExceeded("asset lease count budget exceeded")
             if new_scene_slot:
                 self._scene_generations[scene_id] = scene_generation
+            elif generation_advance:
+                self.advance_scene_generation(scene_id, scene_generation)
             handle = self._new_handle(key, scene_id, scene_generation, consumer_id,
                                       manifest.alt_text)
             job.leases[handle.request_id] = handle
@@ -288,9 +287,11 @@ class AssetAsyncCoordinator:
         if self._reserved_decoded_bytes + decoded_reservation > self.limits.max_total_decoded_bytes:
             raise AssetBudgetExceeded("reserved decoded asset memory budget exhausted")
 
-        # Publish the scene slot and job together only after every admission check.
+        # Publish the generation, scene slot and job only after every admission check.
         if new_scene_slot:
             self._scene_generations[scene_id] = scene_generation
+        elif generation_advance:
+            self.advance_scene_generation(scene_id, scene_generation)
         job_id = self._next_job_id
         self._next_job_id += 1
         job = _AssetJob(job_id, key, manifest, _JobState.QUEUED,

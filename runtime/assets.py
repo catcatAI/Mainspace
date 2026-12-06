@@ -331,6 +331,44 @@ class AssetCatalog:
         except KeyError as exc:
             raise AssetNotFound(f"asset manifest not found: {asset_id}@{version}") from exc
 
+    def resolve_ref(self, asset_ref: AssetRef) -> AssetManifest:
+        """Resolve an AssetRef to one exact manifest and verify all supplied claims."""
+        if not isinstance(asset_ref, AssetRef):
+            raise AssetError("asset_ref must be AssetRef")
+        if asset_ref.version is not None:
+            manifest = self.resolve(asset_ref.asset_id, asset_ref.version)
+        else:
+            identity_matches = tuple(
+                item for (asset_id, _), item in self._entries.items()
+                if asset_id == asset_ref.asset_id
+            )
+            if not identity_matches:
+                raise AssetNotFound("AssetRef asset ID is not present in the catalog")
+            matches = tuple(
+                item for item in identity_matches
+                if item.content_hash == asset_ref.content_hash
+            )
+            if not matches:
+                raise AssetIntegrityError("AssetRef content hash does not match any catalog version")
+            if len(matches) != 1:
+                raise AssetIntegrityError("AssetRef version is ambiguous; include an explicit version")
+            manifest = matches[0]
+
+        if (manifest.asset_id != asset_ref.asset_id
+                or manifest.content_hash != asset_ref.content_hash
+                or manifest.media_type != asset_ref.media_type
+                or manifest.byte_length != asset_ref.byte_length):
+            raise AssetIntegrityError("AssetRef core metadata does not match resolved manifest")
+        for name in ("width", "height", "duration_ms", "color_space"):
+            claim = getattr(asset_ref, name)
+            if claim is not None and claim != getattr(manifest, name):
+                raise AssetIntegrityError(f"AssetRef {name} claim does not match manifest")
+        if asset_ref.license_id is not None and asset_ref.license_id != manifest.license.license_id:
+            raise AssetIntegrityError("AssetRef license ID does not match manifest")
+        if asset_ref.alt_text and asset_ref.alt_text != manifest.alt_text:
+            raise AssetIntegrityError("AssetRef alt_text does not match manifest")
+        return manifest
+
     def __len__(self) -> int:
         return len(self._entries)
 
@@ -348,6 +386,7 @@ class LoadedAsset:
             height=self.manifest.height, duration_ms=self.manifest.duration_ms,
             color_space=self.manifest.color_space,
             license_id=self.manifest.license.license_id,
+            version=self.manifest.version,
         )
 
 

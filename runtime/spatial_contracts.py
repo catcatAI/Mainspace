@@ -169,6 +169,227 @@ class FocusOutcome:
             raise SpatialContractError("invalid focus outcome")
 
 
+class FocusTargetKind(str, Enum):
+    WINDOW = "window"
+    SHELL_SURFACE = "shell_surface"
+
+
+@dataclass(frozen=True, slots=True)
+class FocusTargetRef:
+    """Owner-scoped keyboard focus target; not a permission or visibility claim."""
+    owner_id: str
+    target_id: str
+    generation: int
+    kind: FocusTargetKind
+
+    def __post_init__(self) -> None:
+        _required(self.owner_id, "focus target owner")
+        _required(self.target_id, "focus target ID")
+        _positive_generation(self.generation, "focus target generation")
+        if not isinstance(self.kind, FocusTargetKind):
+            raise SpatialContractError("focus target kind must be typed")
+
+    @classmethod
+    def from_window_ref(cls, target: WindowRef) -> "FocusTargetRef":
+        if not isinstance(target, WindowRef):
+            raise SpatialContractError("Window focus adapter requires a WindowRef")
+        return cls(target.owner_id, target.window_id, target.generation, FocusTargetKind.WINDOW)
+
+    def to_window_ref(self) -> WindowRef:
+        if self.kind != FocusTargetKind.WINDOW:
+            raise SpatialContractError("only WINDOW FocusTargetRef can convert to WindowRef")
+        return WindowRef(self.owner_id, self.target_id, self.generation)
+
+
+class FocusScopeKind(str, Enum):
+    ROOT = "root"
+    APP_MODAL = "app_modal"
+    OS_MODAL = "os_modal"
+    OS_CRITICAL = "os_critical"
+
+
+@dataclass(frozen=True, slots=True)
+class FocusScopeSnapshot:
+    """Immutable OS Shell focus-scope input; FocusPolicy does not own this state."""
+    owner_id: str
+    owner_generation: int
+    revision: int
+    scope_id: str
+    scope_generation: int
+    kind: FocusScopeKind
+    blocks_background: bool
+    shell_targets: tuple[FocusTargetRef, ...]
+    allowed_targets: tuple[FocusTargetRef, ...]
+    preempt_target: FocusTargetRef | None
+    safe_anchor: FocusTargetRef
+
+    def __post_init__(self) -> None:
+        _required(self.owner_id, "focus scope owner")
+        _positive_generation(self.owner_generation, "focus scope owner generation")
+        _required(self.scope_id, "focus scope ID")
+        _positive_generation(self.scope_generation, "focus scope generation")
+        if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 0:
+            raise SpatialContractError("focus scope revision must be a non-negative integer")
+        if not isinstance(self.kind, FocusScopeKind):
+            raise SpatialContractError("focus scope kind must be typed")
+        if not isinstance(self.blocks_background, bool):
+            raise SpatialContractError("blocks_background must be boolean")
+        for name, items in (("shell_targets", self.shell_targets),
+                            ("allowed_targets", self.allowed_targets)):
+            if not isinstance(items, tuple) or any(not isinstance(item, FocusTargetRef) for item in items):
+                raise SpatialContractError(f"{name} must be an immutable tuple of FocusTargetRef")
+            if len(items) != len(set(items)):
+                raise SpatialContractError(f"{name} contains duplicate focus target identities")
+        if any(item.kind != FocusTargetKind.SHELL_SURFACE or item.owner_id != self.owner_id
+               for item in self.shell_targets):
+            raise SpatialContractError("shell_targets must be owned Shell surface references")
+        if not isinstance(self.safe_anchor, FocusTargetRef):
+            raise SpatialContractError("safe_anchor must be a FocusTargetRef")
+        if self.safe_anchor.kind != FocusTargetKind.SHELL_SURFACE or self.safe_anchor.owner_id != self.owner_id:
+            raise SpatialContractError("safe_anchor must be owned by the OS Shell focus-scope owner")
+        if self.safe_anchor not in self.shell_targets:
+            raise SpatialContractError("safe_anchor must exist in the current Shell target snapshot")
+        if any(item.kind == FocusTargetKind.SHELL_SURFACE and item not in self.shell_targets
+               for item in self.allowed_targets):
+            raise SpatialContractError("allowed Shell focus targets must exist in the current Shell target snapshot")
+        if self.preempt_target is not None:
+            if not isinstance(self.preempt_target, FocusTargetRef):
+                raise SpatialContractError("preempt_target must be a FocusTargetRef or None")
+            if self.preempt_target not in self.shell_targets:
+                raise SpatialContractError("preempt_target must exist in the current Shell target snapshot")
+        modal = self.kind in {FocusScopeKind.APP_MODAL, FocusScopeKind.OS_MODAL, FocusScopeKind.OS_CRITICAL}
+        if modal != self.blocks_background:
+            raise SpatialContractError("modal scope kinds must block background; ROOT must not")
+        if self.blocks_background:
+            if self.preempt_target is None:
+                raise SpatialContractError("blocking focus scope requires an explicit Shell preemption target")
+            if self.preempt_target not in self.allowed_targets:
+                raise SpatialContractError("preemption target must be included in allowed_targets")
+        elif self.preempt_target is not None:
+            raise SpatialContractError("ROOT scope cannot declare a preemption target")
+
+
+class FocusTransitionIntent(str, Enum):
+    EXPLICIT = "explicit"
+    RESTORE = "restore"
+    AUTOMATIC = "automatic"
+    OS_PREEMPT = "os_preempt"
+
+
+@dataclass(frozen=True, slots=True)
+class FocusTransitionRequest:
+    request_id: str
+    requester_owner: str
+    requester_generation: int
+    source_revision: int
+    target: FocusTargetRef
+    intent: FocusTransitionIntent
+    reason: str
+    idempotency_key: str
+    fingerprint: str
+    scope_owner: str
+    scope_generation: int
+    scope_revision: int
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("focus request ID", self.request_id),
+            ("focus requester owner", self.requester_owner),
+            ("focus request reason", self.reason),
+            ("focus request idempotency key", self.idempotency_key),
+            ("focus request fingerprint", self.fingerprint),
+            ("focus request scope owner", self.scope_owner),
+        ):
+            _required(value, name)
+        _positive_generation(self.requester_generation, "focus requester generation")
+        if isinstance(self.source_revision, bool) or not isinstance(self.source_revision, int) or self.source_revision < 0:
+            raise SpatialContractError("focus request source revision must be a non-negative integer")
+        if not isinstance(self.target, FocusTargetRef):
+            raise SpatialContractError("focus request target must be a FocusTargetRef")
+        if not isinstance(self.intent, FocusTransitionIntent):
+            raise SpatialContractError("focus request intent must be typed")
+        _positive_generation(self.scope_generation, "focus request scope generation")
+        if isinstance(self.scope_revision, bool) or not isinstance(self.scope_revision, int) or self.scope_revision < 0:
+            raise SpatialContractError("focus request scope revision must be a non-negative integer")
+
+
+@dataclass(frozen=True, slots=True)
+class FocusTransitionOutcome:
+    policy_owner: str
+    focus_generation: int
+    request_id: str
+    request_fingerprint: str
+    requester_owner: str
+    requester_generation: int
+    target: FocusTargetRef
+    source_revision: int
+    scope_owner: str
+    scope_generation: int
+    scope_revision: int
+    outcome: FocusOutcomeKind
+    reason: str
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("focus policy owner", self.policy_owner),
+            ("focus transition request ID", self.request_id),
+            ("focus transition request fingerprint", self.request_fingerprint),
+            ("focus transition requester owner", self.requester_owner),
+            ("focus transition scope owner", self.scope_owner),
+            ("focus transition reason", self.reason),
+        ):
+            _required(value, name)
+        _positive_generation(self.focus_generation, "focus transition generation")
+        _positive_generation(self.requester_generation, "focus transition requester generation")
+        if not isinstance(self.target, FocusTargetRef):
+            raise SpatialContractError("focus transition target must be a FocusTargetRef")
+        if isinstance(self.source_revision, bool) or not isinstance(self.source_revision, int) or self.source_revision < 0:
+            raise SpatialContractError("focus transition source revision must be non-negative")
+        _positive_generation(self.scope_generation, "focus transition scope generation")
+        if isinstance(self.scope_revision, bool) or not isinstance(self.scope_revision, int) or self.scope_revision < 0:
+            raise SpatialContractError("focus transition scope revision must be non-negative")
+        if not isinstance(self.outcome, FocusOutcomeKind):
+            raise SpatialContractError("focus transition outcome must use FocusOutcomeKind")
+
+    def to_window_outcome(self) -> FocusOutcome:
+        """Compatibility projection; generic Shell targets can never become WindowRef."""
+        return FocusOutcome(
+            self.policy_owner, self.focus_generation, self.target.to_window_ref(),
+            self.source_revision, self.outcome, self.reason,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class FocusRestorationToken:
+    """Identifier-only restoration hint; never a capability or content snapshot."""
+    token_id: str
+    focus_owner: str
+    focus_generation: int
+    previous_target: FocusTargetRef
+    previous_workspace: WorkspaceRef | None
+    scope_owner: str
+    scope_id: str
+    scope_generation: int
+    source_revision: int
+
+    def __post_init__(self) -> None:
+        for name, value in (("focus restoration token ID", self.token_id),
+                            ("focus restoration owner", self.focus_owner),
+                            ("focus restoration scope owner", self.scope_owner),
+                            ("focus restoration scope ID", self.scope_id)):
+            _required(value, name)
+        _positive_generation(self.focus_generation, "focus restoration generation")
+        if not isinstance(self.previous_target, FocusTargetRef):
+            raise SpatialContractError("restoration target must be a FocusTargetRef")
+        if self.previous_workspace is not None and not isinstance(self.previous_workspace, WorkspaceRef):
+            raise SpatialContractError("previous_workspace must be a WorkspaceRef or None")
+        if self.previous_target.kind == FocusTargetKind.SHELL_SURFACE and self.previous_workspace is not None:
+            raise SpatialContractError("Shell surface restoration target cannot carry App Workspace identity")
+        _positive_generation(self.scope_generation, "focus restoration scope generation")
+        if isinstance(self.source_revision, bool) or not isinstance(self.source_revision, int) or self.source_revision < 0:
+            raise SpatialContractError("focus restoration source revision must be non-negative")
+
+
 @dataclass(frozen=True, slots=True)
 class WorkspaceSelectionRequest:
     target: WorkspaceRef
@@ -269,7 +490,9 @@ class WindowProjectionAck:
 
 __all__ = [
     "AppDefinitionRef", "AppInstanceRef", "AppRuntimeState", "DisplayMappingRef",
-    "FocusOutcome", "FocusOutcomeKind", "FocusRequest", "LogicalRect",
+    "FocusOutcome", "FocusOutcomeKind", "FocusRequest", "FocusRestorationToken",
+    "FocusScopeKind", "FocusScopeSnapshot", "FocusTargetKind", "FocusTargetRef",
+    "FocusTransitionIntent", "FocusTransitionOutcome", "FocusTransitionRequest", "LogicalRect",
     "PresentationOutcome", "PresentationOutcomeKind", "SPATIAL_CONTRACT_VERSION",
     "SpatialContractError", "WindowLifecycle", "WindowProjection",
     "WindowProjectionAck", "WindowProjectionOutcome", "WindowRef", "WindowVisibility",

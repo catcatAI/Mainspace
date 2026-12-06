@@ -141,6 +141,9 @@ def test_extracted_shared_type_definitions_exist_only_in_neutral_module():
         "LogicalRect", "FocusRequest", "FocusOutcomeKind", "FocusOutcome",
         "WorkspaceSelectionRequest", "PresentationOutcomeKind", "PresentationOutcome",
         "WindowProjectionOutcome", "WindowProjection", "WindowProjectionAck",
+        "FocusTargetKind", "FocusTargetRef", "FocusScopeKind", "FocusScopeSnapshot",
+        "FocusTransitionIntent", "FocusTransitionRequest", "FocusTransitionOutcome",
+        "FocusRestorationToken",
     }
     for path in Path("runtime").glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -150,3 +153,204 @@ def test_extracted_shared_type_definitions_exist_only_in_neutral_module():
             assert len(definitions) == len(names)
         else:
             assert not definitions, f"duplicate shared type definitions in {path}: {definitions}"
+
+
+def _focus_scope(*, kind=shared.FocusScopeKind.ROOT, blocks=False,
+                 preempt=None, allowed=(), shell_targets=None, revision=0):
+    shell_owner = "os-shell"
+    safe = shared.FocusTargetRef(
+        shell_owner, "system-rail", 1, shared.FocusTargetKind.SHELL_SURFACE,
+    )
+    targets = tuple(shell_targets or (safe,))
+    return shared.FocusScopeSnapshot(
+        shell_owner, 1, revision, "scope-root", 1, kind, blocks,
+        targets, tuple(allowed), preempt, safe,
+    )
+
+
+def test_focus_target_ref_adapts_window_ref_without_identity_loss():
+    window = shared.WindowRef("window-manager", "window-1", 4)
+    target = shared.FocusTargetRef.from_window_ref(window)
+    assert target == shared.FocusTargetRef(
+        "window-manager", "window-1", 4, shared.FocusTargetKind.WINDOW,
+    )
+    assert target.to_window_ref() == window
+
+
+def test_shell_focus_target_never_coerces_to_window_ref():
+    shell = shared.FocusTargetRef(
+        "os-shell", "system-tray", 2, shared.FocusTargetKind.SHELL_SURFACE,
+    )
+    with pytest.raises(shared.SpatialContractError):
+        shell.to_window_ref()
+
+
+def test_focus_target_ref_requires_typed_kind_and_positive_generation():
+    with pytest.raises(shared.SpatialContractError):
+        shared.FocusTargetRef("owner", "target", 1, "window")
+    with pytest.raises(shared.SpatialContractError):
+        shared.FocusTargetRef("owner", "target", True, shared.FocusTargetKind.WINDOW)
+
+
+def test_root_focus_scope_has_shell_safe_anchor_and_is_immutable():
+    scope = _focus_scope()
+    assert scope.safe_anchor.target_id == "system-rail"
+    assert scope.kind == shared.FocusScopeKind.ROOT
+    with pytest.raises(FrozenInstanceError):
+        scope.revision = 2
+
+
+def test_focus_scope_requires_shell_owned_targets_and_safe_anchor():
+    foreign = shared.FocusTargetRef(
+        "foreign-shell", "tray", 1, shared.FocusTargetKind.SHELL_SURFACE,
+    )
+    with pytest.raises(shared.SpatialContractError):
+        _focus_scope(shell_targets=(foreign,))
+    with pytest.raises(shared.SpatialContractError):
+        shared.FocusScopeSnapshot(
+            "os-shell", 1, 0, "scope", 1, shared.FocusScopeKind.ROOT,
+            False, (), (), None,
+            shared.FocusTargetRef("os-shell", "missing", 1, shared.FocusTargetKind.SHELL_SURFACE),
+        )
+
+
+def test_focus_scope_rejects_duplicate_targets():
+    rail = shared.FocusTargetRef("os-shell", "rail", 1, shared.FocusTargetKind.SHELL_SURFACE)
+    with pytest.raises(shared.SpatialContractError):
+        _focus_scope(shell_targets=(rail, rail))
+
+
+
+
+def test_focus_scope_rejects_allowed_shell_target_outside_snapshot():
+    rail = shared.FocusTargetRef("os-shell", "system-rail", 1, shared.FocusTargetKind.SHELL_SURFACE)
+    missing = shared.FocusTargetRef("os-shell", "missing-tray", 1, shared.FocusTargetKind.SHELL_SURFACE)
+    with pytest.raises(shared.SpatialContractError):
+        _focus_scope(allowed=(missing,), shell_targets=(rail,))
+
+
+def test_blocking_focus_scope_requires_preemption_target_in_allowed_set():
+    tray = shared.FocusTargetRef("os-shell", "system-tray", 1, shared.FocusTargetKind.SHELL_SURFACE)
+    with pytest.raises(shared.SpatialContractError):
+        _focus_scope(kind=shared.FocusScopeKind.OS_MODAL, blocks=True)
+    with pytest.raises(shared.SpatialContractError):
+        _focus_scope(kind=shared.FocusScopeKind.OS_MODAL, blocks=True,
+                     preempt=tray, allowed=())
+
+
+def test_valid_os_modal_focus_scope_binds_preempt_target():
+    rail = shared.FocusTargetRef("os-shell", "system-rail", 1, shared.FocusTargetKind.SHELL_SURFACE)
+    tray = shared.FocusTargetRef("os-shell", "system-tray", 1, shared.FocusTargetKind.SHELL_SURFACE)
+    scope = _focus_scope(kind=shared.FocusScopeKind.OS_MODAL, blocks=True,
+                         preempt=tray, allowed=(tray,), shell_targets=(rail, tray))
+    assert scope.preempt_target == tray
+    assert scope.allowed_targets == (tray,)
+
+
+def test_root_focus_scope_cannot_block_or_preempt():
+    rail = shared.FocusTargetRef("os-shell", "system-rail", 1, shared.FocusTargetKind.SHELL_SURFACE)
+    with pytest.raises(shared.SpatialContractError):
+        _focus_scope(blocks=True, preempt=rail, allowed=(rail,))
+
+
+def test_focus_transition_request_binds_requester_target_and_scope():
+    target = shared.FocusTargetRef.from_window_ref(
+        shared.WindowRef("window-manager", "window-1", 1),
+    )
+    request = shared.FocusTransitionRequest(
+        "focus-request-1", "window-manager", 2, 12, target,
+        shared.FocusTransitionIntent.EXPLICIT, "user activated window",
+        "focus-idem-1", "focus-fingerprint-1", "os-shell", 1, 4,
+    )
+    assert request.target == target
+    assert request.requester_generation == 2
+    assert request.scope_revision == 4
+    with pytest.raises(FrozenInstanceError):
+        request.reason = "mutated"
+
+
+def test_focus_transition_request_rejects_invalid_intent_and_revision():
+    target = shared.FocusTargetRef.from_window_ref(
+        shared.WindowRef("window-manager", "window-1", 1),
+    )
+    with pytest.raises(shared.SpatialContractError):
+        shared.FocusTransitionRequest(
+            "request", "requester", 1, 0, target, "explicit", "reason",
+            "idem", "fingerprint", "os-shell", 1, 0,
+        )
+    with pytest.raises(shared.SpatialContractError):
+        shared.FocusTransitionRequest(
+            "request", "requester", 1, -1, target, shared.FocusTransitionIntent.EXPLICIT,
+            "reason", "idem", "fingerprint", "os-shell", 1, 0,
+        )
+
+
+def test_focus_transition_outcome_preserves_generic_target_and_window_projection():
+    window = shared.WindowRef("window-manager", "window-1", 1)
+    target = shared.FocusTargetRef.from_window_ref(window)
+    outcome = shared.FocusTransitionOutcome(
+        "focus-policy", 3, "request-1", "fingerprint-1", "window-manager", 2,
+        target, 12, "os-shell", 1, 4, shared.FocusOutcomeKind.GRANTED, "granted",
+    )
+    projected = outcome.to_window_outcome()
+    assert projected == shared.FocusOutcome(
+        "focus-policy", 3, window, 12, shared.FocusOutcomeKind.GRANTED, "granted",
+    )
+
+
+def test_shell_focus_transition_outcome_cannot_project_to_window_manager():
+    target = shared.FocusTargetRef(
+        "os-shell", "system-tray", 1, shared.FocusTargetKind.SHELL_SURFACE,
+    )
+    outcome = shared.FocusTransitionOutcome(
+        "focus-policy", 3, "request-1", "fingerprint-1", "os-shell", 1,
+        target, 12, "os-shell", 1, 4, shared.FocusOutcomeKind.GRANTED, "granted",
+    )
+    with pytest.raises(shared.SpatialContractError):
+        outcome.to_window_outcome()
+
+
+def test_focus_restoration_token_binds_target_workspace_and_scope():
+    target = shared.FocusTargetRef.from_window_ref(
+        shared.WindowRef("window-manager", "window-1", 3),
+    )
+    workspace = shared.WorkspaceRef("workspace-service", "workspace-1", 2)
+    token = shared.FocusRestorationToken(
+        "restore-token-1", "focus-policy", 5, target, workspace,
+        "os-shell", "tray-scope", 2, 18,
+    )
+    assert token.previous_target == target
+    assert token.previous_workspace == workspace
+    with pytest.raises(FrozenInstanceError):
+        token.scope_generation = 3
+
+
+def test_shell_restoration_target_cannot_claim_app_workspace():
+    target = shared.FocusTargetRef(
+        "os-shell", "safe-anchor", 1, shared.FocusTargetKind.SHELL_SURFACE,
+    )
+    workspace = shared.WorkspaceRef("workspace-service", "workspace-1", 1)
+    with pytest.raises(shared.SpatialContractError):
+        shared.FocusRestorationToken(
+            "token", "focus-policy", 1, target, workspace,
+            "os-shell", "root", 1, 0,
+        )
+
+
+def test_new_focus_contract_values_are_defined_only_in_neutral_module():
+    import ast
+    from pathlib import Path
+
+    names = {
+        "FocusTargetKind", "FocusTargetRef", "FocusScopeKind", "FocusScopeSnapshot",
+        "FocusTransitionIntent", "FocusTransitionRequest", "FocusTransitionOutcome",
+        "FocusRestorationToken",
+    }
+    for path in Path("runtime").glob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        definitions = [node.name for node in tree.body if isinstance(node, ast.ClassDef) and node.name in names]
+        if path.name == "spatial_contracts.py":
+            assert set(definitions) == names
+            assert len(definitions) == len(names)
+        else:
+            assert not definitions, f"duplicate focus contract definitions in {path}: {definitions}"

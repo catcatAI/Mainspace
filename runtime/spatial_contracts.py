@@ -488,13 +488,102 @@ class WindowProjectionAck:
             raise SpatialContractError("Shell acknowledgement reason must be non-empty")
 
 
+SHELL_COMPOSITION_CONTRACT_VERSION = "shell-composition/1"
+
+
+class ShellCompositionOutcome(str, Enum):
+    COMMITTED = "committed"
+    DUPLICATE = "duplicate"
+    REJECTED = "rejected"
+    STALE = "stale"
+    UNAVAILABLE = "unavailable"
+    BACKPRESSURE = "backpressure"
+
+
+@dataclass(frozen=True, slots=True)
+class ShellCompositionTransactionRef:
+    """Immutable identity and freshness bindings for one Shell composition transaction."""
+    contract_version: str
+    transaction_id: str
+    transaction_sequence: int
+    idempotency_key: str
+    fingerprint: str
+    shell_owner: str
+    shell_owner_generation: int
+    window_owner: str
+    window_owner_generation: int
+    source_revision: int
+    display_mapping: DisplayMappingRef
+    display_mapping_owner_generation: int
+    display_mapping_revision: int
+    active_workspace: WorkspaceRef | None
+    surface_catalog_revision: int
+    composition_policy_revision: int
+
+    def __post_init__(self) -> None:
+        if self.contract_version != SHELL_COMPOSITION_CONTRACT_VERSION:
+            raise SpatialContractError("unsupported Shell composition contract version")
+        for name, value in (
+            ("transaction ID", self.transaction_id),
+            ("idempotency key", self.idempotency_key),
+            ("Shell owner", self.shell_owner),
+            ("WindowManager owner", self.window_owner),
+        ):
+            _required(value, name)
+        for name, value in (
+            ("transaction sequence", self.transaction_sequence),
+            ("Shell owner generation", self.shell_owner_generation),
+            ("WindowManager owner generation", self.window_owner_generation),
+            ("DisplayMapping owner generation", self.display_mapping_owner_generation),
+            ("DisplayMapping revision", self.display_mapping_revision),
+            ("surface catalog revision", self.surface_catalog_revision),
+            ("composition policy revision", self.composition_policy_revision),
+        ):
+            _positive_generation(value, name)
+        if (isinstance(self.source_revision, bool) or not isinstance(self.source_revision, int)
+                or self.source_revision < 0):
+            raise SpatialContractError("WindowManager source revision must be a non-negative integer")
+        if not isinstance(self.fingerprint, str) or len(self.fingerprint) != 64 or any(
+            char not in "0123456789abcdef" for char in self.fingerprint
+        ):
+            raise SpatialContractError("fingerprint must be a lowercase SHA-256 hex digest")
+        if not isinstance(self.display_mapping, DisplayMappingRef):
+            raise SpatialContractError("display_mapping must be a DisplayMappingRef")
+        if self.active_workspace is not None and not isinstance(self.active_workspace, WorkspaceRef):
+            raise SpatialContractError("active_workspace must be a WorkspaceRef or None")
+
+
+@dataclass(frozen=True, slots=True)
+class ShellCompositionAck:
+    """Shell-owned transaction receipt; does not claim physical presentation."""
+    transaction: ShellCompositionTransactionRef
+    composition_revision: int
+    outcome: ShellCompositionOutcome
+    reason: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.transaction, ShellCompositionTransactionRef):
+            raise SpatialContractError("transaction must be a ShellCompositionTransactionRef")
+        if (isinstance(self.composition_revision, bool) or not isinstance(self.composition_revision, int)
+                or self.composition_revision < 0):
+            raise SpatialContractError("composition revision must be a non-negative integer")
+        if not isinstance(self.outcome, ShellCompositionOutcome):
+            raise SpatialContractError("Shell composition outcome must be typed")
+        if self.outcome in {ShellCompositionOutcome.COMMITTED, ShellCompositionOutcome.DUPLICATE}:
+            if self.composition_revision < 1:
+                raise SpatialContractError("committed/duplicate acknowledgement requires a positive revision")
+        _required(self.reason, "Shell composition acknowledgement reason")
+
+
 __all__ = [
     "AppDefinitionRef", "AppInstanceRef", "AppRuntimeState", "DisplayMappingRef",
     "FocusOutcome", "FocusOutcomeKind", "FocusRequest", "FocusRestorationToken",
     "FocusScopeKind", "FocusScopeSnapshot", "FocusTargetKind", "FocusTargetRef",
     "FocusTransitionIntent", "FocusTransitionOutcome", "FocusTransitionRequest", "LogicalRect",
     "PresentationOutcome", "PresentationOutcomeKind", "SPATIAL_CONTRACT_VERSION",
-    "SpatialContractError", "WindowLifecycle", "WindowProjection",
+    "SpatialContractError", "SHELL_COMPOSITION_CONTRACT_VERSION",
+    "ShellCompositionAck", "ShellCompositionOutcome", "ShellCompositionTransactionRef",
+    "WindowLifecycle", "WindowProjection",
     "WindowProjectionAck", "WindowProjectionOutcome", "WindowRef", "WindowVisibility",
     "WorkspaceRef", "WorkspaceSelectionRequest",
 ]

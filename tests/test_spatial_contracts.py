@@ -143,7 +143,8 @@ def test_extracted_shared_type_definitions_exist_only_in_neutral_module():
         "WindowProjectionOutcome", "WindowProjection", "WindowProjectionAck",
         "FocusTargetKind", "FocusTargetRef", "FocusScopeKind", "FocusScopeSnapshot",
         "FocusTransitionIntent", "FocusTransitionRequest", "FocusTransitionOutcome",
-        "FocusRestorationToken",
+        "FocusRestorationToken", "ShellCompositionOutcome", "ShellCompositionTransactionRef",
+        "ShellCompositionAck",
     }
     for path in Path("runtime").glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -344,7 +345,8 @@ def test_new_focus_contract_values_are_defined_only_in_neutral_module():
     names = {
         "FocusTargetKind", "FocusTargetRef", "FocusScopeKind", "FocusScopeSnapshot",
         "FocusTransitionIntent", "FocusTransitionRequest", "FocusTransitionOutcome",
-        "FocusRestorationToken",
+        "FocusRestorationToken", "ShellCompositionOutcome", "ShellCompositionTransactionRef",
+        "ShellCompositionAck",
     }
     for path in Path("runtime").glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -354,3 +356,101 @@ def test_new_focus_contract_values_are_defined_only_in_neutral_module():
             assert len(definitions) == len(names)
         else:
             assert not definitions, f"duplicate focus contract definitions in {path}: {definitions}"
+
+
+
+def _shell_transaction(**overrides):
+    values = dict(
+        contract_version=shared.SHELL_COMPOSITION_CONTRACT_VERSION,
+        transaction_id="shell-tx-1", transaction_sequence=1,
+        idempotency_key="shell-idem-1", fingerprint="a" * 64,
+        shell_owner="os-shell", shell_owner_generation=1,
+        window_owner="window-manager", window_owner_generation=2,
+        source_revision=0,
+        display_mapping=shared.DisplayMappingRef("display-provider", "display-1", 3),
+        display_mapping_owner_generation=4, display_mapping_revision=5,
+        active_workspace=shared.WorkspaceRef("workspace-service", "workspace-1", 6),
+        surface_catalog_revision=7, composition_policy_revision=8,
+    )
+    values.update(overrides)
+    return shared.ShellCompositionTransactionRef(**values)
+
+
+def test_shell_composition_contract_is_additive_and_versioned():
+    assert shared.SHELL_COMPOSITION_CONTRACT_VERSION == "shell-composition/1"
+    assert shared.SPATIAL_CONTRACT_VERSION == "spatial/1"
+    for name in ("SHELL_COMPOSITION_CONTRACT_VERSION", "ShellCompositionOutcome",
+                 "ShellCompositionTransactionRef", "ShellCompositionAck"):
+        assert name in shared.__all__
+        assert getattr(shared, name) is not None
+
+
+def test_shell_composition_transaction_preserves_frozen_field_order_and_optional_workspace():
+    from dataclasses import FrozenInstanceError, fields
+    tx = _shell_transaction(active_workspace=None)
+    assert [item.name for item in fields(tx)] == [
+        "contract_version", "transaction_id", "transaction_sequence", "idempotency_key",
+        "fingerprint", "shell_owner", "shell_owner_generation", "window_owner",
+        "window_owner_generation", "source_revision", "display_mapping",
+        "display_mapping_owner_generation", "display_mapping_revision", "active_workspace",
+        "surface_catalog_revision", "composition_policy_revision",
+    ]
+    assert tx.source_revision == 0 and tx.active_workspace is None
+    with pytest.raises(FrozenInstanceError):
+        tx.transaction_sequence = 2
+
+
+@pytest.mark.parametrize("field,value", [
+    ("contract_version", "spatial/1"), ("transaction_id", ""),
+    ("idempotency_key", " "), ("shell_owner", ""), ("window_owner", ""),
+    ("fingerprint", "A" * 64), ("fingerprint", "a" * 63),
+    ("fingerprint", "g" * 64), ("display_mapping", "display-1"),
+    ("active_workspace", "workspace-1"),
+])
+def test_shell_composition_transaction_rejects_invalid_identity_and_types(field, value):
+    with pytest.raises(shared.SpatialContractError):
+        _shell_transaction(**{field: value})
+
+
+@pytest.mark.parametrize("field", [
+    "transaction_sequence", "shell_owner_generation", "window_owner_generation",
+    "display_mapping_owner_generation", "display_mapping_revision",
+    "surface_catalog_revision", "composition_policy_revision",
+])
+def test_shell_composition_transaction_rejects_non_positive_and_bool_generations(field):
+    for value in (0, -1, True):
+        with pytest.raises(shared.SpatialContractError):
+            _shell_transaction(**{field: value})
+
+
+def test_shell_composition_transaction_rejects_invalid_source_revision():
+    for value in (-1, True, 1.5):
+        with pytest.raises(shared.SpatialContractError):
+            _shell_transaction(source_revision=value)
+
+
+def test_shell_composition_ack_validates_receipt_and_revision_invariants():
+    tx = _shell_transaction()
+    committed = shared.ShellCompositionAck(tx, 1, shared.ShellCompositionOutcome.COMMITTED, "promoted")
+    duplicate = shared.ShellCompositionAck(tx, 1, shared.ShellCompositionOutcome.DUPLICATE, "replayed")
+    rejected = shared.ShellCompositionAck(tx, 0, shared.ShellCompositionOutcome.REJECTED, "invalid")
+    assert committed.transaction is tx and duplicate.composition_revision == 1
+    assert rejected.composition_revision == 0
+    for outcome in (shared.ShellCompositionOutcome.COMMITTED, shared.ShellCompositionOutcome.DUPLICATE):
+        with pytest.raises(shared.SpatialContractError):
+            shared.ShellCompositionAck(tx, 0, outcome, "invalid revision")
+    for revision in (-1, True, 1.5):
+        with pytest.raises(shared.SpatialContractError):
+            shared.ShellCompositionAck(tx, revision, shared.ShellCompositionOutcome.STALE, "stale")
+    with pytest.raises(shared.SpatialContractError):
+        shared.ShellCompositionAck(tx, 0, "rejected", "bad enum")
+    with pytest.raises(shared.SpatialContractError):
+        shared.ShellCompositionAck("not-a-transaction", 1, shared.ShellCompositionOutcome.COMMITTED, "bad ref")
+    with pytest.raises(FrozenInstanceError):
+        committed.reason = "mutated"
+
+
+def test_shell_composition_outcome_values_are_stable():
+    assert [item.value for item in shared.ShellCompositionOutcome] == [
+        "committed", "duplicate", "rejected", "stale", "unavailable", "backpressure",
+    ]

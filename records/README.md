@@ -178,4 +178,26 @@
 - W4_11_D3F0B_SHELL_COMPOSITION_SHARED_CONTRACT_ACCEPTANCE_2026-12-07.md：W4.11-D3F0B ShellComposition shared transaction/ack values、51 spatial tests、legacy compatibility 與 D3F1 邊界。
 
 - W4_11_D3F1_SHELL_COMPOSITION_ACCEPTANCE_2026-12-07.md：Shell Composition Coordinator、30 focused tests、229 expanded owner regression、完整快照推導與 replay/atomic promotion 邊界。
-\n- W4_11_D3G0_APP_LIFECYCLE_ADAPTER_SCOPE_ACCEPTANCE_2026-12-07.md：D3G0 App lifecycle adapter 靜態審查、Supervisor broad snapshot/process telemetry 缺口、generation/revision/event contract 與 D3G1 exact allowlist。\n
+
+- W4_11_D3G0_APP_LIFECYCLE_ADAPTER_SCOPE_ACCEPTANCE_2026-12-07.md：D3G0 App lifecycle adapter 靜態審查、Supervisor broad snapshot/process telemetry 缺口、generation/revision/event contract 與 D3G1 exact allowlist。
+
+- W4_11_D3G1_APP_LIFECYCLE_ADAPTER_ACCEPTANCE_2026-12-07.md：D3G1 Supervisor lifecycle-only export、AppLifecycleAdapter、bounded replay/reset/backpressure 與 381-test owner regression acceptance。
+
+- `W4_11_D3H0_CROSS_OWNER_INTEGRATION_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.11-D3H0 cross-owner static review, owner boundary findings, D3H1 exact allowlist and acceptance decision.
+
+- `W4_11_D3H1_CROSS_OWNER_INTEGRATION_ACCEPTANCE_2026-12-07.md` — D3H1 bounded real-owner integration harness, 14 focused tests, 423 selected regression tests and scope boundaries.
+- `W4_11_E0_INTEGRATED_ACCEPTANCE_READINESS_2026-12-07.md` — W4.11-E0 static integrated acceptance review, residual privacy/accessibility gaps and exact E1 test allowlist.
+- `W4_11_E1_INTEGRATED_SOFTWARE_ACCEPTANCE_2026-12-07.md` — W4.11-E1 exact 22-file software acceptance, 579 passed and explicit privacy/accessibility/platform exclusions.
+- `W4_12_A0_ACCESSIBILITY_RUNTIME_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.12-A0 accessibility semantic owner, privacy boundary and A1 scope acceptance.
+- `W4_12_A1_SEMANTIC_TREE_CONTRACT_ACCEPTANCE_2026-12-07.md` — W4.12-A1 semantic tree schema acceptance and exact A2 pure-model allowlist.
+
+- `W4_12_A2_SEMANTIC_TREE_MODEL_ACCEPTANCE_2026-12-07.md` — W4.12-A2 pure in-memory semantic tree model acceptance; 136 selected semantic/theme/focus/real-owner regression tests passed; privacy/navigation/action execution remain out of scope.
+- `W4_12_A2_SEMANTIC_TREE_MODEL_ACCEPTANCE_2026-12-07.md` — W4.12-A2 30 focused tests, 609 selected compatibility tests and pure-model limits.
+
+- `W4_12_A3_0_SEMANTIC_TREE_OWNER_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.12-A3.0 static source/API review, missing privacy-filtered source providers, and frozen A3.1 implementation scope.
+
+- `W4_12_A3_1_SEMANTIC_TREE_OWNER_ACCEPTANCE_2026-12-07.md` — W4.12-A3.1 owner/provider acceptance; 23 focused and 160 selected regression tests passed; live component adapters remain privacy-gated.
+- `W4_12_A3_1_SEMANTIC_TREE_OWNER_ACCEPTANCE_2026-12-07.md` — W4.12-A3.1 bounded in-process owner, 25 focused tests and 634 selected regression tests.
+- `W4_12_A4_0_ACCESSIBILITY_NAVIGATION_CURSOR_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.12-A4.0 static navigation cursor owner scope and A4.1 implementation allowlist.
+- `W4_12_A4_1_ACCESSIBILITY_NAVIGATION_ACCEPTANCE_2026-12-07.md` — W4.12-A4.1 bounded in-process accessibility cursor owner; 32 focused tests and 194 selected regression tests passed.
+- `W4_12_A4_1_ACCESSIBILITY_NAVIGATION_ACCEPTANCE_2026-12-07.md` — W4.12-A4.1 25 focused tests, 659 selected regression tests and cursor owner acceptance.

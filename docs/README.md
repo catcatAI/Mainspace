@@ -66,4 +66,25 @@
 - SHELL_COMPOSITION_COORDINATOR_SCOPE.md — W4.11-D3F0 static source findings, canonical Shell composition owner boundary, transaction/ack gap and D3F0A/D3F0B/D3F1 sequencing.
 - SHELL_COMPOSITION_TRANSACTION_CONTRACT_SCOPE.md — W4.11-D3F0A transaction/ack schema, full-snapshot derivation, single-display freshness, replay, atomicity and D3F0B exact allowlist.
 - SPATIAL_OWNER_CONTRACTS.md — neutral immutable owner contracts, including the additive shell-composition/1 transaction and acknowledgement values.
-- SHELL_COMPOSITION_ARCHITECTURE.md — W4.11-D3F1 bounded in-process Shell Composition owner, complete per-display candidate derivation, fingerprint/replay/atomic promotion and explicit integration boundaries.\n- APP_LIFECYCLE_WINDOW_ADAPTER_SCOPE.md — W4.11-D3G0 static source findings, lifecycle-only Supervisor export, AppInstanceRef generation/revision fencing and exact D3G1 allowlist.
+- SHELL_COMPOSITION_ARCHITECTURE.md — W4.11-D3F1 bounded in-process Shell Composition owner, complete per-display candidate derivation, fingerprint/replay/atomic promotion and explicit integration boundaries.
+- APP_LIFECYCLE_WINDOW_ADAPTER_SCOPE.md — W4.11-D3G0 static source findings, lifecycle-only Supervisor export, AppInstanceRef generation/revision fencing and exact D3G1 allowlist.
+
+- APP_LIFECYCLE_WINDOW_ADAPTER_ARCHITECTURE.md — W4.11-D3G1 bounded Supervisor lifecycle export, generation/revision event protocol, replay/reset behavior and caller-driven WindowManager boundary.
+
+- `CROSS_OWNER_INTEGRATION_SCOPE.md` — W4.11-D3H0 accepted static owner inventory, independent revision/lock domains, caller sequencing, failure/reset semantics and exact D3H1 integration-harness allowlist.
+
+- `SPATIAL_CROSS_OWNER_INTEGRATION_ARCHITECTURE.md` — W4.11-D3H1 synchronous single-caller harness topology, real-owner propagation, replay/failure recovery and explicit non-goals.
+- `WINDOW_MANAGER_INTEGRATED_ACCEPTANCE_READINESS.md` — W4.11-E0 source/test inventory, maturity boundaries, privacy/accessibility blockers and exact E1 regression allowlist.
+- `ACCESSIBILITY_RUNTIME_SCOPE.md` — W4.12-A0 accepted static owner map, semantic-tree/privacy boundaries and exact A1 documentation allowlist.
+- `ACCESSIBILITY_SEMANTIC_TREE_CONTRACT.md` — W4.12-A1 semantic-tree/1 identity, immutable snapshot, cursor/action/event, privacy-filtered publication and quota contract.
+
+- `ACCESSIBILITY_SEMANTIC_TREE_MODEL.md` — W4.12-A2 immutable in-memory semantic tree model, validation/replay semantics, quotas and explicit privacy/navigation/action non-goals.
+- `ACCESSIBILITY_SEMANTIC_TREE_MODEL.md` — W4.12-A2 pure immutable tree model, validation/replay/quota guarantees and privacy boundary.
+
+- `ACCESSIBILITY_TREE_OWNER_SCOPE.md` — W4.12-A3.0 source-owner API audit, privacy publication gate, A3.1 exact allowlist and acceptance matrix.
+
+- `ACCESSIBILITY_TREE_OWNER_ARCHITECTURE.md` — W4.12-A3.1 bounded in-process semantic tree owner, typed provider registry, privacy gate, freshness and atomic promotion.
+- `ACCESSIBILITY_TREE_OWNER_ARCHITECTURE.md` — W4.12-A3.1 typed provider registry, bounded semantic-tree owner, freshness and fail-closed publication.
+- `ACCESSIBILITY_NAVIGATION_CURSOR_SCOPE.md` — W4.12-A4.0 cursor/focus/input/action/audio owner boundaries and exact A4.1 allowlist.
+- `ACCESSIBILITY_NAVIGATION_ARCHITECTURE.md` — W4.12-A4.1 bounded in-process cursor owner, deterministic traversal, snapshot rebase, replay and authority boundaries.
+- `ACCESSIBILITY_NAVIGATION_ARCHITECTURE.md` — W4.12-A4.1 independent cursor owner, traversal, fallback and focus/input authority boundaries.

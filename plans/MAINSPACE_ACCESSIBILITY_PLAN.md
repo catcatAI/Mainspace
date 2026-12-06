@@ -1,7 +1,7 @@
 # Mainspace Accessibility — W4.12 專項計畫
 
 **Work package:** W4.12  
-**Status:** W4.12-A0/A1/A2/A3.0/A3.1/A4.0/A4.1 ACCEPTED；唯一 NEXT：W4.12-A5.0 semantic action/target-owner revalidation scope review  
+**Status:** W4.12-A0/A1/A2/A3.0/A3.1/A4.0/A4.1/A5.0/A5.1/A5.2/A5.3/A6.0/A6.1/A7.0/A7.1 ACCEPTED；唯一 NEXT：W4.12-A7.2 final accessibility readiness and residual-gap review（static）
 **Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`  
 **Prerequisites:** W4.10a-E accessibility/privacy semantics; W4.11 WindowManager/Workspace/Focus/Shell bounded software owners; W4.13 Input and W4.14 Audio remain separate owners.
 
@@ -57,23 +57,47 @@ Inspected A2/A3.1 snapshots and FocusPolicy/InputRouter boundaries. Froze indepe
 
 ### W4.12-A4.1 — Accessibility Navigation cursor owner (ACCEPTED)
 
-Implemented `runtime/accessibility_navigation.py`; 25 focused tests and 659 selected regression tests passed. Independent cursor identity/revision, full-snapshot rebase, deterministic traversal, exact OS anchors, fallback, bounded replay and no focus/input/action side effects.
+Implemented `runtime/accessibility_navigation.py` and `tests/test_accessibility_navigation.py`; **32 focused tests passed** and the explicit 7-file navigation/tree/focus/theme/spatial regression set passed **194 tests in 0.33s**. Independent cursor identity/revision, full-snapshot rebase, deterministic traversal, exact reachable OS anchors, hidden-ancestor fail-closed validation, deterministic fallback, bounded replay and no focus/input/action/audio side effects. See `docs/ACCESSIBILITY_NAVIGATION_ARCHITECTURE.md` and `records/W4_12_A4_1_ACCESSIBILITY_NAVIGATION_ACCEPTANCE_2026-12-07.md`.
 
-### W4.12-A5.0 — Semantic action/target-owner revalidation scope review (NEXT; static only)
+### W4.12-A5.0 — Semantic action/target-owner revalidation scope review (ACCEPTED; static only)
 
-Inspect target-owner request/ack APIs and freeze action identity, requester/capability context, stale generation handling, idempotency, focus-transfer separation and failure behavior. No runtime/tests changes.
+Inspected A2 action descriptors and actual WindowManager, WorkspaceService, PolicyCapabilityAdapter and FocusPolicy request/ack APIs. Confirmed owner-side exact requester/target generations, policy generation, capability subject binding, fingerprint/idempotency, sequence high-water and bounded receipts. Found that A2 has no implemented action request/ack envelope or trusted action-target resolver; only ACTIVATE has a plausible current endpoint (WindowManager.activate_window), while SET_VALUE/EXPAND/COLLAPSE/SCROLL/DISMISS have no generic target APIs. Frozen the independent Workspace prerequisite and FocusPolicy transfer, the fail-closed capability rule, no cross-owner atomicity and exact A5.1 allowlist. See docs/ACCESSIBILITY_ASSISTIVE_ACTION_SCOPE.md and records/W4_12_A5_0_ACCESSIBILITY_ACTION_SCOPE_ACCEPTANCE_2026-12-07.md.
 
-### W4.12-A5.1 — Assistive action request bridge
+### W4.12-A5.1 — Typed assistive action bridge (ACCEPTED — protocol/reference only)
 
-Translate semantic activation/value/scroll requests to target-owner typed requests. Target owner remains authoritative and revalidates. Focus transfer is a separate FocusPolicy request. No direct mutation.
+Implemented runtime/accessibility_action_bridge.py and tests/test_accessibility_action_bridge.py; **13 focused tests passed**. The bridge binds the canonical A3.1 SemanticTreeOwner, reads/rechecks its current snapshot, validates exact node/action membership, binds session requester/generation, fingerprint/idempotency/sequence, bounded receipts/in-flight reservations, exact typed WindowRef target shape, exact PO_WINDOW_ACTIVATE policy-decision binding and target acknowledgement pass-through. Port calls execute outside bridge locks; absent ports, DENY/DEFER, stale tree/target, unsupported actions and malformed acknowledgements fail closed. No production resolver or WindowManager adapter exists, so live ACTIVATE is NOT implemented; test ports are fixtures only. Other action kinds remain UNAVAILABLE. No existing owner/shared contracts were modified. See docs/ACCESSIBILITY_ASSISTIVE_ACTION_ARCHITECTURE.md and records/W4_12_A5_1_ACCESSIBILITY_ACTION_BRIDGE_ACCEPTANCE_2026-12-07.md.
 
-### W4.12-A6 — Assistive output intent adapter
+### W4.12-A5.2 — Trusted WindowRef resolver and WindowManager activation adapter scope review (ACCEPTED; static only)
 
-Publish bounded, deduplicated announcement intents with severity, event identity and privacy-filtered text. Audio output remains W4.14; tests use in-memory fake output only.
+Confirmed that WindowManagerService.snapshot() exposes the canonical immutable WindowManagerState, whose existing WindowRecord.ref values and WindowManagerState.window(ref) support exact owner/object/per-window-generation resolution without synthesizing refs or changing owner/shared APIs. PolicyCapabilityAdapter.decide_window() and WindowManagerService.activate_window() are sufficient for the narrow ACTIVATE path; the target reducer remains final authority. Frozen the important distinction between WindowRef.generation and WindowManagerState.window_owner_generation, the A5.1 policy metadata and typed Workspace/Focus acknowledgement gaps, trusted requester composition boundary, restart/sequence constraint and exact A5.3 allowlist. Static only; no runtime/tests changed. See docs/ACCESSIBILITY_WINDOW_ACTIVATION_ADAPTER_SCOPE.md and records/W4_12_A5_2_WINDOW_ACTIVATION_ADAPTER_SCOPE_ACCEPTANCE_2026-12-07.md.
 
-### W4.12-A7 — Bounded accessibility integration acceptance
+### W4.12-A5.3 — Bounded WindowManager ACTIVATE adapter implementation (ACCEPTED)
 
-Use real software owners and deterministic fake providers. Verify tree generation, cursor replay/reset, action-owner revalidation, focus separation, privacy fail-closed dependency, resource bounds and assistive output deduplication. No platform conformance claim.
+Implemented runtime/accessibility_window_activation.py and tests/test_accessibility_window_activation.py. The exact resolver returns only an existing WindowRef from the canonical immutable WindowManager snapshot; no descriptor-to-ref synthesis. The policy adapter uses the canonical PolicyCapabilityAdapter and preserves the exact WindowManager owner generation plus Policy reason code in the assistive-action/2 decision. The target adapter reconstructs the same wm-model/2 RequestRef/CapabilityDecision pair and calls WindowManagerService.activate_window; the target reducer independently revalidates all current state and policy/replay fences. Typed ActionTargetAck now preserves WorkspaceSelectionRequest on DEFERRED and FocusRequest on ACCEPTED, plus target revision. Workspace selection and FocusPolicy remain separate; no automatic follow-up, retry or cross-owner atomicity. Parameterized ACTIVATE descriptors are rejected rather than ignored. Trusted requester identity is explicit in-process composition only; no OS-level session authentication or durable replay claim. No existing WindowManager/Policy/Workspace/Focus/spatial owner contract was modified. **10 A5.3 tests passed; 23 combined A5.1/A5.3 focused tests and 296 selected cross-owner/accessibility regression tests passed.** See docs/ACCESSIBILITY_ASSISTIVE_ACTION_ARCHITECTURE.md and records/W4_12_A5_3_WINDOW_ACTIVATION_ADAPTER_ACCEPTANCE_2026-12-07.md.
+
+### W4.12-A6.0 — Assistive output intent scope review (ACCEPTED; static only)
+
+Confirmed AnnouncementIntent exists only in the A1 design contract; no runtime type, queue, receipt ledger or consumer adapter exists. Theme announce/severity is presentation metadata, AudioCue is asset-backed and AudioMixer uses MockAudioSink only; neither is TTS or a physical output service. A6.1 is restricted to exact current STATIC_PUBLIC semantic node names, fixed SemanticLivePolicy severity, trusted OS source for OS_CRITICAL, exact-node progress/status coalescing and bounded intent/receipt storage. REDACTED/PRIVACY_FILTERED/dynamic user-derived content remains blocked pending a real Privacy/Consent owner. Frozen 128/256 pending and 256/512 receipt quotas, no silent eviction, read/ack semantics, Audio authority and exact A6.1 allowlist. Static only; no runtime/tests changed. See docs/ACCESSIBILITY_ASSISTIVE_OUTPUT_SCOPE.md and records/W4_12_A6_0_ASSISTIVE_OUTPUT_SCOPE_ACCEPTANCE_2026-12-07.md.
+
+### W4.12-A6.1 — Bounded AnnouncementIntent queue and publication adapter (ACCEPTED)
+
+Implemented runtime/accessibility_announcements.py and tests/test_accessibility_announcements.py. The queue reads/rechecks the exact current SemanticTreeOwner snapshot, accepts only STATIC_PUBLIC nodes with non-NONE live policy, derives text exclusively from node.name (256 chars), binds tree/node/source generations/revision and disclosure provenance, and requires trusted OS source for OS_CRITICAL. Severity is fixed by SemanticLivePolicy. Exact replay is deduplicated; PROGRESS/POLITE_STATUS coalesce only for the same exact node at a newer revision; ACTION_REQUIRED/OS_CRITICAL are never silently replaced. Pending intents are bounded at 128/256, receipts at 256/512 and tracked high-water keys at 4096/8192; read batches revalidate current source eligibility, stale POLITE_STATUS/PROGRESS text is retired, ACTION_REQUIRED/OS_CRITICAL history remains only while the exact source stays public; explicit acknowledgements are bounded and capacity returns BACKPRESSURE without silent eviction. **20 focused tests and 316 selected cross-owner/accessibility regression tests passed.** No AudioMixer/TTS/screen reader/device output, dynamic/user-derived text, Privacy/Consent bypass, durable queue or cross-process delivery. See docs/ACCESSIBILITY_ANNOUNCEMENT_ARCHITECTURE.md and records/W4_12_A6_1_ANNOUNCEMENT_INTENT_ACCEPTANCE_2026-12-07.md.
+
+### W4.12-A7.0 — Bounded accessibility integration acceptance scope review (ACCEPTED; static only)
+
+Confirmed that A0–A6.1 can be exercised together in a test-only composition without a new runtime orchestrator or shared contract. Frozen 13 deterministic scenarios across SemanticTreeOwner/model, NavigationOwner, ActionBridge/WindowManager/Policy, separate Workspace/Focus follow-up outputs and AnnouncementQueue. Identified that WorkspaceSelectionRequest is not yet a WorkspaceService request/decision and FocusRequest is not yet a FocusTransitionRequest; neither has a production handoff adapter, and A7.1 verified they remain separate and are not auto-executed. A3.2 dynamic components remain blocked on typed source APIs and Privacy/Consent. Audio, InputRouter, platform AT/WCAG and hardware remain excluded. Static only. See docs/ACCESSIBILITY_INTEGRATION_ACCEPTANCE_SCOPE.md and records/W4_12_A7_0_ACCESSIBILITY_INTEGRATION_SCOPE_ACCEPTANCE_2026-12-07.md.
+
+### W4.12-A7.1 — Deterministic in-process integration acceptance tests (ACCEPTED)
+
+新增 `tests/test_accessibility_integration_acceptance.py`，以既有真實 in-process owners 與 synthetic fixtures 驗證 SemanticTreeOwner/model、獨立 NavigationOwner、source revision promotion、exact ACTIVATE → WindowRef resolver → PolicyCapabilityAdapter → WindowManager、exact replay、Workspace DEFERRED typed output、FocusRequest 分離、AnnouncementIntent name-only/freshness、REDACTED/PRIVACY_FILTERED fail-closed。**5 focused integration tests、321 selected cross-owner/accessibility regression tests passed**。未修改任何 runtime/shared owner contract/既有 test module；無 production orchestrator。詳見 `docs/ACCESSIBILITY_INTEGRATION_ACCEPTANCE_ARCHITECTURE.md` 與 A7.1 acceptance record。
+
+### W4.12-A7.2 — Final accessibility readiness and residual-gap review (NEXT; static only)
+
+Static inventory of A0–A7.1 implementation, acceptance evidence, plan/contract traceability and all remaining blockers. Decide whether W4.12 bounded in-process software reference is complete and enumerate separately gated next owners: Privacy/Consent, A3.2 typed live component adapters, Workspace/Focus translation adapters, Audio/W4.14 consumer, InputRouter/W4.13, platform accessibility bridges and system-level integration. No runtime/test changes; no platform/WCAG conformance claim.
+
+### W4.12-A6/A7 — Implementation sequence completed
+
+A6.1 bounded announcement-intent queue and A7.1 test-only multi-owner integration acceptance are complete. Their maturity limits and outstanding gates are recorded in the corresponding architecture and acceptance documents.
 
 ## 4. Non-negotiable invariants
 

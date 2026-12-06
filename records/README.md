@@ -200,4 +200,11 @@
 - `W4_12_A3_1_SEMANTIC_TREE_OWNER_ACCEPTANCE_2026-12-07.md` — W4.12-A3.1 bounded in-process owner, 25 focused tests and 634 selected regression tests.
 - `W4_12_A4_0_ACCESSIBILITY_NAVIGATION_CURSOR_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.12-A4.0 static navigation cursor owner scope and A4.1 implementation allowlist.
 - `W4_12_A4_1_ACCESSIBILITY_NAVIGATION_ACCEPTANCE_2026-12-07.md` — W4.12-A4.1 bounded in-process accessibility cursor owner; 32 focused tests and 194 selected regression tests passed.
-- `W4_12_A4_1_ACCESSIBILITY_NAVIGATION_ACCEPTANCE_2026-12-07.md` — W4.12-A4.1 25 focused tests, 659 selected regression tests and cursor owner acceptance.
+- `W4_12_A5_0_ACCESSIBILITY_ACTION_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.12-A5.0 static target-owner/action API inventory and A5.1 implementation allowlist.
+- `W4_12_A5_1_ACCESSIBILITY_ACTION_BRIDGE_ACCEPTANCE_2026-12-07.md` — W4.12-A5.1 bounded bridge protocol/reference acceptance; 13 focused tests; live activation remains gated.
+- `W4_12_A5_2_WINDOW_ACTIVATION_ADAPTER_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.12-A5.2 static WindowRef resolver/WindowManager activation adapter API review.
+- `W4_12_A5_3_WINDOW_ACTIVATION_ADAPTER_ACCEPTANCE_2026-12-07.md` — W4.12-A5.3 real in-process WindowRef/PolicyCapabilityAdapter/WindowManager activation adapter acceptance; 10 focused and 296 selected regression tests.
+- `W4_12_A6_0_ASSISTIVE_OUTPUT_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.12-A6.0 static AnnouncementIntent/Audio/Theme/Privacy scope review.
+- `W4_12_A6_1_ANNOUNCEMENT_INTENT_ACCEPTANCE_2026-12-07.md` — W4.12-A6.1 bounded in-process AnnouncementIntent queue; 20 focused and 316 selected regression tests.
+- `W4_12_A7_0_ACCESSIBILITY_INTEGRATION_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.12-A7.0 static accessibility multi-owner integration scope review.
+- `W4_12_A7_1_ACCESSIBILITY_INTEGRATION_ACCEPTANCE_2026-12-07.md` — W4.12-A7.1 5 focused integration tests and 321 selected cross-owner/accessibility regression tests; bounded in-process software evidence only.

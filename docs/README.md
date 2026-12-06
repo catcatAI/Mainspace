@@ -87,4 +87,10 @@
 - `ACCESSIBILITY_TREE_OWNER_ARCHITECTURE.md` — W4.12-A3.1 typed provider registry, bounded semantic-tree owner, freshness and fail-closed publication.
 - `ACCESSIBILITY_NAVIGATION_CURSOR_SCOPE.md` — W4.12-A4.0 cursor/focus/input/action/audio owner boundaries and exact A4.1 allowlist.
 - `ACCESSIBILITY_NAVIGATION_ARCHITECTURE.md` — W4.12-A4.1 bounded in-process cursor owner, deterministic traversal, snapshot rebase, replay and authority boundaries.
-- `ACCESSIBILITY_NAVIGATION_ARCHITECTURE.md` — W4.12-A4.1 independent cursor owner, traversal, fallback and focus/input authority boundaries.
+- `ACCESSIBILITY_ASSISTIVE_ACTION_SCOPE.md` — W4.12-A5.0 target-owner action API inventory, revalidation boundaries and exact A5.1 allowlist.
+- `ACCESSIBILITY_ASSISTIVE_ACTION_ARCHITECTURE.md` — W4.12-A5.1/A5.3 bounded action bridge, exact WindowRef resolver and in-process WindowManager ACTIVATE adapter.
+- `ACCESSIBILITY_WINDOW_ACTIVATION_ADAPTER_SCOPE.md` — W4.12-A5.2 exact WindowRef resolver source, WindowManager/Policy adapter feasibility and A5.3 allowlist.
+- `ACCESSIBILITY_ASSISTIVE_OUTPUT_SCOPE.md` — W4.12-A6.0 AnnouncementIntent/Theme/Audio/Privacy API boundary and A6.1 exact allowlist.
+- `ACCESSIBILITY_ANNOUNCEMENT_ARCHITECTURE.md` — W4.12-A6.1 bounded STATIC_PUBLIC AnnouncementIntent queue and read/ack contract.
+- `ACCESSIBILITY_INTEGRATION_ACCEPTANCE_SCOPE.md` — W4.12-A7.0 test-only multi-owner integration boundary, 13 scenarios and A7.1 allowlist.
+- `ACCESSIBILITY_INTEGRATION_ACCEPTANCE_ARCHITECTURE.md` — W4.12-A7.1 deterministic in-process multi-owner acceptance, test topology, evidence and explicit non-goals.

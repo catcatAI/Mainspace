@@ -8,13 +8,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from runtime.spatial_contracts import WindowProjectionAck, WindowProjectionOutcome
+from runtime.spatial_contracts import (
+    AppInstanceRef, AppRuntimeState, DisplayMappingRef, FocusOutcome,
+    FocusOutcomeKind, LogicalRect, PresentationOutcome, PresentationOutcomeKind,
+    WindowProjectionAck, WindowProjectionOutcome, WindowRef, WorkspaceRef,
+)
 from runtime.window_manager_model import (
-    AppInstanceRef, AppRuntimeState, CapabilityDecision, CapabilityDecisionKind,
-    CapabilityId, DisplayMappingRef,
-    FocusOutcome, FocusOutcomeKind, LogicalRect, PresentationOutcome,
-    PresentationOutcomeKind, RequestRef, TransitionResult, TransitionStatus,
-    WindowManagerState, WindowRef, WorkspaceRef, activate_window, apply_focus_outcome,
+    CapabilityDecision, CapabilityDecisionKind, CapabilityId, RequestRef,
+    TransitionResult, TransitionStatus, WindowManagerState,
+    activate_window, apply_focus_outcome,
     begin_close, complete_close, create_window, move_window, update_app_runtime,
     update_display_snapshot, update_workspace_snapshot, validate_presentation_outcome,
 )
@@ -22,11 +24,10 @@ from runtime.window_manager_model import (
 class ReplayError(ValueError):
     """Invalid fake-owner topology or replay command."""
 
+
 # Compatibility aliases: the fake Shell ack is the shared spatial value shape.
 ShellProjection = WindowProjectionAck
 ShellCompositionOutcomeKind = WindowProjectionOutcome
-
-@dataclass(frozen=True, slots=True)
 
 @dataclass(frozen=True, slots=True)
 class ReplayTraceEntry:

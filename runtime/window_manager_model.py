@@ -57,18 +57,6 @@ class ModelLimits:
                 raise ModelError(f"{name} must be a positive integer")
 
 @dataclass(frozen=True, slots=True)
-
-@dataclass(frozen=True, slots=True)
-
-@dataclass(frozen=True, slots=True)
-
-@dataclass(frozen=True, slots=True)
-
-@dataclass(frozen=True, slots=True)
-
-@dataclass(frozen=True, slots=True)
-
-@dataclass(frozen=True, slots=True)
 class RequestRef:
     request_id: str
     source_owner: str
@@ -170,14 +158,6 @@ class RequestCursor:
         _required(self.source_owner, "request cursor source owner")
         _positive_generation(self.source_generation, "request cursor source generation")
         _positive_generation(self.highest_sequence, "request cursor sequence")
-
-@dataclass(frozen=True, slots=True)
-
-@dataclass(frozen=True, slots=True)
-
-@dataclass(frozen=True, slots=True)
-
-@dataclass(frozen=True, slots=True)
 
 @dataclass(frozen=True, slots=True)
 class TransitionResult:

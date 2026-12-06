@@ -10,14 +10,14 @@ from dataclasses import dataclass
 from threading import RLock
 
 from runtime.spatial_contracts import (
+    AppInstanceRef, AppRuntimeState, DisplayMappingRef, FocusOutcome,
+    FocusRequest, LogicalRect, PresentationOutcome, WindowLifecycle,
     WindowProjection, WindowProjectionAck, WindowProjectionOutcome,
+    WindowRef, WindowVisibility, WorkspaceRef, WorkspaceSelectionRequest,
 )
 from runtime.window_manager_model import (
-    AppInstanceRef, AppRuntimeState, CapabilityDecision, DisplayMappingRef,
-    FocusOutcome, FocusRequest, LogicalRect, ModelError, PresentationOutcome,
-    RequestRef, RestoreHint, TransitionResult, TransitionStatus, WindowLifecycle,
-    WindowManagerState, WindowRef, WindowVisibility, WorkspaceRef,
-    WorkspaceSelectionRequest, activate_window as reduce_activate_window,
+    CapabilityDecision, ModelError, RequestRef, RestoreHint, TransitionResult,
+    TransitionStatus, WindowManagerState, activate_window as reduce_activate_window,
     apply_focus_outcome as reduce_apply_focus_outcome,
     begin_close as reduce_begin_close,
     cancel_prepare as reduce_cancel_prepare,
@@ -35,8 +35,6 @@ from runtime.window_manager_model import (
     update_workspace_snapshot as reduce_workspace_snapshot,
     validate_presentation_outcome as reduce_validate_presentation_outcome,
 )
-
-@dataclass(frozen=True, slots=True)
 
 @dataclass(frozen=True, slots=True)
 class RuntimeOperationResult:

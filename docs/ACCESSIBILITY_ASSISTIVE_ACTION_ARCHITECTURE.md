@@ -101,6 +101,6 @@ WindowManager maintains its own independent bounded receipts and requester seque
 
 The tests prove only bounded in-process software behavior. They do not prove OS-level session authentication, durable replay, platform accessibility conformance, Privacy/Consent enforcement, InputRouter, Audio, compositor/display, physical presentation or hardware behavior.
 
-## 8. Next gate
+## 8. Historical next gate at A5.3 acceptance
 
-W4.12-A6.0 is the next static/API scope review for assistive output intents. Accessibility may publish a bounded, privacy-filtered announcement intent only; Audio remains the sole synthesis/mixing/device authority. The pending Privacy/Consent owner gate must not be bypassed.
+At the time this architecture was accepted, W4.12-A6.0 was the next static/API scope review for assistive output intents. A6.0/A6.1 and A7.0–A7.2 have since been accepted. Current W4.12 status and scheduling are governed by `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`. Audio remains the sole synthesis/mixing/device authority; the Privacy/Consent gate must not be bypassed.

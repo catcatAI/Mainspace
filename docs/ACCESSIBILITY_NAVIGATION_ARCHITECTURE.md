@@ -3,7 +3,7 @@
 **Status:** ACCEPTED — bounded in-process reference owner  
 **Date:** 2026-12-07  
 **Depends on:** W4.12-A2 semantic tree model, W4.12-A3.1 immutable tree snapshots, W4.12-A4.0 scope review  
-**Next:** W4.12-A5.0 assistive action bridge owner/API scope review (static only)
+**Historical next at acceptance:** W4.12-A5.0 assistive action bridge owner/API scope review (static only). Current W4.12 status and scheduling are governed by `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`.
 
 ## 1. Purpose and authority
 

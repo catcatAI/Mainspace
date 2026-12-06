@@ -89,6 +89,6 @@ A successful intent publication does not prove that Audio accepted, synthesized,
 
 ## 7. Verification and non-claims
 
-Nineteen focused tests cover static-public name-only text, redacted/privacy-filtered/none-policy gates, trusted OS-critical severity, exact replay after acknowledgement, progress/status coalescing, action-required preservation, exact-node isolation, pending/receipt backpressure, immutable bounded reads and acknowledgement.
+Twenty focused tests cover static-public name-only text, redacted/privacy-filtered/none-policy gates, trusted OS-critical severity, exact replay after acknowledgement, progress/status coalescing, action-required preservation, exact-node isolation, pending/receipt backpressure, immutable bounded reads and acknowledgement.
 
 No AudioMixer, AudioCue, TTS, screen reader, captions UI, device or physical output is called. No Privacy/Consent authority, dynamic/user-derived content, durable queue, cross-process delivery, platform conformance or hardware behavior is claimed.

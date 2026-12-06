@@ -28,3 +28,7 @@
 `research/unified_ai/` 保存原版來源 manifest、依 commit 固定的靜態觀察、模組依賴表與遷移證據。
 
 - [MAINSPACE_TRANSLATION_AND_HARDWARE_T0_AUDIT_2026-12-05.md](MAINSPACE_TRANSLATION_AND_HARDWARE_T0_AUDIT_2026-12-05.md) — Adapter/Gate/Graph/Presentation/Audio/Input/Storage/L4/L5 靜態現況盤點與 T1 契約缺口；未執行 runtime 或硬體操作。
+
+- `RESMGR_DECOMPOSITION_SOURCE_AUDIT_2026-12-06.md`：ResMgr composition root、capacity/accounting ownership、lock/callback、persistence 與消費者靜態盤點。
+- `RESMGR_CHILD_LIFECYCLE_SOURCE_AUDIT_2026-12-06.md`：Migration/Quarantine/Scrub/KeyRotation lifecycle ownership、callback 與 direct child access 靜態盤點。
+- `RESMGR_QUARANTINE_TRANSFER_AUDIT_2026-12-06.md`：Quarantine U↔R transfer/restore failure windows、operation identity、expiry/early-delete GC reachability 靜態稽核。

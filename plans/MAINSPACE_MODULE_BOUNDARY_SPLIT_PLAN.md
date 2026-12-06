@@ -3,7 +3,7 @@
 
 > **計畫治理：** 本文件是專項技術計畫；全專案排序、依賴裁決與唯一 NEXT 以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。本文件不得自行改變跨子系統執行順序。
 
-**Status:** W1.13-B1 Graph package extraction ACCEPTED; W1.13-B2-A0 ownership audit, B2-A1 Supervisor/Mainspace lifecycle and B2-A2 trusted namespace/MemService bounds ACCEPTED. B2-A3 Wire ingress is NEXT. Mainspace/Gate module movement remains blocked pending A3/A4 compatibility gates. No commit/push.
+**Status:** W1.13-B1 Graph package extraction ACCEPTED; W1.13-B2-A0–A3 ACCEPTED; B2-A4 API encapsulation/compatibility ACCEPTED and CLOSED (100 selected pure/in-memory final tests). B3.0 ResMgr decomposition source audit is ACCEPTED; B3.1 accounting domain contracts and ownership freeze is NEXT. See `research/RESMGR_DECOMPOSITION_SOURCE_AUDIT_2026-12-06.md` and `plans/MAINSPACE_B3_RESMGR_DECOMPOSITION.md`. B2-A4 closure does not itself authorize broad module movement; each extraction batch still requires source-grounded importer/ownership audit and compatibility gates. No commit/push.
 
 ## 1. Target package boundaries
 
@@ -105,7 +105,7 @@ This is a target map, not an immediate directory move. Existing public import pa
 
 ## 5. Next batch
 
-W1.13-B1 Graph package extraction and B2-A0 ownership audit are ACCEPTED. B2-A1 Supervisor/Mainspace drain/restart is ACCEPTED (64 pure/fake cases); B2-A2 trusted namespace/MemService bounds is ACCEPTED (four exact pure tests). The unique master plan declares `W1.13-B2-A3-WIRE-INGRESS-BOUNDS-AND-IDENTITY` as NEXT. No Mainspace/Gate module movement is allowed until A3/A4 and subsequent compatibility gates pass. See `records/B2_A0_MAINSPACE_GATE_OWNERSHIP_AUDIT_2026-12-06.md`, `records/B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`, `records/B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md` and `plans/MAINSPACE_B2_A3_WIRE_INGRESS.md`. No filesystem/L5 tests ran in the final A1/A2 acceptance batches.
+W1.13-B1 Graph package extraction and B2-A0 ownership audit are ACCEPTED. B2-A1 Supervisor/Mainspace drain/restart, B2-A2 trusted namespace/MemService bounds, B2-A3 Wire ingress and B2-A4 API encapsulation/compatibility are ACCEPTED within their scoped evidence. The unique master plan declares B3 ResMgr decomposition audit as NEXT. B2-A4 closure is not a blanket authorization for arbitrary module movement; B3 starts with a source-grounded ownership/callback/lock audit. See `records/B2_A0_MAINSPACE_GATE_OWNERSHIP_AUDIT_2026-12-06.md`, `records/B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`, `records/B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md` and `plans/MAINSPACE_B2_A3_WIRE_INGRESS.md`. No filesystem/L5 tests ran in the final A1/A2 acceptance batches.
 
 1. The six approved real CAS bounded-reader filesystem tests in tests/test_cas_bounded_read.py passed in a disposable isolated VM; the separately approved four-case F3-C6 raw/chunk blob symlink/FIFO follow-up also passed (4 passed in 0.07s). Each VM batch had its own approval. B0 VM approval was not reused.
 2. F2 catalog publication → Registry lease handoff is ACCEPTED within the scoped Linux CAS flock/GC/process-lifetime behavior: seven pure lease tests plus four golden fixtures passed, and ten selected real-CAS/GC/process/Registry tests passed in the separately approved disposable guest. Full evidence is in records/W1_13_B1_F2_DISPOSABLE_VM_EXECUTION_2026-12-06.md. W1.11-G2 durable authority remains W2.16.

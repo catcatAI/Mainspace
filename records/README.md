@@ -78,5 +78,28 @@
 - `B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md`：trusted tenant/persona namespace ownership 與 MemService READ/WRITE 範圍驗證的四項 pure/in-memory acceptance。
 
 - `B2_A3_2_WIRE_CONNECTION_ADMISSION_2026-12-06.md`：WireHost active-worker cap、absolute frame-read deadline 與五項 pure/fake acceptance。
+- `B2_A3_3_PEER_IDENTITY_AND_SOCKET_ACCESS_2026-12-06.md`：SO_PEERCRED per-connection job、same-UID policy、socket parent/0600 access contract 與 51 項 pure/fake acceptance；real AF_UNIX VM gate 尚未執行。
 
 - `TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A3.md`：錯誤 AST 路徑導致空 node array、pytest 回退全專案 discovery 的重大偏差紀錄；實際測試 ID 不明，L5/filesystem 是否觸及不能排除。
+
+- `B2_A4_0_API_CONSUMER_COMPATIBILITY_AUDIT_2026-12-06.md`：Mainspace/Object/Handle/Sticky/job-lifecycle source/static consumer inventory、method/export compatibility baseline、service context/bypass callsites 與 A4.1–A4.5 遷移分類；未執行 runtime tests。
+
+- `B2_A4_1_IMMUTABLE_OBJECT_VIEWS_2026-12-06.md`：ObjectView/ObjectTraitsView、輸入資料防別名、FS/Mem explicit data API、fake FS cursor 與 44 項 pure/in-memory compatibility acceptance。
+
+- `B2_A4_2_HANDLE_ENTRY_CONTAINMENT_2026-12-06.md`：HandleTable owner-held `_lookup_entry`、detached legacy `lookup()` copy、mutation-isolation 與 52 項 pure/in-memory compatibility acceptance。
+
+- `B2_A4_3_SCOPED_SERVICE_CONTEXT_2026-12-06.md`：job-bound MainspaceServicePort、移除 Gate handler Mainspace escape/boolean policy bypass、immutable MainspaceObservation 與 73 項 pure/in-memory acceptance。
+
+- `B2_A4_4_JOB_SCOPED_STICKY_CACHE_2026-12-06.md`：job/HandleTable-scoped sticky keys, declared argument indexing, immutable cache/stats snapshots, scoped invalidation 與 80 項 pure/in-memory acceptance。
+
+- `B2_A4_5_BOUNDED_JOB_TOMBSTONES_2026-12-06.md`：per-generation permanent job-ID non-reuse、bounded ID/tombstone registries、drain-event waiter cleanup 與 89 項 pure/in-memory lifecycle acceptance。
+
+- `B2_A4_6_FINAL_COMPATIBILITY_REVIEW_2026-12-06.md`：A4.0–A4.5 final source/API/import/Gate ABI compatibility review; 100 selected pure/in-memory tests; B2-A4 closure.
+
+- `B3_1_ACCOUNTING_DOMAIN_CONTRACTS_2026-12-06.md`：C/U/R/P/X accounting domain freeze、typed AccountingPort/CapacityLedgerPort/HostCapacityProvider contracts、legacy gaps 與 8 項 pure contract tests。
+
+- `B3_2_CAPACITY_LEDGER_EXTRACTION_2026-12-06.md`：C/U/R/P/X CapacityLedger extraction、legacy/identified reservation separation、ResMgr facade parity 與 104 項 pure/in-memory regression。
+
+- `B3_3_TYPED_ACCOUNTING_PORT_2026-12-06.md`：Update/Snapshot/GC typed AccountingPort、operation payload identity、精確補償與 118 項 pure/in-memory regression。
+
+- `B3_4_A1_DETACHED_CHILD_OBSERVATIONS_2026-12-06.md`：Migration/Quarantine/Scrub/KeyRotation detached child observations、ResMgr facade encapsulation 與 123 項 pure/in-memory regression。

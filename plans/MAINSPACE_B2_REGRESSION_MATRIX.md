@@ -129,3 +129,13 @@ Do not move Mainspace/Gate modules before these ownership boundaries and their c
 - **B2-A2 trusted namespace / memory bounds:** accepted. Unbound jobs cannot assert tenant/persona owner labels; MemService READ/WRITE rejects negative/bool/non-integer offsets and malformed ranges without changing memory accounting. Four exact new pure nodes passed in 0.03s.
 - **NEXT B2-A3.2:** Active connection/worker admission, explicit aggregate buffered-byte budget, per-connection deadlines/backpressure, trusted peer/job identity and socket access policy. B2-A3.1's 1 MiB frame/payload bound is already accepted.
 - The five accidental tmp_path ResMgr tests from the early aggregate run are excluded from acceptance and documented in `records/TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A1.md`.
+
+
+## B2-A3 Wire ingress acceptance — 2026-12-06
+
+- A3.1: 1 MiB payload and bounded frame prefix/body; 36 focused pure/fake tests passed.
+- A3.2: 32-worker default cap and absolute frame read deadline; five new pure/fake tests passed, combined selected regression 42 passed.
+- A3.3: SO_PEERCRED same-effective-UID identity, UUID per-connection job, trusted tenant/persona binding, disconnect cleanup, socket parent ownership/mode and inode-safe cleanup; 51 pure/fake tests passed.
+- A3.3 exact eight-node real AF_UNIX/socket lifecycle matrix passed in a separately authorized RAM-only QEMU/KVM Guest: 8 passed, 1 warning. See records/B2_A3_3_PEER_IDENTITY_AND_SOCKET_ACCESS_2026-12-06.md.
+- **NEXT B2-A4.0:** audit direct mutable Mainspace/Object/Handle/Sticky/job lifecycle APIs and all production/test compatibility consumers before changing public surfaces.
+- No module extraction, Gate ABI change, L5/kernel test, hardware test, commit or push.

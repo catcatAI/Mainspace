@@ -71,17 +71,18 @@ def test_gc_sweep_does_not_publish_candidate_when_capacity_credit_fails():
 
 
 def _raise_once_after_apply(owner, method_name):
-    original = getattr(owner, method_name)
+    port = owner.accounting_port
+    original = port.execute
     state = {"raised": False}
 
-    def wrapped(*args, **kwargs):
-        result = original(*args, **kwargs)
+    def wrapped(command):
+        result = original(command)
         if not state["raised"]:
             state["raised"] = True
             raise RuntimeError("injected response loss after accounting commit")
         return result
 
-    setattr(owner, method_name, wrapped)
+    port.execute = wrapped
     return state
 
 
@@ -169,18 +170,23 @@ def test_gc_register_success_replay_does_not_double_account():
 
 
 def _wrap_effect_then_raise(owner, attribute, action_filter=None):
-    original = getattr(owner, attribute)
+    port = owner.accounting_port
+    original = port.execute
     state = {"raised": False}
 
-    def wrapped(*args, **kwargs):
-        result = original(*args, **kwargs)
-        action = args[1] if len(args) > 1 else None
+    def wrapped(command):
+        result = original(command)
+        action = command.action.value
+        if action == "apply_delta" and command.domain.value == "update_committed":
+            action = "commit"
+        if action == "compensate":
+            action = "rollback_commit"
         if not state["raised"] and (action_filter is None or action == action_filter):
             state["raised"] = True
             raise RuntimeError("injected accounting response loss")
         return result
 
-    setattr(owner, attribute, wrapped)
+    port.execute = wrapped
     return state
 
 
@@ -405,3 +411,30 @@ def test_resmgr_rollback_extension_callback_runs_outside_parent_lock():
     assert mgr.run_migration(job.job_id) == "failed"
     assert observed["called"] is True
     assert mgr._objects["rollback-lock-check"]["tier"] == original_tier
+
+
+def test_update_ambiguous_commit_retains_reservation_until_reconciliation():
+    from runtime.operation_lifecycle import OperationState
+    from runtime.resmgr import ResMgr
+
+    mgr = ResMgr(raw_capacity_bytes=4096)
+    staged = mgr.stage_update(roots={"system": "v1"}, data=b"x" * 64,
+                              version_id="update-ambiguous-commit")
+    assert staged["ok"]
+    assert mgr.verify_update("update-ambiguous-commit")["ok"]
+    baseline = mgr.inflight_bytes()
+
+    original = mgr._ledger.apply_accounting_delta
+    def fail_before_effect(domain, delta):
+        if domain == "update_committed" and delta > 0:
+            raise RuntimeError("injected failure before capacity effect")
+        return original(domain, delta)
+    mgr._ledger.apply_accounting_delta = fail_before_effect
+
+    result = mgr.commit_update("update-ambiguous-commit")
+    assert not result["ok"]
+    assert mgr.update_status()["current_generation"] == 0
+    assert mgr._committed_update_bytes == 0
+    assert mgr.inflight_bytes() == baseline  # do not release P while APPLYING is ambiguous
+    assert mgr._operation_lifecycle.get("update:update-ambiguous-commit:commit").state == OperationState.APPLYING
+    assert mgr.verify_conservation() is True

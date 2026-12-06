@@ -36,6 +36,9 @@ from runtime.gc import GCManager
 from runtime.keyrotation import KeyRotationManager, KeyedObject
 from runtime.events import EventManager, EventType
 from runtime.operation_lifecycle import OperationLifecycleLedger
+from runtime.capacity_ledger import CapacityLedger, CapacityLedgerError
+from runtime.resmgr_contracts import ObjectPlacementRecord
+from runtime.resmgr_accounting import ResMgrAccountingPort
 
 EIGHT_GIB = 8 * 1024 ** 3
 R_MIN_RATIO = 0.03
@@ -103,71 +106,55 @@ class ResMgr:
         self._decisions_path = (self.root / "decisions.jsonl") if self.root is not None else None
 
         if raw_capacity_bytes is not None:
-            self._raw_capacity = int(raw_capacity_bytes)
+            observed_capacity = int(raw_capacity_bytes)
         elif _PSUTIL:
             try:
-                self._raw_capacity = int(psutil.disk_usage("/").total)
+                observed_capacity = int(psutil.disk_usage("/").total)
             except OSError:
-                self._raw_capacity = int(psutil.virtual_memory().total)
+                observed_capacity = int(psutil.virtual_memory().total)
         else:
-            self._raw_capacity = 0
+            observed_capacity = 0
 
-        # ledger: obj_id -> {size, regenerable, intent, tier}
-        self._objects: dict[str, dict[str, Any]] = {}
-        self._inflight: int = 0  # P: in-flight commitments
-        self._freeze: bool = False
+        # CapacityLedger is the sole owner of C/U/R/P/X and placement state.
+        # ResMgr remains the synchronization owner and compatibility facade.
+        self._ledger = CapacityLedger(observed_capacity)
         self._overrides: dict[str, dict[str, Any]] = {}  # obj_id -> {tier, expires_at}
         self._signals: dict[str, int] = {}  # component/signal -> severity 0/1/2
-        self._isolation_bytes: int = 0
-        self._swap_persistent_bytes: int = 0
         if migration_scheduler is None:
             self._migration_scheduler = MigrationScheduler(
                 decisions_path=self._decisions_path)
         else:
             if not isinstance(migration_scheduler, MigrationScheduler):
                 raise TypeError("migration_scheduler must be a MigrationScheduler")
-            if migration_scheduler.jobs:
+            if not migration_scheduler.is_empty():
                 raise ValueError(
                     "injected MigrationScheduler must be empty; submit jobs through ResMgr"
                 )
             # Clone the empty configuration so the caller cannot retain a
             # second mutable reference to ResMgr-owned scheduler state.
             self._migration_scheduler = deepcopy(migration_scheduler)
-            self._migration_scheduler.decisions_path = self._decisions_path
+            self._migration_scheduler.set_decisions_path(self._decisions_path)
         self._recyclable: list[str] = []
-        self._committed_update_bytes: int = 0
-        self._snapshot_bytes: int = 0
-        self._gc_bytes: int = 0
         # In-process idempotency ledger for child accounting callbacks.
         self._operation_lifecycle = OperationLifecycleLedger()
         from runtime.child_operation_journal import ChildOperationJournal
         self._migration_operation_journal = ChildOperationJournal("migration")
         from runtime.quarantine import QuarantineZone
         self._quarantine = QuarantineZone(
-            capacity_bytes=QuarantineZone.default_cap(self._raw_capacity),
+            capacity_bytes=QuarantineZone.default_cap(self._ledger.raw_capacity_bytes),
             decisions_path=self._decisions_path)
-        def _reserve(sz: int) -> None:
-            r = self.reserve(sz)
-            if not r.get("ok"):
-                raise RuntimeError(r.get("reason", "reserve failed"))
-        def _release(sz: int) -> None:
-            result = self.release_reservation(sz)
-            if not result.get("ok"):
-                raise RuntimeError(result.get("reason", "reservation release failed"))
+        self._accounting_port = ResMgrAccountingPort(
+            self._ledger, self._operation_lifecycle,
+            quarantine_bytes_provider=lambda: self._quarantine.used_bytes(),
+        )
         self._update_manager = UpdateManager(
             decisions_path=self._decisions_path,
-            reserve_fn=_reserve,
-            release_fn=_release,
-            commit_fn=lambda sz: self._commit_update_bytes(sz),
-            rollback_commit_fn=lambda sz: self._rollback_update_bytes(sz),
-            accounting_operation_fn=self._apply_update_accounting,
+            accounting_port=self._accounting_port,
         )
         self._snapshot_store = SnapshotStore(
-            capacity_bytes=self._raw_capacity,
+            capacity_bytes=self._ledger.raw_capacity_bytes,
             decisions_path=self._decisions_path,
-            add_used_fn=lambda sz: self._add_snapshot_bytes(sz),
-            remove_used_fn=lambda sz: self._remove_snapshot_bytes(sz),
-            accounting_operation_fn=self._apply_snapshot_accounting,
+            accounting_port=self._accounting_port,
         )
         self._scrubber = Scrubber(
             decisions_path=self._decisions_path,
@@ -176,11 +163,9 @@ class ResMgr:
             signal_fn=self.report_signal,
         )
         self._gc = GCManager(
-            capacity_bytes=self._raw_capacity,
+            capacity_bytes=self._ledger.raw_capacity_bytes,
             decisions_path=self._decisions_path,
-            add_used_fn=lambda sz: self._add_gc_bytes(sz),
-            remove_used_fn=lambda sz: self._remove_gc_bytes(sz),
-            accounting_operation_fn=self._apply_gc_accounting,
+            accounting_port=self._accounting_port,
         )
         self._key_rotation = KeyRotationManager(
             decisions_path=self._decisions_path,
@@ -194,6 +179,64 @@ class ResMgr:
             events_path=_events_path,
         )
 
+    # Legacy private field projections. Mutations route into the ledger;
+    # `_objects` is a detached snapshot and cannot mutate authoritative state.
+    @property
+    def _raw_capacity(self) -> int:
+        return self._ledger.raw_capacity_bytes
+
+    @_raw_capacity.setter
+    def _raw_capacity(self, value: int) -> None:
+        self._ledger.set_raw_capacity(value)
+
+    @property
+    def _objects(self) -> dict[str, dict[str, Any]]:
+        return self._ledger.legacy_object_dict_snapshot()
+
+    @property
+    def _inflight(self) -> int:
+        return self._ledger.inflight_bytes()
+
+    @_inflight.setter
+    def _inflight(self, value: int) -> None:
+        self._ledger.set_legacy_inflight_bytes(value)
+
+    @property
+    def _freeze(self) -> bool:
+        return self._ledger.frozen
+
+    @_freeze.setter
+    def _freeze(self, value: bool) -> None:
+        self._ledger.set_frozen(value)
+
+    @property
+    def _isolation_bytes(self) -> int:
+        return self._ledger.isolation_bytes
+
+    @_isolation_bytes.setter
+    def _isolation_bytes(self, value: int) -> None:
+        self._ledger.isolation_bytes = value
+
+    @property
+    def _swap_persistent_bytes(self) -> int:
+        return self._ledger.swap_persistent_bytes
+
+    @_swap_persistent_bytes.setter
+    def _swap_persistent_bytes(self, value: int) -> None:
+        self._ledger.swap_persistent_bytes = value
+
+    @property
+    def _committed_update_bytes(self) -> int:
+        return self._ledger.committed_update_bytes
+
+    @property
+    def _snapshot_bytes(self) -> int:
+        return self._ledger.snapshot_bytes
+
+    @property
+    def _gc_bytes(self) -> int:
+        return self._ledger.gc_bytes
+
     # Child managers are owned privately. Public compatibility names expose
     # detached, read-only diagnostics only; mutations must use ResMgr methods.
     @property
@@ -202,7 +245,7 @@ class ResMgr:
 
     @property
     def quarantine(self) -> _ReadOnlyChildView:
-        return _ReadOnlyChildView(self._quarantine, self._lock, methods=("used_bytes", "available_bytes", "list_items", "get"))
+        return _ReadOnlyChildView(self._quarantine, self._lock, methods=("used_bytes", "available_bytes", "list_items", "get_snapshot", "capacity_snapshot"))
 
     @property
     def update_manager(self) -> _ReadOnlyChildView:
@@ -214,7 +257,7 @@ class ResMgr:
 
     @property
     def scrubber(self) -> _ReadOnlyChildView:
-        return _ReadOnlyChildView(self._scrubber, self._lock, methods=("status",))
+        return _ReadOnlyChildView(self._scrubber, self._lock, methods=("status", "has_pending_initial_scrub"))
 
     @property
     def gc(self) -> _ReadOnlyChildView:
@@ -222,7 +265,8 @@ class ResMgr:
 
     @property
     def key_rotation(self) -> _ReadOnlyChildView:
-        return _ReadOnlyChildView(self._key_rotation, self._lock, methods=("status", "list_jobs"))
+        return _ReadOnlyChildView(self._key_rotation, self._lock,
+                                  methods=("status", "list_jobs", "terminal_object_results"))
 
     @property
     def events(self) -> _ReadOnlyChildView:
@@ -233,87 +277,62 @@ class ResMgr:
     # ------------------------------------------------------------------ #
     @_resmgr_locked
     def raw_capacity(self) -> int:
-        return self._raw_capacity
+        return self._ledger.raw_capacity_bytes
 
     @_resmgr_locked
     def set_raw_capacity(self, c: int) -> None:
-        self._raw_capacity = int(c)
+        self._ledger.set_raw_capacity(c)
         self._record("resmgr.capacity.set_raw", trigger="set_raw_capacity",
                      inputs={"raw_capacity_bytes": self._raw_capacity},
                      from_state="n/a", to_state="n/a", result="ok", reversible=True)
 
     @_resmgr_locked
     def _reserved_system(self) -> int:
-        c = self._raw_capacity
-        if c >= EIGHT_GIB:
-            base = max(EIGHT_GIB, int(R_MIN_RATIO * c))
-        else:
-            base = int(R_MIN_RATIO * c)
-        total = base + self._isolation_bytes + self._swap_persistent_bytes + self._quarantine.used_bytes()
-        # never exceed raw capacity
-        if total > c:
-            total = c
-        return total
+        return self._ledger.reserved_bytes(self._quarantine.used_bytes())
 
     @_resmgr_locked
     def used_bytes(self) -> int:
-        return (sum(o["size"] for o in self._objects.values() if not o["regenerable"])
-                + self._committed_update_bytes + self._snapshot_bytes + self._gc_bytes)
+        return self._ledger.used_bytes()
 
     @_resmgr_locked
     def has_object(self, obj_id: str) -> bool:
         """Return whether an object is currently present in the resource ledger."""
-        return obj_id in self._objects
+        return self._ledger.has_object(obj_id)
 
     @_resmgr_locked
     def regenerable_bytes(self) -> int:
-        return sum(o["size"] for o in self._objects.values() if o["regenerable"])
+        return self._ledger.regenerable_bytes()
 
     @_resmgr_locked
     def reserved_bytes(self) -> int:
-        return self._reserved_system()
+        return self._ledger.reserved_bytes(self._quarantine.used_bytes())
 
     @_resmgr_locked
     def inflight_bytes(self) -> int:
-        return self._inflight
+        return self._ledger.inflight_bytes()
 
     @_resmgr_locked
     def free_raw_bytes(self) -> int:
-        c = self._raw_capacity
-        u = self.used_bytes()
-        r = self.reserved_bytes()
-        p = self.inflight_bytes()
-        x = self.regenerable_bytes()
-        free = c - u - r - p - x
-        return free if free >= 0 else 0
+        return self._ledger.free_raw_bytes(self._quarantine.used_bytes())
 
     @_resmgr_locked
     def available_bytes(self) -> int:
         # A = C - U - R - P  (X deliberately excluded)
-        a = self._raw_capacity - self.used_bytes() - self.reserved_bytes() - self.inflight_bytes()
-        return a if a >= 0 else 0
+        return self._ledger.available_bytes(self._quarantine.used_bytes())
 
     @_resmgr_locked
     def account(self) -> dict[str, Any]:
-        c = self._raw_capacity
-        u = self.used_bytes()
-        r = self.reserved_bytes()
-        p = self.inflight_bytes()
-        x = self.regenerable_bytes()
-        free = self.free_raw_bytes()
-        a = self.available_bytes()
-        lhs = u + r + p + x + free
-        conservation_ok = (lhs == c) and (a == c - u - r - p)
+        snapshot = self._ledger.snapshot(self._quarantine.used_bytes())
         return {
-            "raw_capacity_bytes": c,
-            "used_bytes": u,            # U
-            "reserved_bytes": r,        # R
-            "inflight_bytes": p,        # P
-            "regenerable_bytes": x,     # X
-            "free_raw_bytes": free,
-            "available_bytes": a,       # A
-            "conservation_ok": conservation_ok,
-            "frozen": self._freeze,
+            "raw_capacity_bytes": snapshot.raw_capacity_bytes,
+            "used_bytes": snapshot.used_bytes,
+            "reserved_bytes": snapshot.reserved_bytes,
+            "inflight_bytes": snapshot.inflight_bytes,
+            "regenerable_bytes": snapshot.regenerable_bytes,
+            "free_raw_bytes": snapshot.free_raw_bytes,
+            "available_bytes": snapshot.available_bytes,
+            "conservation_ok": snapshot.conservation_ok,
+            "frozen": snapshot.frozen,
         }
 
     @_resmgr_locked
@@ -409,25 +428,22 @@ class ResMgr:
             regenerable = (intent == "DISCARDABLE")
             tier = INTENT_TIER[intent]
             placement_rule = None
-        # capacity check against A (conservative)
-        if size > self.available_bytes():
-            self._record("resmgr.place", trigger="place", inputs={
-                "obj": obj_id, "intent": intent, "size": size,
-                "available_bytes": self.available_bytes(),
-            }, from_state="none", to_state="none",
-                result="MS_E_NOSPACE", reversible=True)
-            return {"ok": False, "reason": "MS_E_NOSPACE", "tier": None}
-        if obj_id in self._objects:
-            return {"ok": False, "reason": "object already registered"}
-        obj_rec = {
-            "size": int(size),
-            "regenerable": regenerable,
-            "intent": intent,
-            "tier": tier,
-        }
-        if placement_rule is not None:
-            obj_rec["placement_rule"] = placement_rule
-        self._objects[obj_id] = obj_rec
+        available_before = self.available_bytes()
+        placement = self._ledger.place(
+            ObjectPlacementRecord(
+                object_id=obj_id, size_bytes=int(size), regenerable=regenerable,
+                intent=intent, tier=tier, placement_rule=placement_rule,
+            ), self._quarantine.used_bytes(),
+        )
+        if not placement.ok:
+            if placement.error_code == "MS_E_NOSPACE":
+                self._record("resmgr.place", trigger="place", inputs={
+                    "obj": obj_id, "intent": intent, "size": size,
+                    "available_bytes": available_before,
+                }, from_state="none", to_state="none",
+                    result="MS_E_NOSPACE", reversible=True)
+                return {"ok": False, "reason": "MS_E_NOSPACE", "tier": None}
+            return {"ok": False, "reason": placement.reason or "object already registered"}
         place_inputs = {
             "obj": obj_id, "intent": intent, "size": size,
             "regenerable": regenerable, "tier": tier,
@@ -444,13 +460,13 @@ class ResMgr:
 
     @_resmgr_locked
     def migrate(self, obj_id: str, to_tier: str) -> dict[str, Any]:
-        if obj_id not in self._objects:
+        o = self._ledger.get_object(obj_id)
+        if o is None:
             return {"ok": False, "reason": "unknown object"}
-        o = self._objects[obj_id]
-        from_tier = o["tier"]
-        o["tier"] = to_tier
+        from_tier = o.tier
+        self._ledger.update_tier(obj_id, to_tier)
         self._record("resmgr.migrate", trigger="migrate", inputs={
-            "obj": obj_id, "from": from_tier, "to": to_tier, "size": o["size"],
+            "obj": obj_id, "from": from_tier, "to": to_tier, "size": o.size_bytes,
         }, from_state=from_tier, to_state=to_tier, result="migrated", reversible=True)
         return {"ok": True, "obj": obj_id, "from": from_tier, "to": to_tier}
 
@@ -463,11 +479,11 @@ class ResMgr:
         """
         if "copier" in kw:
             return {"ok": False, "reason": "custom copier is not supported through ResMgr; use the bounded built-in copy path"}
-        if obj_id not in self._objects:
+        o = self._ledger.get_object(obj_id)
+        if o is None:
             return {"ok": False, "reason": "unknown object"}
-        o = self._objects[obj_id]
-        from_tier = o["tier"]
-        job = self._migration_scheduler.create_job(
+        from_tier = o.tier
+        job_id = self._migration_scheduler.submit_job(
             obj_id=obj_id, from_tier=from_tier, to_tier=to_tier, data=data, **kw)
         # Extension callbacks execute outside the parent lock. The authoritative
         # object mutation and event publication happen only in finalize hooks.
@@ -477,12 +493,12 @@ class ResMgr:
             return None
         def _on_commit_finalize(j: MigrationJob, operation_id: str) -> None:
             def apply_commit() -> None:
-                current = self._objects.get(obj_id)
+                current = self._ledger.get_object(obj_id)
                 if current is None:
                     raise RuntimeError("migration target object disappeared")
-                if current["tier"] == from_tier:
-                    current["tier"] = to_tier
-                elif current["tier"] != to_tier:
+                if current.tier == from_tier:
+                    self._ledger.update_tier(obj_id, to_tier)
+                elif current.tier != to_tier:
                     raise RuntimeError("migration target tier changed by another owner")
                 self._record("resmgr.migrate", trigger="migrate_commit", inputs={
                     "operation_id": operation_id, "generation": j.generation,
@@ -501,11 +517,11 @@ class ResMgr:
                 self._operation_lifecycle.require_compensation(commit_id, operation_id)
                 self._operation_lifecycle.begin_compensation(commit_id)
             def apply_rollback() -> None:
-                current = self._objects.get(obj_id)
+                current = self._ledger.get_object(obj_id)
                 if current is not None:
-                    if current["tier"] == to_tier:
-                        current["tier"] = from_tier
-                    elif current["tier"] != from_tier:
+                    if current.tier == to_tier:
+                        self._ledger.update_tier(obj_id, from_tier)
+                    elif current.tier != from_tier:
                         raise RuntimeError("migration rollback rejected stale object tier")
                 self._record("resmgr.migrate", trigger="migrate_rollback", inputs={
                     "operation_id": operation_id, "generation": j.generation,
@@ -520,15 +536,20 @@ class ResMgr:
                 related_operation_id=commit_id if commit_record is not None else None)
             if commit_record is not None:
                 self._operation_lifecycle.finish_compensation(commit_id)
-        job.on_commit_operation = _on_commit_operation
-        job.on_rollback_operation = _on_rollback_operation
-        job.on_commit_finalize = _on_commit_finalize
-        job.on_rollback_finalize = _on_rollback_finalize
+        callbacks_set = self._migration_scheduler.set_callbacks(
+            job_id, on_commit_operation=_on_commit_operation,
+            on_rollback_operation=_on_rollback_operation,
+            on_commit_finalize=_on_commit_finalize,
+            on_rollback_finalize=_on_rollback_finalize,
+        )
+        if not callbacks_set:
+            self._migration_scheduler.cancel(job_id)
+            return {"ok": False, "reason": "migration callback registration failed"}
         self._record("resmgr.migrate", trigger="migrate_schedule", inputs={
-            "job_id": job.job_id, "obj": obj_id, "from": from_tier, "to": to_tier,
+            "job_id": job_id, "obj": obj_id, "from": from_tier, "to": to_tier,
             "bytes": len(data),
         }, from_state=from_tier, to_state=to_tier, result="scheduled", reversible=True)
-        return {"ok": True, "job_id": job.job_id, "from": from_tier, "to": to_tier}
+        return {"ok": True, "job_id": job_id, "from": from_tier, "to": to_tier}
 
     def _execute_migration_callbacks(self, actions: list[dict[str, Any]]) -> list[str]:
         progressed: list[str] = []
@@ -563,27 +584,28 @@ class ResMgr:
         if isinstance(max_ticks, bool) or not isinstance(max_ticks, int) or max_ticks < 0:
             raise ValueError("max_ticks must be a non-negative integer")
         with self._lock:
-            if job_id not in self._migration_scheduler.jobs:
+            initial = self._migration_scheduler.status(job_id)
+            if not initial.get("ok"):
                 raise KeyError(job_id)
 
         terminal = {"completed", "failed", "cancelled", "rolled_back"}
         for _ in range(max_ticks):
             with self._lock:
-                job = self._migration_scheduler.jobs.get(job_id)
-                if job is None:
+                state = self._migration_scheduler.status(job_id)
+                if not state.get("ok"):
                     raise KeyError(job_id)
-                if job.state.value in terminal:
-                    return job.state.value
+                if state["state"] in terminal:
+                    return state["state"]
                 # One bounded prepare/execute/finalize tick; callbacks execute
                 # after the prepare lock is released.
                 pass
             self.tick_migrations()
 
         with self._lock:
-            job = self._migration_scheduler.jobs.get(job_id)
-            if job is None:
+            state = self._migration_scheduler.status(job_id)
+            if not state.get("ok"):
                 raise KeyError(job_id)
-            return job.state.value
+            return state["state"]
 
     @_resmgr_locked
     def pause_migration(self, job_id: str) -> bool:
@@ -614,22 +636,10 @@ class ResMgr:
 
     @_resmgr_locked
     def reclaim(self, obj_ids: list[str], urgency: str = "normal") -> dict[str, Any]:
-        freed = 0
-        reclaimed: list[str] = []
-        skipped: list[str] = []
-        for oid in obj_ids:
-            o = self._objects.get(oid)
-            if o is None:
-                skipped.append(oid)
-                continue
-            if not o["regenerable"]:
-                # I10: never delete non-regenerable
-                skipped.append(oid)
-                continue
-            size = o["size"]
-            del self._objects[oid]
-            freed += size
-            reclaimed.append(oid)
+        ledger_result = self._ledger.reclaim(tuple(obj_ids))
+        freed = ledger_result.freed_bytes
+        reclaimed = list(ledger_result.reclaimed)
+        skipped = list(ledger_result.skipped)
         self._record("resmgr.reclaim", trigger="reclaim", inputs={
             "obj_ids": obj_ids, "urgency": urgency, "freed_bytes": freed,
             "reclaimed": reclaimed, "skipped": skipped,
@@ -641,29 +651,30 @@ class ResMgr:
     def reserve(self, size: int, ttl: int = 0, actor: str = "main") -> dict[str, Any]:
         if size < 0:
             return {"ok": False, "reason": "negative size"}
-        if self._freeze:
-            self._record("resmgr.reserve", trigger="reserve", inputs={
-                "size": size, "ttl": ttl, "actor": actor, "frozen": True,
-            }, from_state="frozen", to_state="frozen", result="MS_E_NOSPACE",
-                reversible=True)
-            return {"ok": False, "reason": "MS_E_NOSPACE", "frozen": True}
-        # R cap check: reserved (system R) must not exceed 12% of C
-        r = self.reserved_bytes()
-        if r > int(R_CAP_RATIO * self._raw_capacity) and self._raw_capacity > 0:
-            self._record("resmgr.reserve", trigger="reserve", inputs={
-                "size": size, "ttl": ttl, "actor": actor,
-                "reserved_bytes": r, "cap_ratio": R_CAP_RATIO,
-            }, from_state="over_cap", to_state="over_cap", result="MS_E_NOSPACE",
-                reversible=True)
-            return {"ok": False, "reason": "MS_E_NOSPACE", "over_reserved_cap": True}
-        if size > self.available_bytes():
+        try:
+            self._ledger.reserve_legacy(
+                int(size), self._quarantine.used_bytes(), R_CAP_RATIO
+            )
+        except CapacityLedgerError as exc:
+            if exc.code == "FROZEN":
+                self._record("resmgr.reserve", trigger="reserve", inputs={
+                    "size": size, "ttl": ttl, "actor": actor, "frozen": True,
+                }, from_state="frozen", to_state="frozen", result="MS_E_NOSPACE",
+                    reversible=True)
+                return {"ok": False, "reason": "MS_E_NOSPACE", "frozen": True}
+            if exc.code == "RESERVED_CAP":
+                self._record("resmgr.reserve", trigger="reserve", inputs={
+                    "size": size, "ttl": ttl, "actor": actor,
+                    "reserved_bytes": self.reserved_bytes(), "cap_ratio": R_CAP_RATIO,
+                }, from_state="over_cap", to_state="over_cap", result="MS_E_NOSPACE",
+                    reversible=True)
+                return {"ok": False, "reason": "MS_E_NOSPACE", "over_reserved_cap": True}
             self._record("resmgr.reserve", trigger="reserve", inputs={
                 "size": size, "ttl": ttl, "actor": actor,
                 "available_bytes": self.available_bytes(),
             }, from_state="insufficient", to_state="insufficient",
                 result="MS_E_NOSPACE", reversible=True)
             return {"ok": False, "reason": "MS_E_NOSPACE"}
-        self._inflight += int(size)
         self._record("resmgr.reserve", trigger="reserve", inputs={
             "size": size, "ttl": ttl, "actor": actor,
             "inflight_after": self._inflight,
@@ -675,14 +686,14 @@ class ResMgr:
         if size < 0:
             return {"ok": False, "reason": "negative size"}
         amount = int(size)
-        if amount > self._inflight:
+        if amount > self._ledger.legacy_inflight_bytes:
             self._record("resmgr.release_reservation", trigger="release", inputs={
                 "size": amount, "inflight_before": self._inflight,
             }, from_state="committed", to_state="committed",
                 result="MS_E_RESERVATION_UNDERFLOW", reversible=True)
             return {"ok": False, "reason": "MS_E_RESERVATION_UNDERFLOW",
                     "inflight_bytes": self._inflight}
-        self._inflight -= amount
+        self._ledger.release_legacy(amount)
         self._record("resmgr.release_reservation", trigger="release", inputs={
             "size": amount, "inflight_after": self._inflight,
         }, from_state="committed", to_state="available", result="ok", reversible=True)
@@ -701,8 +712,8 @@ class ResMgr:
     def override(self, obj_id: str, tier: str, ttl_days: int = 7) -> dict[str, Any]:
         expires = time.time() + ttl_days * 86400
         self._overrides[obj_id] = {"tier": tier, "expires_at": expires}
-        if obj_id in self._objects:
-            self._objects[obj_id]["tier"] = tier
+        if self._ledger.has_object(obj_id):
+            self._ledger.update_tier(obj_id, tier)
         self._record("resmgr.override", trigger="override", inputs={
             "obj": obj_id, "tier": tier, "ttl_days": ttl_days,
         }, from_state="auto", to_state=tier, result="overridden", reversible=True)
@@ -714,35 +725,40 @@ class ResMgr:
     @_resmgr_locked
     def quarantine_object(self, obj_id: str, reason: str, owner: str = "",
                           ttl_days: int = 30, now: float | None = None) -> dict[str, Any]:
-        if obj_id not in self._objects:
+        o = self._ledger.get_object(obj_id)
+        if o is None:
             return {"ok": False, "reason": "unknown object"}
-        o = self._objects[obj_id]
         res = self._quarantine.quarantine(
-            obj_id=obj_id, size=o["size"], reason=reason, owner=owner,
-            tier=o["tier"], ttl_days=ttl_days, now=now,
+            obj_id=obj_id, size=o.size_bytes, reason=reason, owner=owner,
+            tier=o.tier, ttl_days=ttl_days, now=now,
         )
         if not res.get("ok"):
             return res
         # move accounting: remove from U, size now counted in R via zone
-        del self._objects[obj_id]
+        removed = self._ledger.remove_object(obj_id)
+        if removed is None:
+            raise RuntimeError("capacity ledger object disappeared during quarantine")
         self._record("resmgr.quarantine", trigger="quarantine", inputs={
             "item_id": res["item_id"], "obj": obj_id, "reason": reason,
-            "size": o["size"], "ttl_days": ttl_days,
-        }, from_state=o["tier"], to_state="quarantined", result="ok", reversible=True)
+            "size": removed.size_bytes, "ttl_days": ttl_days,
+        }, from_state=removed.tier, to_state="quarantined", result="ok", reversible=True)
         return res
 
     @_resmgr_locked
     def restore_quarantine(self, item_id: str, now: float | None = None) -> dict[str, Any]:
+        item = self._quarantine.get_snapshot(item_id)
+        if item is not None and self._ledger.has_object(item.obj_id):
+            return {"ok": False, "reason": "object already registered"}
         res = self._quarantine.restore(item_id, now=now)
         if not res.get("ok"):
             return res
-        # re-add object to U
-        self._objects[res["obj"]] = {
-            "size": res["size"],
-            "regenerable": False,
-            "intent": "DURABLE",
-            "tier": res["tier"],
-        }
+        # re-add object to U; collision was checked before the child state transition.
+        restored = self._ledger.restore_object(ObjectPlacementRecord(
+            object_id=res["obj"], size_bytes=int(res["size"]),
+            regenerable=False, intent="DURABLE", tier=res["tier"],
+        ))
+        if not restored:
+            raise RuntimeError("capacity ledger object ID collision during quarantine restore")
         self._record("resmgr.quarantine_restore", trigger="restore", inputs={
             "item_id": item_id, "obj": res["obj"], "size": res["size"],
         }, from_state="quarantined", to_state=res["tier"], result="ok", reversible=True)
@@ -777,9 +793,7 @@ class ResMgr:
     @_resmgr_locked
     def quarantine_status(self) -> dict[str, Any]:
         return {
-            "capacity_bytes": self._quarantine.capacity_bytes,
-            "used_bytes": self._quarantine.used_bytes(),
-            "available_bytes": self._quarantine.available_bytes(),
+            **self._quarantine.capacity_snapshot(),
             "items": self._quarantine.list_items(),
         }
 
@@ -787,9 +801,9 @@ class ResMgr:
     def child_operation_history(self) -> dict[str, tuple[Any, ...]]:
         """Return immutable historical evidence from each child subsystem."""
         return {
-            "snapshot": self._snapshot_store.operation_journal.events(),
-            "gc": self._gc.operation_journal.events(),
-            "update": self._update_manager.operation_journal.events(),
+            "snapshot": self._snapshot_store.operation_events(),
+            "gc": self._gc.operation_events(),
+            "update": self._update_manager.operation_events(),
             "migration": self._migration_operation_journal.events(),
         }
 
@@ -851,15 +865,15 @@ class ResMgr:
                 else:
                     phase_map[operation_id] = phase
         if child_observations is None:
-            journals = (
-                self._snapshot_store.operation_journal,
-                self._gc.operation_journal,
-                self._update_manager.operation_journal,
-                self._migration_operation_journal,
+            child_sources = (
+                self._snapshot_store.operation_observations(),
+                self._gc.operation_observations(),
+                self._update_manager.operation_observations(),
+                self._migration_operation_journal.observations(),
             )
             by_id = {}
-            for journal in journals:
-                for observation in journal.observations():
+            for observations in child_sources:
+                for observation in observations:
                     if observation.operation_id in by_id:
                         raise ValueError("duplicate child operation evidence across managers")
                     by_id[observation.operation_id] = observation
@@ -868,61 +882,6 @@ class ResMgr:
         return OperationReconciliationCoordinator().reconcile(
             self._operation_lifecycle.records(), tuple(child_observations or ()),
             transaction_phases=phase_map)
-
-    @_resmgr_locked
-    def _apply_update_accounting(self, operation_id: str, action: str, size: int) -> None:
-        if not operation_id or isinstance(size, bool) or not isinstance(size, int) or size < 0:
-            raise ValueError("invalid update accounting operation")
-        if action not in ("reserve", "release", "commit", "rollback_commit"):
-            raise ValueError(f"unknown update accounting action: {action}")
-        def apply() -> None:
-            if action == "reserve":
-                result = self.reserve(size)
-                if not result.get("ok"):
-                    raise RuntimeError(result.get("reason", "reserve failed"))
-            elif action == "release":
-                result = self.release_reservation(size)
-                if not result.get("ok"):
-                    raise RuntimeError(result.get("reason", "reservation release failed"))
-            elif action == "commit":
-                self._committed_update_bytes += size
-            else:
-                if size > self._committed_update_bytes:
-                    raise RuntimeError("committed update accounting underflow")
-                self._committed_update_bytes -= size
-        commit_operation_id = None
-        if action == "rollback_commit":
-            version_id = operation_id.removeprefix("update:").removesuffix(":rollback-commit")
-            commit_operation_id = f"update:{version_id}:commit"
-            if self._operation_lifecycle.get(commit_operation_id) is not None:
-                self._operation_lifecycle.require_compensation(
-                    commit_operation_id, operation_id)
-                self._operation_lifecycle.begin_compensation(commit_operation_id)
-        try:
-            self._operation_lifecycle.apply_once(
-                operation_id, "update", action, size, apply)
-        except Exception as exc:
-            if commit_operation_id is not None and self._operation_lifecycle.get(commit_operation_id) is not None:
-                self._operation_lifecycle.compensation_failed(commit_operation_id, str(exc))
-            raise
-        related = commit_operation_id if action == "rollback_commit" else None
-        self._update_manager.operation_journal.append(
-            operation_id, action, int(size),
-            from_state="accounting_before", to_state="compensation_applied" if related else "accounting_applied",
-            related_operation_id=related)
-        if commit_operation_id is not None and self._operation_lifecycle.get(commit_operation_id) is not None:
-            self._operation_lifecycle.finish_compensation(commit_operation_id)
-
-    @_resmgr_locked
-    def _commit_update_bytes(self, size: int) -> None:
-        self._committed_update_bytes += int(size)
-
-    @_resmgr_locked
-    def _rollback_update_bytes(self, size: int) -> None:
-        amount = int(size)
-        if amount < 0 or amount > self._committed_update_bytes:
-            raise RuntimeError("committed update accounting underflow")
-        self._committed_update_bytes -= amount
 
     # ------------------------------------------------------------------ #
     # atomic update (vol 6 §6)
@@ -933,25 +892,16 @@ class ResMgr:
         return self._update_manager.stage(roots=roots, data=data,
                                         version_id=version_id, size=size)
 
-    def verify_update(self, version_id: str,
-                      verifier=None) -> dict[str, Any]:
-        """Verify a staged version; arbitrary verifier code runs outside ResMgr lock.
-
-        The callback receives a detached snapshot. Its result is committed only
-        if the live staged-version identity and verification state are unchanged.
-        """
+    def verify_update(self, version_id: str, verifier=None) -> dict[str, Any]:
+        """Verify with detached snapshot; external verifier runs outside parent lock."""
         if verifier is None:
             with self._lock:
                 return self._update_manager.verify(version_id)
 
         with self._lock:
-            live = self._update_manager.versions.get(version_id)
-            if live is None:
-                return {"ok": False, "reason": "unknown version"}
-            if live.status not in ("staged", "verified"):
-                return {"ok": False, "reason": f"cannot verify in state {live.status}"}
-            token = (id(live), live.status, live.stage_hash, live.size, live.data)
-            snapshot = replace(live, roots=dict(live.roots), data=bytes(live.data))
+            snapshot, token, error = self._update_manager.capture_verification_snapshot(version_id)
+            if error is not None:
+                return error
 
         callback_error = None
         try:
@@ -961,17 +911,9 @@ class ResMgr:
             callback_error = str(exc)
 
         with self._lock:
-            current = self._update_manager.versions.get(version_id)
-            if current is None or (id(current), current.status, current.stage_hash,
-                                   current.size, current.data) != token:
-                return {"ok": False, "reason": "staged version changed while verifier was running"}
-            if not accepted:
-                if callback_error is not None:
-                    def _raise_callback_error(_snapshot):
-                        raise RuntimeError(callback_error)
-                    return self._update_manager.verify(version_id, verifier=_raise_callback_error)
-                return self._update_manager.verify(version_id, verifier=lambda _snapshot: False)
-            return self._update_manager.verify(version_id, verifier=lambda _snapshot: True)
+            return self._update_manager.apply_verification_result(
+                version_id, token, accepted, callback_error=callback_error
+            )
 
     @_resmgr_locked
     def commit_update(self, version_id: str) -> dict[str, Any]:
@@ -992,41 +934,6 @@ class ResMgr:
     @_resmgr_locked
     def list_updates(self) -> list[str]:
         return self._update_manager.list_versions()
-
-    @_resmgr_locked
-    def _apply_snapshot_accounting(self, operation_id: str, delta: int) -> None:
-        self._apply_accounting_operation(operation_id, "snapshot", delta)
-
-    @_resmgr_locked
-    def _apply_gc_accounting(self, operation_id: str, delta: int) -> None:
-        self._apply_accounting_operation(operation_id, "gc", delta)
-
-    @_resmgr_locked
-    def _apply_accounting_operation(self, operation_id: str, domain: str, delta: int) -> None:
-        if not operation_id or not isinstance(operation_id, str):
-            raise ValueError("accounting operation_id must be non-empty")
-        if isinstance(delta, bool) or not isinstance(delta, int):
-            raise TypeError("accounting delta must be an integer")
-        if domain not in ("snapshot", "gc"):
-            raise ValueError(f"unknown accounting domain: {domain}")
-        def apply() -> None:
-            current = self._snapshot_bytes if domain == "snapshot" else self._gc_bytes
-            if current + delta < 0:
-                raise ValueError("accounting operation would make usage negative")
-            if domain == "snapshot":
-                self._snapshot_bytes += delta
-            else:
-                self._gc_bytes += delta
-        self._operation_lifecycle.apply_once(
-            operation_id, domain, "delta", delta, apply)
-
-    @_resmgr_locked
-    def _add_snapshot_bytes(self, size: int) -> None:
-        self._snapshot_bytes += int(size)
-
-    @_resmgr_locked
-    def _remove_snapshot_bytes(self, size: int) -> None:
-        self._snapshot_bytes = max(0, self._snapshot_bytes - int(size))
 
     # ------------------------------------------------------------------ #
     # snapshots (vol 6 §5)
@@ -1091,11 +998,7 @@ class ResMgr:
             raise ValueError("max_ticks must be a non-negative integer")
         for _ in range(max_ticks):
             with self._lock:
-                active = [bid for bid in self._scrubber._order
-                          if bid in self._scrubber.blobs
-                          and not self._scrubber.blobs[bid].quarantined]
-                if not active or all(self._scrubber.blobs[bid].last_scrubbed is not None
-                                     for bid in active):
+                if not self._scrubber.has_pending_initial_scrub():
                     break
             self.scrub_tick()
         return self.scrub_status()["stats"]
@@ -1103,14 +1006,6 @@ class ResMgr:
     @_resmgr_locked
     def scrub_status(self) -> dict[str, Any]:
         return self._scrubber.status()
-
-    @_resmgr_locked
-    def _add_gc_bytes(self, size: int) -> None:
-        self._gc_bytes += int(size)
-
-    @_resmgr_locked
-    def _remove_gc_bytes(self, size: int) -> None:
-        self._gc_bytes = max(0, self._gc_bytes - int(size))
 
     # ------------------------------------------------------------------ #
     # GC mark-sweep (vol 6 §10)
@@ -1177,29 +1072,34 @@ class ResMgr:
             raise ValueError("KeyedObject obj_id values must be unique")
         caller_targets = tuple(objects)
         owned_objects = [replace(obj) for obj in caller_targets]
-        job = self._key_rotation.create_job(scope=scope, old_key=old_key,
-                                          new_key=new_key, objects=owned_objects, **kw)
-        self._key_rotation_compat_targets[job.job_id] = caller_targets
-        job.on_commit = lambda j: self._record("keyrotation.commit", trigger="commit",
-            inputs={"job_id": j.job_id, "scope": scope, "objects": len(j.objects)},
-            from_state=old_key, to_state=new_key, result="committed", reversible=True)
-        job.on_rollback = lambda j: self._record("keyrotation.rollback", trigger="rollback",
-            inputs={"job_id": j.job_id, "scope": scope, "reason": j.error},
-            from_state=new_key, to_state=old_key, result="rolled_back", reversible=True)
+        job_id = self._key_rotation.submit_job(scope=scope, old_key=old_key,
+                                               new_key=new_key, objects=owned_objects, **kw)
+        self._key_rotation_compat_targets[job_id] = caller_targets
+        callbacks_set = self._key_rotation.set_callbacks(
+            job_id,
+            on_commit=lambda j: self._record("keyrotation.commit", trigger="commit",
+                inputs={"job_id": j.job_id, "scope": scope, "objects": len(j.objects)},
+                from_state=old_key, to_state=new_key, result="committed", reversible=True),
+            on_rollback=lambda j: self._record("keyrotation.rollback", trigger="rollback",
+                inputs={"job_id": j.job_id, "scope": scope, "reason": j.error},
+                from_state=new_key, to_state=old_key, result="rolled_back", reversible=True),
+        )
+        if not callbacks_set:
+            self._key_rotation_compat_targets.pop(job_id, None)
+            self._key_rotation.cancel(job_id)
+            return {"ok": False, "reason": "key rotation callback registration failed"}
         self._record("keyrotation.schedule", trigger="schedule", inputs={
-            "job_id": job.job_id, "scope": scope, "objects": len(objects),
+            "job_id": job_id, "scope": scope, "objects": len(objects),
         }, from_state=old_key, to_state=new_key, result="scheduled", reversible=True)
-        return {"ok": True, "job_id": job.job_id, "scope": scope,
+        return {"ok": True, "job_id": job_id, "scope": scope,
                 "objects": len(objects)}
 
     def _sync_key_rotation_compat_targets(self, job_id: str) -> None:
-        job = self._key_rotation.jobs.get(job_id)
-        if job is None or job.state.value not in {
-            "completed", "failed", "cancelled", "rolled_back"
-        }:
+        outcomes = self._key_rotation.terminal_object_results(job_id)
+        if outcomes is None:
             return
         targets = self._key_rotation_compat_targets.pop(job_id, ())
-        for target, owned in zip(targets, job.objects):
+        for target, owned in zip(targets, outcomes):
             target.key_id = owned.key_id
             target.rotated = owned.rotated
             target.rotated_bytes = owned.rotated_bytes
@@ -1218,25 +1118,26 @@ class ResMgr:
             raise ValueError("max_ticks must be a non-negative integer")
         terminal = {"completed", "failed", "cancelled", "rolled_back"}
         with self._lock:
-            if job_id not in self._key_rotation.jobs:
+            initial = self._key_rotation.status(job_id)
+            if not initial.get("ok"):
                 raise KeyError(job_id)
         for _ in range(max_ticks):
             with self._lock:
-                job = self._key_rotation.jobs.get(job_id)
-                if job is None:
+                state = self._key_rotation.status(job_id)
+                if not state.get("ok"):
                     raise KeyError(job_id)
-                if job.state.value in terminal:
+                if state["state"] in terminal:
                     self._sync_key_rotation_compat_targets(job_id)
-                    return job.state.value
+                    return state["state"]
                 self._key_rotation.tick()
                 for completed_id in self._key_rotation.list_jobs():
                     self._sync_key_rotation_compat_targets(completed_id)
         with self._lock:
-            job = self._key_rotation.jobs.get(job_id)
-            if job is None:
+            state = self._key_rotation.status(job_id)
+            if not state.get("ok"):
                 raise KeyError(job_id)
             self._sync_key_rotation_compat_targets(job_id)
-            return job.state.value
+            return state["state"]
 
     @_resmgr_locked
     def pause_key_rotation(self, job_id: str) -> bool:

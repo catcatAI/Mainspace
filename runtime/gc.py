@@ -14,6 +14,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from runtime.resmgr_contracts import AccountingAction, AccountingCommand, AccountingDomain, AccountingPort
+
 
 GC_DELAY_SECONDS = 7 * 86400.0
 
@@ -38,13 +40,15 @@ class GCManager:
                  add_used_fn: Optional[Any] = None,
                  remove_used_fn: Optional[Any] = None,
                  now_fn: Optional[Any] = None,
-                 accounting_operation_fn: Optional[Any] = None) -> None:
+                 accounting_operation_fn: Optional[Any] = None,
+                 accounting_port: Optional[AccountingPort] = None) -> None:
         self.capacity_bytes = int(capacity_bytes)
         self.decisions_path = decisions_path
         self.delay_seconds = float(delay_seconds)
         self.add_used_fn = add_used_fn
         self.remove_used_fn = remove_used_fn
         self.accounting_operation_fn = accounting_operation_fn
+        self.accounting_port = accounting_port
         self.now_fn = now_fn or (lambda: time.time())
         self.blobs: dict[str, GCBlob] = {}
         self.roots: dict[str, set[str]] = {}   # root_id -> set of blob_ids
@@ -64,7 +68,17 @@ class GCManager:
             return {"ok": False, "reason": "blob_id reused with different size"}
         if size < 0:
             return {"ok": False, "reason": "negative size"}
-        if self.accounting_operation_fn is not None:
+        if self.accounting_port is not None:
+            try:
+                result = self.accounting_port.execute(AccountingCommand(
+                    operation_id=f"gc:{blob_id}:reserve", action=AccountingAction.APPLY_DELTA,
+                    amount_bytes=int(size), domain=AccountingDomain.GC,
+                ))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": f"GC accounting reserve failed: {exc}"}
+            if not result.ok:
+                return {"ok": False, "reason": f"GC accounting reserve failed: {result.reason or result.error_code}"}
+        elif self.accounting_operation_fn is not None:
             try:
                 self.accounting_operation_fn(f"gc:{blob_id}:reserve", int(size))
             except Exception as exc:  # noqa: BLE001
@@ -84,18 +98,30 @@ class GCManager:
         # only for blobs never tracked; prefer sweep+collect
         if blob_id in self.blobs:
             b = self.blobs[blob_id]
-            if self.accounting_operation_fn is not None:
+            already_credited = blob_id in self.candidates
+            if not already_credited and self.accounting_port is not None:
+                try:
+                    result = self.accounting_port.execute(AccountingCommand(
+                        operation_id=f"gc:{blob_id}:release", action=AccountingAction.APPLY_DELTA,
+                        amount_bytes=-int(b.size), domain=AccountingDomain.GC,
+                    ))
+                except Exception:  # noqa: BLE001
+                    return False
+                if not result.ok:
+                    return False
+            elif not already_credited and self.accounting_operation_fn is not None:
                 try:
                     self.accounting_operation_fn(f"gc:{blob_id}:release", -int(b.size))
                 except Exception:  # noqa: BLE001
                     return False
-            elif self.remove_used_fn is not None:
+            elif not already_credited and self.remove_used_fn is not None:
                 try:
                     self.remove_used_fn(b.size)
                 except Exception:  # noqa: BLE001
                     return False
-            self.operation_journal.append(f"gc:{blob_id}:release", "delta", -int(b.size),
-                                          from_state="blob_tracked", to_state="blob_unregistered")
+            if not already_credited:
+                self.operation_journal.append(f"gc:{blob_id}:release", "delta", -int(b.size),
+                                              from_state="blob_tracked", to_state="blob_unregistered")
             del self.blobs[blob_id]
             self.candidates.pop(blob_id, None)
             return True
@@ -186,7 +212,17 @@ class GCManager:
             if bid in self.candidates:
                 continue
             # unreachable -> candidate, credit capacity immediately
-            if self.accounting_operation_fn is not None:
+            if self.accounting_port is not None:
+                try:
+                    result = self.accounting_port.execute(AccountingCommand(
+                        operation_id=f"gc:{bid}:release", action=AccountingAction.APPLY_DELTA,
+                        amount_bytes=-int(blob.size), domain=AccountingDomain.GC,
+                    ))
+                except Exception:  # noqa: BLE001
+                    continue
+                if not result.ok:
+                    continue
+            elif self.accounting_operation_fn is not None:
                 try:
                     self.accounting_operation_fn(f"gc:{bid}:release", -int(blob.size))
                 except Exception:  # noqa: BLE001
@@ -255,6 +291,12 @@ class GCManager:
             out.append({"blob_id": bid, "size": c.size, "candidate_at": c.candidate_at,
                         "collectible_at": c.candidate_at + self.delay_seconds})
         return out
+
+    def operation_events(self):
+        return self.operation_journal.events()
+
+    def operation_observations(self):
+        return self.operation_journal.observations()
 
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool) -> None:

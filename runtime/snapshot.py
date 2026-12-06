@@ -14,6 +14,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from runtime.resmgr_contracts import AccountingAction, AccountingCommand, AccountingDomain, AccountingPort
+
 
 RETENTION_MANUAL = "manual"
 RETENTION_AUTO = "auto"
@@ -37,12 +39,14 @@ class SnapshotStore:
     def __init__(self, *, capacity_bytes: int, decisions_path: Any = None,
                  add_used_fn: Optional[Any] = None,
                  remove_used_fn: Optional[Any] = None,
-                 accounting_operation_fn: Optional[Any] = None) -> None:
+                 accounting_operation_fn: Optional[Any] = None,
+                 accounting_port: Optional[AccountingPort] = None) -> None:
         self.capacity_bytes = int(capacity_bytes)
         self.decisions_path = decisions_path
         self.add_used_fn = add_used_fn
         self.remove_used_fn = remove_used_fn
         self.accounting_operation_fn = accounting_operation_fn
+        self.accounting_port = accounting_port
         self.snapshots: dict[str, Snapshot] = {}
         self._order: list[str] = []
         self._create_operations: dict[str, tuple[tuple[Any, ...], str]] = {}
@@ -77,7 +81,19 @@ class SnapshotStore:
         # A caller may supply operation_id to retry an ambiguous create.
         accounting_id = operation_id or f"snapshot:{sid}:reserve"
         # deduct potential cost up front (enters U)
-        if self.accounting_operation_fn is not None:
+        if self.accounting_port is not None:
+            try:
+                result = self.accounting_port.execute(AccountingCommand(
+                    operation_id=accounting_id, action=AccountingAction.APPLY_DELTA,
+                    amount_bytes=int(cost_bytes), domain=AccountingDomain.SNAPSHOT,
+                ))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": f"snapshot accounting reserve failed: {exc}",
+                        "operation_id": accounting_id}
+            if not result.ok:
+                return {"ok": False, "reason": f"snapshot accounting reserve failed: {result.reason or result.error_code}",
+                        "operation_id": accounting_id}
+        elif self.accounting_operation_fn is not None:
             try:
                 self.accounting_operation_fn(accounting_id, int(cost_bytes))
             except Exception as exc:  # noqa: BLE001
@@ -124,7 +140,19 @@ class SnapshotStore:
             return {"ok": False, "reason": "unknown snapshot"}
         # manual snapshots: caller confirms; auto can be pruned
         accounting_id = f"snapshot:{snapshot_id}:release"
-        if self.accounting_operation_fn is not None:
+        if self.accounting_port is not None:
+            try:
+                result = self.accounting_port.execute(AccountingCommand(
+                    operation_id=accounting_id, action=AccountingAction.APPLY_DELTA,
+                    amount_bytes=-int(snap.cost_bytes), domain=AccountingDomain.SNAPSHOT,
+                ))
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "reason": f"snapshot accounting release failed: {exc}",
+                        "operation_id": accounting_id}
+            if not result.ok:
+                return {"ok": False, "reason": f"snapshot accounting release failed: {result.reason or result.error_code}",
+                        "operation_id": accounting_id}
+        elif self.accounting_operation_fn is not None:
             try:
                 self.accounting_operation_fn(accounting_id, -int(snap.cost_bytes))
             except Exception as exc:  # noqa: BLE001
@@ -197,6 +225,12 @@ class SnapshotStore:
 
     def get(self, snapshot_id: str) -> Optional[Snapshot]:
         return self.snapshots.get(snapshot_id)
+
+    def operation_events(self):
+        return self.operation_journal.events()
+
+    def operation_observations(self):
+        return self.operation_journal.observations()
 
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool) -> None:

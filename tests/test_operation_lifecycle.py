@@ -206,3 +206,50 @@ def test_resmgr_exposes_read_only_operation_reconciliation_entrypoint():
                                   ObservationState.APPLIED)
     ])
     assert matched.consistent
+
+
+def test_payload_identity_binds_reservation_and_compensation_links():
+    ledger = OperationLifecycleLedger()
+    first_identity = ("reserve", "reservation", 64, "update:v1", None, None, None)
+    ledger.apply_once(
+        "update:v1:reserve", "reservation", "reserve", 64, lambda: None,
+        payload_identity=first_identity,
+    )
+    assert ledger.apply_once(
+        "update:v1:reserve", "reservation", "reserve", 64, lambda: None,
+        payload_identity=first_identity,
+    ) is False
+    different_reservation = ("reserve", "reservation", 64, "update:v2", None, None, None)
+    with pytest.raises(ValueError, match="different payload"):
+        ledger.apply_once(
+            "update:v1:reserve", "reservation", "reserve", 64, lambda: None,
+            payload_identity=different_reservation,
+        )
+
+
+def test_ambiguous_applying_operation_cannot_be_compensated_blindly():
+    ledger = OperationLifecycleLedger()
+    with pytest.raises(RuntimeError):
+        ledger.apply_once(
+            "update:v2:commit", "update_committed", "apply_delta", 8,
+            lambda: (_ for _ in ()).throw(RuntimeError("uncertain effect")),
+            payload_identity=("apply_delta", "update_committed", 8, None, None, None, None),
+        )
+    with pytest.raises(RuntimeError, match="cannot compensate"):
+        ledger.require_compensation("update:v2:commit", "update:v2:rollback", allow_applying=False)
+
+
+def test_payload_identity_survives_compensation_state_transitions():
+    ledger = OperationLifecycleLedger()
+    identity = ("apply_delta", "update_committed", 20, None, None, None, None)
+    ledger.apply_once("update:v3:commit", "update_committed", "apply_delta", 20,
+                      lambda: None, payload_identity=identity)
+    ledger.require_compensation("update:v3:commit", "update:v3:rollback")
+    ledger.begin_compensation("update:v3:commit")
+    ledger.apply_once("update:v3:rollback", "update_committed", "compensate", -20,
+                      lambda: None,
+                      payload_identity=("compensate", "update_committed", -20, None,
+                                        "update:v3:commit", None, None))
+    ledger.finish_compensation("update:v3:commit")
+    assert ledger.get("update:v3:commit").payload_identity == identity
+    assert ledger.get("update:v3:rollback").state == OperationState.APPLIED

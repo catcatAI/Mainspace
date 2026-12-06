@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 
 class OperationState(str, Enum):
@@ -30,6 +30,7 @@ class OperationRecord:
     state: OperationState
     compensation_operation_id: Optional[str] = None
     error: Optional[str] = None
+    payload_identity: Optional[tuple[Any, ...]] = None
 
 
 class OperationLifecycleLedger:
@@ -45,12 +46,15 @@ class OperationLifecycleLedger:
         return tuple(self._records.values())
 
     def apply_once(self, operation_id: str, domain: str, action: str,
-                   amount: int, effect: Callable[[], None]) -> bool:
+                   amount: int, effect: Callable[[], None], *,
+                   payload_identity: tuple[Any, ...] | None = None) -> bool:
         self._validate(operation_id, domain, action, amount)
         prior = self._records.get(operation_id)
-        identity = (domain, action, amount)
+        identity = payload_identity if payload_identity is not None else (domain, action, amount)
         if prior is not None:
-            if (prior.domain, prior.action, prior.amount) != identity:
+            prior_identity = (prior.payload_identity if prior.payload_identity is not None
+                              else (prior.domain, prior.action, prior.amount))
+            if prior_identity != identity:
                 raise ValueError("operation_id reused with different payload")
             if prior.state == OperationState.APPLIED:
                 return False
@@ -59,19 +63,22 @@ class OperationLifecycleLedger:
         # its outcome may be ambiguous; retain the operation and fail closed
         # rather than blindly executing a potentially duplicated side effect.
         self._records[operation_id] = OperationRecord(
-            operation_id, domain, action, amount, OperationState.APPLYING)
+            operation_id, domain, action, amount, OperationState.APPLYING,
+            payload_identity=payload_identity)
         try:
             effect()
         except Exception as exc:
             self._records[operation_id] = OperationRecord(
                 operation_id, domain, action, amount, OperationState.APPLYING,
-                error=str(exc))
+                error=str(exc), payload_identity=payload_identity)
             raise
         self._records[operation_id] = OperationRecord(
-            operation_id, domain, action, amount, OperationState.APPLIED)
+            operation_id, domain, action, amount, OperationState.APPLIED,
+            payload_identity=payload_identity)
         return True
 
-    def require_compensation(self, operation_id: str, compensation_operation_id: str) -> OperationRecord:
+    def require_compensation(self, operation_id: str, compensation_operation_id: str, *,
+                             allow_applying: bool = True) -> OperationRecord:
         prior = self._require(operation_id)
         if not compensation_operation_id:
             raise ValueError("compensation operation_id must be non-empty")
@@ -79,13 +86,17 @@ class OperationLifecycleLedger:
             raise ValueError("compensation operation_id mismatch")
         if prior.state == OperationState.COMPENSATED:
             return prior
-        if prior.state not in (OperationState.APPLYING, OperationState.APPLIED,
-                               OperationState.COMPENSATION_REQUIRED,
-                               OperationState.COMPENSATING):
+        allowed_states = [OperationState.APPLIED,
+                          OperationState.COMPENSATION_REQUIRED,
+                          OperationState.COMPENSATING]
+        if allow_applying:
+            allowed_states.append(OperationState.APPLYING)
+        if prior.state not in tuple(allowed_states):
             raise RuntimeError(f"cannot compensate operation in state {prior.state.value}")
         record = OperationRecord(prior.operation_id, prior.domain, prior.action,
                                  prior.amount, OperationState.COMPENSATION_REQUIRED,
-                                 compensation_operation_id)
+                                 compensation_operation_id,
+                                 payload_identity=prior.payload_identity)
         self._records[operation_id] = record
         return record
 
@@ -97,7 +108,8 @@ class OperationLifecycleLedger:
             raise RuntimeError(f"cannot begin compensation in state {prior.state.value}")
         record = OperationRecord(prior.operation_id, prior.domain, prior.action,
                                  prior.amount, OperationState.COMPENSATING,
-                                 prior.compensation_operation_id)
+                                 prior.compensation_operation_id,
+                                 payload_identity=prior.payload_identity)
         self._records[operation_id] = record
         return record
 
@@ -109,7 +121,8 @@ class OperationLifecycleLedger:
             raise RuntimeError(f"cannot finish compensation in state {prior.state.value}")
         record = OperationRecord(prior.operation_id, prior.domain, prior.action,
                                  prior.amount, OperationState.COMPENSATED,
-                                 prior.compensation_operation_id)
+                                 prior.compensation_operation_id,
+                                 payload_identity=prior.payload_identity)
         self._records[operation_id] = record
         return record
 
@@ -119,7 +132,8 @@ class OperationLifecycleLedger:
             raise RuntimeError(f"cannot fail compensation in state {prior.state.value}")
         record = OperationRecord(prior.operation_id, prior.domain, prior.action,
                                  prior.amount, OperationState.COMPENSATION_REQUIRED,
-                                 prior.compensation_operation_id, str(error))
+                                 prior.compensation_operation_id, str(error),
+                                 payload_identity=prior.payload_identity)
         self._records[operation_id] = record
         return record
 

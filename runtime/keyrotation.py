@@ -79,17 +79,99 @@ class RotationJob:
             self.total_bytes = sum(o.size for o in self.objects)
 
 
+class KeyRotationCapacityError(RuntimeError):
+    """Raised before publication when active or retained job capacity is full."""
+
+
+_TERMINAL_STATES = frozenset((
+    RotationState.COMPLETED, RotationState.FAILED,
+    RotationState.CANCELLED, RotationState.ROLLED_BACK,
+))
+
+
 class KeyRotationManager:
     def __init__(self, *, decisions_path: Any = None,
-                 default_bytes_per_tick: int = 4096) -> None:
+                 default_bytes_per_tick: int = 4096,
+                 decision_sink: Any = None,
+                 max_active_jobs: int = 16,
+                 max_retained_jobs: int = 1024,
+                 max_active_payload_bytes: int = 256 * 1024 * 1024,
+                 max_retained_objects: int = 65536,
+                 max_objects_per_job: int = 4096) -> None:
+        from runtime.resmgr_evidence import JsonlDecisionSink
         self.decisions_path = decisions_path
+        self.decision_sink = decision_sink or JsonlDecisionSink(decisions_path)
         self.default_bytes_per_tick = default_bytes_per_tick
+        if isinstance(max_active_jobs, bool) or not isinstance(max_active_jobs, int) or max_active_jobs <= 0:
+            raise ValueError("max_active_jobs must be a positive integer")
+        if isinstance(max_retained_jobs, bool) or not isinstance(max_retained_jobs, int) or max_retained_jobs <= 0:
+            raise ValueError("max_retained_jobs must be a positive integer")
+        if max_active_jobs > max_retained_jobs:
+            raise ValueError("max_active_jobs cannot exceed max_retained_jobs")
+        for name, value in (("max_active_payload_bytes", max_active_payload_bytes),
+                            ("max_retained_objects", max_retained_objects),
+                            ("max_objects_per_job", max_objects_per_job)):
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(f"{name} must be a positive integer")
+        if max_objects_per_job > max_retained_objects:
+            raise ValueError("max_objects_per_job cannot exceed max_retained_objects")
+        self.max_active_jobs = max_active_jobs
+        self.max_retained_jobs = max_retained_jobs
+        self.max_active_payload_bytes = max_active_payload_bytes
+        self.max_retained_objects = max_retained_objects
+        self.max_objects_per_job = max_objects_per_job
         self.jobs: dict[str, RotationJob] = {}
         self._order: list[str] = []
+        self._terminal_results: dict[str, tuple[KeyedObjectResult, ...]] = {}
+
+    def _is_terminal(self, job: RotationJob) -> bool:
+        return job.state in _TERMINAL_STATES
+
+    def _active_count(self) -> int:
+        return sum(not self._is_terminal(job) for job in self.jobs.values())
+
+    def _active_payload_bytes(self) -> int:
+        return sum(len(obj.data) for job in self.jobs.values()
+                   if not self._is_terminal(job) for obj in job.objects)
+
+    def _retained_object_count(self) -> int:
+        return sum(len(job.objects) for job in self.jobs.values())
+
+    def capacity(self) -> dict[str, int]:
+        active = self._active_count()
+        payload = self._active_payload_bytes()
+        retained_objects = self._retained_object_count()
+        return {
+            "active": active,
+            "max_active": self.max_active_jobs,
+            "retained": len(self.jobs),
+            "max_retained": self.max_retained_jobs,
+            "active_payload_bytes": payload,
+            "max_active_payload_bytes": self.max_active_payload_bytes,
+            "retained_objects": retained_objects,
+            "max_retained_objects": self.max_retained_objects,
+            "available_active": max(0, self.max_active_jobs - active),
+            "available_retained": max(0, self.max_retained_jobs - len(self.jobs)),
+            "available_active_payload_bytes": max(0, self.max_active_payload_bytes - payload),
+            "available_retained_objects": max(0, self.max_retained_objects - retained_objects),
+        }
 
     def submit(self, job: RotationJob) -> str:
         if job.job_id in self.jobs:
             raise ValueError(f"duplicate job_id: {job.job_id}")
+        # Admission is checked before either index is mutated. No terminal history
+        # is evicted implicitly; callers must explicitly acknowledge it.
+        if len(job.objects) > self.max_objects_per_job:
+            raise KeyRotationCapacityError("per-job object limit exceeded")
+        if len(self.jobs) >= self.max_retained_jobs:
+            raise KeyRotationCapacityError("retained key-rotation history is full; acknowledge terminal jobs first")
+        if self._retained_object_count() + len(job.objects) > self.max_retained_objects:
+            raise KeyRotationCapacityError("retained key-rotation object history is full; acknowledge terminal jobs first")
+        if self._active_count() >= self.max_active_jobs:
+            raise KeyRotationCapacityError("active key-rotation job capacity is full")
+        incoming_payload = sum(len(obj.data) for obj in job.objects)
+        if self._active_payload_bytes() + incoming_payload > self.max_active_payload_bytes:
+            raise KeyRotationCapacityError("active key-rotation payload byte capacity is full")
         if job.bytes_per_tick <= 0:
             job.bytes_per_tick = self.default_bytes_per_tick
         self.jobs[job.job_id] = job
@@ -150,6 +232,7 @@ class KeyRotationManager:
                              RotationState.CANCELLED):
             self._rollback(job, reason="cancelled")
             job.state = RotationState.CANCELLED
+            self._release_terminal_payload(job)
         return True
 
     # ---- ticking ----
@@ -237,7 +320,37 @@ class KeyRotationManager:
             if job.state == RotationState.RUNNING and not all(o.rotated for o in job.objects):
                 if jid not in progressed:
                     progressed.append(jid)
+        # Snapshot detached outcomes before releasing manager-owned payload bytes.
+        for job in self.jobs.values():
+            if self._is_terminal(job):
+                self._release_terminal_payload(job)
         return progressed
+
+    def _release_terminal_payload(self, job: RotationJob) -> None:
+        if job.job_id not in self._terminal_results:
+            self._terminal_results[job.job_id] = tuple(KeyedObjectResult(
+                obj_id=obj.obj_id, key_id=obj.key_id, rotated=obj.rotated,
+                rotated_bytes=obj.rotated_bytes, verified=obj.verified,
+            ) for obj in job.objects)
+        for obj in job.objects:
+            obj.data = b""
+        # Terminal callbacks are no longer executable and may retain coordinator
+        # closures or external objects; release them with the payload.
+        job.on_commit = None
+        job.on_rollback = None
+
+    def acknowledge_terminal(self, job_id: str) -> bool:
+        """Explicitly forget a terminal job after its caller has archived/acknowledged it."""
+        job = self.jobs.get(job_id)
+        if job is None or not self._is_terminal(job):
+            return False
+        self.jobs.pop(job_id, None)
+        self._terminal_results.pop(job_id, None)
+        try:
+            self._order.remove(job_id)
+        except ValueError:
+            pass
+        return True
 
     def _rollback(self, job: RotationJob, reason: str = "") -> None:
         job.rolled_back = True
@@ -288,36 +401,19 @@ class KeyRotationManager:
     def terminal_object_results(self, job_id: str) -> Optional[tuple[KeyedObjectResult, ...]]:
         """Return detached object outcomes only after the job reaches a terminal state."""
         job = self.jobs.get(job_id)
-        if job is None or job.state not in (
-            RotationState.COMPLETED, RotationState.FAILED,
-            RotationState.CANCELLED, RotationState.ROLLED_BACK,
-        ):
+        if job is None or not self._is_terminal(job):
             return None
-        return tuple(KeyedObjectResult(
-            obj_id=obj.obj_id, key_id=obj.key_id, rotated=obj.rotated,
-            rotated_bytes=obj.rotated_bytes, verified=obj.verified,
-        ) for obj in job.objects)
+        self._release_terminal_payload(job)
+        return self._terminal_results[job_id]
 
     def list_jobs(self) -> list[str]:
         return list(self._order)
 
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool) -> None:
-        if self.decisions_path is None:
-            return
-        try:
-            from runtime.diag import decision_record
-            decision_record(
-                self.decisions_path,
-                actor="keyrotation",
-                rule=rule,
-                trigger=trigger,
-                from_state=from_state,
-                to_state=to_state,
-                inputs=inputs,
-                result=result,
-                reversible=reversible,
-                policy_id="PO_RESOURCE",
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        from runtime.resmgr_evidence import append_decision_record
+        self.last_decision_append = append_decision_record(
+            self.decision_sink, actor="keyrotation", rule=rule, trigger=trigger,
+            from_state=from_state, to_state=to_state, inputs=inputs,
+            result=result, reversible=reversible, policy_id="PO_RESOURCE",
+        )

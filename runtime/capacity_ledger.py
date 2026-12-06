@@ -196,6 +196,22 @@ class CapacityLedger:
         self._objects[object_id] = replace(current, tier=tier)
         return True
 
+    def transfer_object_to_reserved(self, record: ObjectPlacementRecord) -> bool:
+        """Move an exact non-regenerable object record from U toward Quarantine R."""
+        current = self._objects.get(record.object_id)
+        if current != record or current is None:
+            return False
+        del self._objects[record.object_id]
+        return True
+
+    def transfer_object_to_used(self, record: ObjectPlacementRecord) -> bool:
+        """Restore an exact Quarantine record from R to U without overwriting."""
+        current = self._objects.get(record.object_id)
+        if current is not None:
+            return False
+        self._objects[record.object_id] = record
+        return True
+
     def remove_object(self, object_id: str) -> ObjectPlacementRecord | None:
         return self._objects.pop(object_id, None)
 

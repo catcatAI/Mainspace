@@ -55,8 +55,11 @@ class Scrubber:
                  repair_fn: Optional[Callable[[str, str], bool]] = None,
                  repair_stage_fn: Optional[Callable[[ScrubBlob, ScrubBlob], Optional[RepairProposal]]] = None,
                  isolate_fn: Optional[Callable[[str], None]] = None,
-                 signal_fn: Optional[Callable[[str, str, int], None]] = None) -> None:
+                 signal_fn: Optional[Callable[[str, str, int], None]] = None,
+                 decision_sink: Any = None) -> None:
+        from runtime.resmgr_evidence import JsonlDecisionSink
         self.decisions_path = decisions_path
+        self.decision_sink = decision_sink or JsonlDecisionSink(decisions_path)
         self.rate_per_tick = max(1, int(rate_per_tick))
         self.now_fn = now_fn or time.time
         self.repair_fn = repair_fn
@@ -286,21 +289,9 @@ class Scrubber:
 
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool) -> None:
-        if self.decisions_path is None:
-            return
-        try:
-            from runtime.diag import decision_record
-            decision_record(
-                self.decisions_path,
-                actor="scrub",
-                rule=rule,
-                trigger=trigger,
-                from_state=from_state,
-                to_state=to_state,
-                inputs=inputs,
-                result=result,
-                reversible=reversible,
-                policy_id="PO_RESOURCE",
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        from runtime.resmgr_evidence import append_decision_record
+        self.last_decision_append = append_decision_record(
+            self.decision_sink, actor="scrub", rule=rule, trigger=trigger,
+            from_state=from_state, to_state=to_state, inputs=inputs,
+            result=result, reversible=reversible, policy_id="PO_RESOURCE",
+        )

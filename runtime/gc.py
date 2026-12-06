@@ -25,6 +25,9 @@ class GCBlob:
     blob_id: str
     size: int
     roots: set[str] = field(default_factory=set)
+    accounted: bool = True
+    quarantine_owned: bool = False
+    reclaim_authorized: bool = False
 
 
 @dataclass
@@ -32,6 +35,7 @@ class GCCandidate:
     blob_id: str
     size: int
     candidate_at: float
+    accounting_released: bool = True
 
 
 class GCManager:
@@ -41,9 +45,12 @@ class GCManager:
                  remove_used_fn: Optional[Any] = None,
                  now_fn: Optional[Any] = None,
                  accounting_operation_fn: Optional[Any] = None,
-                 accounting_port: Optional[AccountingPort] = None) -> None:
+                 accounting_port: Optional[AccountingPort] = None,
+                 decision_sink: Any = None) -> None:
+        from runtime.resmgr_evidence import JsonlDecisionSink
         self.capacity_bytes = int(capacity_bytes)
         self.decisions_path = decisions_path
+        self.decision_sink = decision_sink or JsonlDecisionSink(decisions_path)
         self.delay_seconds = float(delay_seconds)
         self.add_used_fn = add_used_fn
         self.remove_used_fn = remove_used_fn
@@ -62,6 +69,8 @@ class GCManager:
     def register_blob(self, *, blob_id: str, size: int) -> dict[str, Any]:
         if blob_id in self.blobs:
             existing = self.blobs[blob_id]
+            if blob_id in self.candidates:
+                return {"ok": False, "reason": "blob is already a reclaim candidate"}
             if existing.size == int(size):
                 return {"ok": True, "blob_id": blob_id, "size": existing.size,
                         "idempotent_replay": True}
@@ -91,15 +100,130 @@ class GCManager:
         self.operation_journal.append(f"gc:{blob_id}:reserve", "delta", int(size),
                                       from_state="absent", to_state="blob_reserved")
         # Publish the blob only after parent accounting accepts its cost.
-        self.blobs[blob_id] = GCBlob(blob_id=blob_id, size=int(size))
+        existing_roots = {root_id for root_id, bids in self.roots.items()
+                          if blob_id in bids}
+        self.blobs[blob_id] = GCBlob(blob_id=blob_id, size=int(size),
+                                     roots=existing_roots)
         return {"ok": True, "blob_id": blob_id, "size": size}
+
+    def register_quarantine_blob(self, *, blob_id: str, size: int) -> dict[str, Any]:
+        """Register a reference-tracked blob whose capacity remains owned by R.
+
+        New quarantine blobs are deliberately not charged to GC/U a second
+        time. Existing GC blobs keep their original accounting ownership.
+        """
+        if not isinstance(blob_id, str) or not blob_id or isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            return {"ok": False, "reason": "invalid quarantine blob identity/size"}
+        existing = self.blobs.get(blob_id)
+        if existing is not None:
+            if existing.size != size:
+                return {"ok": False, "reason": "GC blob size mismatch"}
+            if blob_id in self.candidates:
+                return {"ok": False, "reason": "GC blob is already a reclaim candidate"}
+            prior_quarantine_owned = existing.quarantine_owned
+            prior_reclaim_authorized = existing.reclaim_authorized
+            existing.quarantine_owned = True
+            existing.reclaim_authorized = False
+            return {"ok": True, "blob_id": blob_id, "size": size,
+                    "created": False, "accounted": existing.accounted,
+                    "prior_quarantine_owned": prior_quarantine_owned,
+                    "prior_reclaim_authorized": prior_reclaim_authorized}
+        existing_roots = {root_id for root_id, bids in self.roots.items()
+                          if blob_id in bids}
+        self.blobs[blob_id] = GCBlob(blob_id=blob_id, size=size,
+                                     roots=existing_roots, accounted=False,
+                                     quarantine_owned=True)
+        return {"ok": True, "blob_id": blob_id, "size": size,
+                "created": True, "accounted": False,
+                "prior_quarantine_owned": False, "prior_reclaim_authorized": False}
+
+    def blob_snapshot(self, blob_id: str) -> dict[str, Any] | None:
+        blob = self.blobs.get(blob_id)
+        if blob is None:
+            return None
+        candidate = self.candidates.get(blob_id)
+        return {"blob_id": blob.blob_id, "size": blob.size,
+                "roots": tuple(sorted(blob.roots)), "accounted": blob.accounted,
+                "quarantine_owned": blob.quarantine_owned,
+                "reclaim_authorized": blob.reclaim_authorized,
+                "candidate": candidate is not None,
+                "candidate_ready": candidate is not None and candidate.accounting_released}
+
+    def root_snapshot(self, root_id: str) -> tuple[str, ...] | None:
+        roots = self.roots.get(root_id)
+        return None if roots is None else tuple(sorted(roots))
+
+    def rollback_quarantine_registration(self, *, blob_id: str, root_id: str,
+                                         root_created: bool, blob_created: bool,
+                                         prior_quarantine_owned: bool = False,
+                                         prior_reclaim_authorized: bool = False) -> None:
+        """Undo only registrations created by a failed U→R publication."""
+        if root_created and root_id in self.roots:
+            self.roots.pop(root_id, None)
+            for blob in self.blobs.values():
+                blob.roots.discard(root_id)
+        blob = self.blobs.get(blob_id)
+        if blob_created:
+            if (blob is not None and not blob.accounted and not blob.roots
+                    and blob_id not in self.candidates):
+                self.blobs.pop(blob_id, None)
+        elif blob is not None:
+            blob.quarantine_owned = prior_quarantine_owned
+            blob.reclaim_authorized = prior_reclaim_authorized
+
+    def release_quarantine_root(self, *, root_id: str, blob_id: str) -> dict[str, Any]:
+        """Authorize reclaim only when this is the final known reference root."""
+        blob = self.blobs.get(blob_id)
+        roots = self.roots.get(root_id)
+        if blob is None or roots is None or blob_id not in roots:
+            return {"ok": False, "state": "unresolved", "reason": "Quarantine root/blob missing"}
+        if not blob.quarantine_owned:
+            return {"ok": False, "state": "unresolved", "reason": "blob is not Quarantine-owned"}
+        other_roots = set(blob.roots) - {root_id}
+        if other_roots:
+            return {"ok": True, "state": "referenced", "roots": tuple(sorted(other_roots))}
+        blob.reclaim_authorized = True
+        try:
+            removed = self.remove_root(root_id)
+            if not removed.get("ok") and root_id in self.roots:
+                blob.reclaim_authorized = False
+                return {"ok": False, "state": "unresolved", "reason": "root removal failed"}
+        except Exception:
+            if root_id in self.roots:
+                blob.reclaim_authorized = False
+                raise
+        candidate = self.candidates.get(blob_id)
+        if candidate is not None and candidate.accounting_released and root_id not in self.roots:
+            return {"ok": True, "state": "candidate", "candidate_id": blob_id}
+        if root_id not in self.roots and candidate is not None:
+            return {"ok": False, "state": "unresolved",
+                    "reason": "candidate accounting outcome is unresolved"}
+        if root_id not in self.roots:
+            # No candidate means the accounting/sweep stage did not complete.
+            # Re-establish the root before returning an unresolved result.
+            blob.reclaim_authorized = False
+            self.add_root(root_id, [blob_id])
+        else:
+            blob.reclaim_authorized = False
+        return {"ok": False, "state": "unresolved", "reason": "GC candidate not published"}
+
+    def complete_quarantine_restore(self, blob_id: str) -> bool:
+        blob = self.blobs.get(blob_id)
+        if blob is None or blob_id in self.candidates:
+            return False
+        blob.quarantine_owned = False
+        blob.reclaim_authorized = False
+        return True
 
     def unregister_blob(self, blob_id: str) -> bool:
         # only for blobs never tracked; prefer sweep+collect
         if blob_id in self.blobs:
             b = self.blobs[blob_id]
-            already_credited = blob_id in self.candidates
-            if not already_credited and self.accounting_port is not None:
+            candidate = self.candidates.get(blob_id)
+            if candidate is not None and not candidate.accounting_released:
+                return False
+            already_credited = candidate is not None
+            if not already_credited and b.accounted and self.accounting_port is not None:
                 try:
                     result = self.accounting_port.execute(AccountingCommand(
                         operation_id=f"gc:{blob_id}:release", action=AccountingAction.APPLY_DELTA,
@@ -109,17 +233,17 @@ class GCManager:
                     return False
                 if not result.ok:
                     return False
-            elif not already_credited and self.accounting_operation_fn is not None:
+            elif not already_credited and b.accounted and self.accounting_operation_fn is not None:
                 try:
                     self.accounting_operation_fn(f"gc:{blob_id}:release", -int(b.size))
                 except Exception:  # noqa: BLE001
                     return False
-            elif not already_credited and self.remove_used_fn is not None:
+            elif not already_credited and b.accounted and self.remove_used_fn is not None:
                 try:
                     self.remove_used_fn(b.size)
                 except Exception:  # noqa: BLE001
                     return False
-            if not already_credited:
+            if not already_credited and b.accounted:
                 self.operation_journal.append(f"gc:{blob_id}:release", "delta", -int(b.size),
                                               from_state="blob_tracked", to_state="blob_unregistered")
             del self.blobs[blob_id]
@@ -131,7 +255,10 @@ class GCManager:
     def add_root(self, root_id: str, blob_ids: Optional[list[str]] = None) -> dict[str, Any]:
         if root_id in self.roots:
             return {"ok": False, "reason": "root already exists"}
-        self.roots[root_id] = set(blob_ids or [])
+        requested = set(blob_ids or [])
+        if any(bid in self.candidates for bid in requested):
+            return {"ok": False, "reason": "cannot root a reclaim candidate"}
+        self.roots[root_id] = requested
         # track blob->root membership
         for bid in self.roots[root_id]:
             if bid in self.blobs:
@@ -160,6 +287,8 @@ class GCManager:
             return {"ok": False, "reason": "unknown root"}
         if blob_id not in self.blobs:
             return {"ok": False, "reason": "unknown blob"}
+        if blob_id in self.candidates:
+            return {"ok": False, "reason": "cannot root a reclaim candidate"}
         self.roots[root_id].add(blob_id)
         self.blobs[blob_id].roots.add(root_id)
         return {"ok": True}
@@ -209,39 +338,41 @@ class GCManager:
         for bid, blob in list(self.blobs.items()):
             if bid in self._reachable:
                 continue
+            if blob.quarantine_owned and not blob.reclaim_authorized:
+                continue
             if bid in self.candidates:
                 continue
-            # unreachable -> candidate, credit capacity immediately
-            if self.accounting_port is not None:
+
+            # Publish a candidate before any accounting release. If the
+            # accounting response is ambiguous, the candidate remains pending
+            # and callers must keep Quarantine R charged.
+            candidate = GCCandidate(blob_id=bid, size=blob.size,
+                                    candidate_at=now,
+                                    accounting_released=not blob.accounted)
+            self.candidates[bid] = candidate
+            if blob.accounted:
                 try:
-                    result = self.accounting_port.execute(AccountingCommand(
-                        operation_id=f"gc:{bid}:release", action=AccountingAction.APPLY_DELTA,
-                        amount_bytes=-int(blob.size), domain=AccountingDomain.GC,
-                    ))
-                except Exception:  # noqa: BLE001
+                    if self.accounting_port is not None:
+                        result = self.accounting_port.execute(AccountingCommand(
+                            operation_id=f"gc:{bid}:release", action=AccountingAction.APPLY_DELTA,
+                            amount_bytes=-int(blob.size), domain=AccountingDomain.GC,
+                        ))
+                        if not result.ok:
+                            continue
+                    elif self.accounting_operation_fn is not None:
+                        self.accounting_operation_fn(f"gc:{bid}:release", -int(blob.size))
+                    elif self.remove_used_fn is not None:
+                        self.remove_used_fn(blob.size)
+                    self.operation_journal.append(f"gc:{bid}:release", "delta", -int(blob.size),
+                                                  from_state="blob_tracked", to_state="reclaim_candidate")
+                    candidate.accounting_released = True
+                except Exception:  # noqa: BLE001 — retain pending candidate; never re-run ambiguous release
                     continue
-                if not result.ok:
-                    continue
-            elif self.accounting_operation_fn is not None:
-                try:
-                    self.accounting_operation_fn(f"gc:{bid}:release", -int(blob.size))
-                except Exception:  # noqa: BLE001
-                    continue
-            elif self.remove_used_fn is not None:
-                try:
-                    self.remove_used_fn(blob.size)
-                except Exception:  # noqa: BLE001
-                    # Do not publish a reclaim candidate when its capacity
-                    # credit was rejected by the parent ledger.
-                    continue
-            self.operation_journal.append(f"gc:{bid}:release", "delta", -int(blob.size),
-                                          from_state="blob_tracked", to_state="reclaim_candidate")
-            cand = GCCandidate(blob_id=bid, size=blob.size, candidate_at=now)
-            self.candidates[bid] = cand
             newly_swept.append(bid)
             self.stats["swept"] += 1
             self._record("gc.sweep", trigger="sweep", inputs={
                 "blob_id": bid, "size": blob.size,
+                "accounting_released": candidate.accounting_released,
             }, from_state="reachable", to_state="candidate", result="swept",
                 reversible=False)
         return newly_swept
@@ -251,7 +382,7 @@ class GCManager:
         now = now if now is not None else self.now_fn()
         collected: list[str] = []
         for bid, cand in list(self.candidates.items()):
-            if now >= cand.candidate_at + self.delay_seconds:
+            if cand.accounting_released and now >= cand.candidate_at + self.delay_seconds:
                 # Physical collection is a separate historical lifecycle event;
                 # it does not alter the earlier capacity-accounting operation.
                 self.operation_journal.append(f"gc:{bid}:collect:{int(cand.candidate_at)}", "collect",
@@ -289,7 +420,8 @@ class GCManager:
         out = []
         for bid, c in self.candidates.items():
             out.append({"blob_id": bid, "size": c.size, "candidate_at": c.candidate_at,
-                        "collectible_at": c.candidate_at + self.delay_seconds})
+                        "collectible_at": c.candidate_at + self.delay_seconds,
+                        "accounting_released": c.accounting_released})
         return out
 
     def operation_events(self):
@@ -300,21 +432,9 @@ class GCManager:
 
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool) -> None:
-        if self.decisions_path is None:
-            return
-        try:
-            from runtime.diag import decision_record
-            decision_record(
-                self.decisions_path,
-                actor="gc",
-                rule=rule,
-                trigger=trigger,
-                from_state=from_state,
-                to_state=to_state,
-                inputs=inputs,
-                result=result,
-                reversible=reversible,
-                policy_id="PO_RESOURCE",
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        from runtime.resmgr_evidence import append_decision_record
+        self.last_decision_append = append_decision_record(
+            self.decision_sink, actor="gc", rule=rule, trigger=trigger,
+            from_state=from_state, to_state=to_state, inputs=inputs,
+            result=result, reversible=reversible, policy_id="PO_RESOURCE",
+        )

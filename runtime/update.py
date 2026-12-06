@@ -55,8 +55,11 @@ class UpdateManager:
                  rollback_commit_fn: Optional[Callable[[int], None]] = None,
                  accounting_operation_fn: Optional[Callable[[str, str, int], None]] = None,
                  retain_generations: int = 3,
-                 accounting_port: Optional[AccountingPort] = None) -> None:
+                 accounting_port: Optional[AccountingPort] = None,
+                 decision_sink: Any = None) -> None:
+        from runtime.resmgr_evidence import JsonlDecisionSink
         self.decisions_path = decisions_path
+        self.decision_sink = decision_sink or JsonlDecisionSink(decisions_path)
         self.reserve_fn = reserve_fn
         self.release_fn = release_fn
         self.commit_fn = commit_fn
@@ -476,21 +479,9 @@ class UpdateManager:
 
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool) -> None:
-        if self.decisions_path is None:
-            return
-        try:
-            from runtime.diag import decision_record
-            decision_record(
-                self.decisions_path,
-                actor="update",
-                rule=rule,
-                trigger=trigger,
-                from_state=from_state,
-                to_state=to_state,
-                inputs=inputs,
-                result=result,
-                reversible=reversible,
-                policy_id="PO_RESOURCE",
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        from runtime.resmgr_evidence import append_decision_record
+        self.last_decision_append = append_decision_record(
+            self.decision_sink, actor="update", rule=rule, trigger=trigger,
+            from_state=from_state, to_state=to_state, inputs=inputs,
+            result=result, reversible=reversible, policy_id="PO_RESOURCE",
+        )

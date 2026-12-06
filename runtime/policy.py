@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from runtime.diag import decision_record
+from runtime.resmgr_evidence import JsonlDecisionSink, append_decision_record
 
 
 def _policy_locked(method):
@@ -36,9 +36,11 @@ class PolicyReply:
 
 
 class PolicyModule:
-    def __init__(self, decisions_path: Path | None = None) -> None:
+    def __init__(self, decisions_path: Path | None = None, *, decision_sink: Any = None) -> None:
         self._lock = threading.RLock()
         self.decisions_path = decisions_path
+        self.decision_sink = decision_sink or JsonlDecisionSink(decisions_path)
+        self.last_decision_append = None
         self._trusted_exec: set[str] = set()
         self._denied_exec: set[str] = set()
 
@@ -144,20 +146,9 @@ class PolicyModule:
         return reply
 
     def _record(self, point: str, reply: PolicyReply, inputs: dict[str, Any]) -> None:
-        if self.decisions_path is None:
-            return
-        try:
-            decision_record(
-                self.decisions_path,
-                actor="policy.module",
-                rule=reply.policy_id,
-                trigger=point,
-                from_state="query",
-                to_state=reply.decision,
-                inputs=inputs,
-                result=reply.decision,
-                reversible=(reply.decision != "DENY"),
-                policy_id=reply.policy_id,
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        self.last_decision_append = append_decision_record(
+            self.decision_sink, actor="policy.module", rule=reply.policy_id,
+            trigger=point, from_state="query", to_state=reply.decision,
+            inputs=inputs, result=reply.decision,
+            reversible=(reply.decision != "DENY"), policy_id=reply.policy_id,
+        )

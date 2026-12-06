@@ -17,6 +17,7 @@ from runtime.session import SessionManager
 from runtime.policy import PolicyModule
 from runtime.metrics import MetricsCollector
 from runtime.resmgr import ResMgr
+from runtime.resmgr_evidence import JsonlDecisionSink, append_decision_record
 from runtime.broker.power import PowerAdapter
 from runtime.mainspace import Mainspace
 from runtime.wire.host import WireHost
@@ -30,9 +31,10 @@ class Supervisor:
     def __init__(self, root: Path | None = None, socket_path: str | None = None) -> None:
         self.paths = paths(root)
         self.state = RuntimeState.OFFLINE
+        self._decision_sink = JsonlDecisionSink(self.paths["decisions"])
         self.session_mgr = SessionManager()
-        self.policy = PolicyModule(self.paths["decisions"])
-        self.resmgr = ResMgr(self.paths["root"])
+        self.policy = PolicyModule(self.paths["decisions"], decision_sink=self._decision_sink)
+        self.resmgr = ResMgr(self.paths["root"], decision_sink=self._decision_sink)
         self.power = PowerAdapter()
         self.mainspace = Mainspace(policy=self.policy)
         # wire metrics collector (vol 14 §1.1)
@@ -46,7 +48,7 @@ class Supervisor:
 
     def _reset_runtime_generation(self) -> None:
         """Create fresh in-process Mainspace/Policy/Metrics ownership after clean drain."""
-        self.policy = PolicyModule(self.paths["decisions"])
+        self.policy = PolicyModule(self.paths["decisions"], decision_sink=getattr(self, "_decision_sink", None))
         self.mainspace = Mainspace(policy=self.policy)
         self.metrics = MetricsCollector(sticky_cache=self.mainspace.sticky)
         self.mainspace.metrics = self.metrics
@@ -96,16 +98,10 @@ class Supervisor:
             return False
         from_state = self.state.value
         self.state = dst
-        decision_record(
-            self.paths["decisions"],
-            actor="runtime.supervisor",
-            rule=rule,
-            trigger=trigger,
-            from_state=from_state,
-            to_state=dst.value,
-            inputs=inputs,
-            result=result,
-            reversible=reversible,
+        self.last_decision_append = append_decision_record(
+            self._decision_sink, actor="runtime.supervisor", rule=rule,
+            trigger=trigger, from_state=from_state, to_state=dst.value,
+            inputs=inputs, result=result, reversible=reversible,
             policy_id="PO_LIFECYCLE",
         )
         self._persist_status()

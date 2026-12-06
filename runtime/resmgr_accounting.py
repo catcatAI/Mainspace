@@ -8,7 +8,9 @@ from __future__ import annotations
 from typing import Callable
 
 from runtime.capacity_ledger import CapacityLedger, CapacityLedgerError
-from runtime.operation_lifecycle import OperationLifecycleLedger, OperationState
+from runtime.operation_lifecycle import (
+    EvidenceCapacityError, OperationLifecycleLedger, OperationState,
+)
 from runtime.resmgr_contracts import (
     AccountingAction, AccountingCommand, AccountingDomain, AccountingErrorCode,
     AccountingPort, AccountingReceipt, AccountingReceiptState, AccountingResult,
@@ -20,18 +22,20 @@ R_CAP_RATIO = 0.12
 class ResMgrAccountingPort(AccountingPort):
     def __init__(self, ledger: CapacityLedger,
                  lifecycle: OperationLifecycleLedger,
-                 quarantine_bytes_provider: Callable[[], int]) -> None:
+                 quarantine_bytes_provider: Callable[[], int],
+                 transfer_effect: Callable[[AccountingCommand], None] | None = None) -> None:
         self._ledger = ledger
         self._lifecycle = lifecycle
         self._quarantine_bytes_provider = quarantine_bytes_provider
+        self._transfer_effect = transfer_effect
 
     def execute(self, command: AccountingCommand) -> AccountingResult:
         if not isinstance(command, AccountingCommand):
             return AccountingResult(False, error_code=AccountingErrorCode.INVALID_COMMAND,
                                     reason="command must be AccountingCommand")
         try:
-            if command.action is AccountingAction.TRANSFER:
-                raise ValueError("TRANSFER is reserved for the Quarantine orchestration slice")
+            if command.action is AccountingAction.TRANSFER and self._transfer_effect is None:
+                raise ValueError("TRANSFER requires a Quarantine orchestration effect")
             if command.action is AccountingAction.COMPENSATE:
                 return self._compensate(command)
             effect = self._effect(command)
@@ -64,6 +68,10 @@ class ResMgrAccountingPort(AccountingPort):
                 return "snapshot", "compensate"
             if command.domain is AccountingDomain.GC:
                 return "gc", "compensate"
+        if command.action is AccountingAction.TRANSFER:
+            assert command.source_bucket is not None and command.target_bucket is not None
+            return ("quarantine",
+                    f"{command.source_bucket.value}_to_{command.target_bucket.value}")
         if command.action is AccountingAction.APPLY_DELTA:
             if command.domain is AccountingDomain.UPDATE_COMMITTED:
                 return "update", "commit"
@@ -90,6 +98,10 @@ class ResMgrAccountingPort(AccountingPort):
                         "UNKNOWN_RESERVATION", "reservation missing or amount mismatch"
                     )
             return release
+        if command.action is AccountingAction.TRANSFER:
+            if self._transfer_effect is None:
+                raise ValueError("TRANSFER requires a Quarantine orchestration effect")
+            return lambda: self._transfer_effect(command)
         if command.action in (AccountingAction.APPLY_DELTA, AccountingAction.COMPENSATE):
             return lambda: self._ledger.apply_accounting_delta(
                 command.domain.value, command.amount_bytes
@@ -140,6 +152,10 @@ class ResMgrAccountingPort(AccountingPort):
             raise RuntimeError("compensated original has no matching compensation evidence")
 
         if not already_compensated:
+            if prior_compensation is None:
+                # Reserve the compensation evidence slot before changing the
+                # original operation's lifecycle state.
+                self._lifecycle.ensure_capacity("compensation")
             self._lifecycle.require_compensation(
                 command.related_operation_id, command.operation_id,
                 allow_applying=False,
@@ -152,6 +168,7 @@ class ResMgrAccountingPort(AccountingPort):
                 command.operation_id, lifecycle_domain, lifecycle_action,
                 abs(command.amount_bytes), self._effect(command),
                 payload_identity=command.payload_identity,
+                evidence_class="compensation",
             )
         except Exception as exc:
             if not already_compensated:
@@ -172,10 +189,14 @@ class ResMgrAccountingPort(AccountingPort):
             domain=command.domain, amount_bytes=command.amount_bytes,
             state=state, reservation_id=command.reservation_id,
             related_operation_id=command.related_operation_id,
+            object_id=command.object_id, quarantine_item_id=command.quarantine_item_id,
+            source_bucket=command.source_bucket, target_bucket=command.target_bucket,
         )
 
     @staticmethod
     def _error_code(exc: Exception) -> AccountingErrorCode:
+        if isinstance(exc, EvidenceCapacityError):
+            return AccountingErrorCode.EVIDENCE_CAPACITY
         if isinstance(exc, CapacityLedgerError):
             return {
                 "FROZEN": AccountingErrorCode.FROZEN,

@@ -15,6 +15,11 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Optional
 
+from runtime.resmgr_evidence import (
+    AppendReceipt, AppendStatus, DecisionRecord, EventRecord,
+    JsonlDecisionSink, JsonlEventStore,
+)
+
 
 class EventType(str, Enum):
     NEEDS_DECISION = "needs_decision"
@@ -43,10 +48,19 @@ class Event:
 class EventManager:
     def __init__(self, *, decisions_path: Any = None,
                  events_path: Any = None,
-                 now_fn: Optional[Any] = None) -> None:
+                 now_fn: Optional[Any] = None,
+                 decision_sink: Any = None, event_store: Any = None,
+                 max_events: int = 2048) -> None:
         self.decisions_path = decisions_path
         self.events_path = events_path
         self.now_fn = now_fn or (lambda: time.time())
+        if isinstance(max_events, bool) or not isinstance(max_events, int) or max_events < 1:
+            raise ValueError("max_events must be a positive integer")
+        self.max_events = max_events
+        self.decision_sink = decision_sink or JsonlDecisionSink(decisions_path)
+        self.event_store = event_store or JsonlEventStore(events_path)
+        self.last_event_append = AppendReceipt(AppendStatus.NOT_CONFIGURED)
+        self.last_decision_append = AppendReceipt(AppendStatus.NOT_CONFIGURED)
         self.events: dict[str, Event] = {}
         self._order: list[str] = []
         # dedup index: dedup_key -> event_id
@@ -76,6 +90,9 @@ class EventManager:
             if ev is not None and (now - ev.created_at) <= DEDUP_WINDOW_SECONDS:
                 return {"ok": True, "event_id": existing_id, "deduped": True,
                         "created_at": ev.created_at}
+        if len(self.events) >= self.max_events:
+            return {"ok": False, "reason": "event evidence capacity reached; prune acknowledged events",
+                    "event_id": None, "deduped": False, "persistence": "rejected"}
         eid = f"evt-{uuid.uuid4().hex[:8]}"
         ev = Event(event_id=eid, event_type=et, title=title, detail=detail,
                    dedup_key=dk, created_at=now,
@@ -84,11 +101,22 @@ class EventManager:
         self.events[eid] = ev
         self._order.append(eid)
         self._dedup[dk] = eid
-        self._append_path(ev)
+        try:
+            self.last_event_append = self.event_store.append(EventRecord(
+                event_id=eid, event_type=et.value, title=title, detail=detail,
+                dedup_key=dk, created_at=now, decision_refs=tuple(ev.decision_refs),
+            ))
+        except Exception as exc:  # in-memory event publication remains observable
+            self.last_event_append = AppendReceipt(
+                AppendStatus.FAILED, eid, f"{type(exc).__name__}: {exc}")
         self._record("event.emit", trigger="emit", inputs={
             "event_id": eid, "type": et.value, "title": title, "dedup_key": dk,
         }, from_state="none", to_state="emitted", result="emitted", reversible=True)
-        return {"ok": True, "event_id": eid, "deduped": False, "created_at": now}
+        return {"ok": True, "event_id": eid, "deduped": False, "created_at": now,
+                "persistence": self.last_event_append.status.value,
+                "persistence_error": self.last_event_append.error,
+                "decision_persistence": self.last_decision_append.status.value,
+                "decision_persistence_error": self.last_decision_append.error}
 
     def acknowledge(self, event_id: str, now: Optional[float] = None) -> dict[str, Any]:
         ev = self.events.get(event_id)
@@ -102,7 +130,9 @@ class EventManager:
         self._record("event.ack", trigger="acknowledge", inputs={
             "event_id": event_id, "type": ev.event_type.value,
         }, from_state="emitted", to_state="acknowledged", result="ok", reversible=True)
-        return {"ok": True, "event_id": event_id, "acknowledged_at": now}
+        return {"ok": True, "event_id": event_id, "acknowledged_at": now,
+                "decision_persistence": self.last_decision_append.status.value,
+                "decision_persistence_error": self.last_decision_append.error}
 
     def list_events(self, *, acknowledged: Optional[bool] = None,
                     event_type: Optional[str] = None) -> list[dict[str, Any]]:
@@ -144,42 +174,14 @@ class EventManager:
                 removed.append(eid)
         return removed
 
-    def _append_path(self, ev: Event) -> None:
-        if self.events_path is None:
-            return
-        try:
-            p = self.events_path
-            p.parent.mkdir(parents=True, exist_ok=True)
-            with p.open("a", encoding="utf-8") as f:
-                f.write(json.dumps({
-                    "event_id": ev.event_id,
-                    "type": ev.event_type.value,
-                    "title": ev.title,
-                    "detail": ev.detail,
-                    "dedup_key": ev.dedup_key,
-                    "created_at": ev.created_at,
-                    "decision_refs": ev.decision_refs,
-                }, ensure_ascii=False) + "\n")
-        except Exception:  # noqa: BLE001
-            pass
-
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool) -> None:
-        if self.decisions_path is None:
-            return
         try:
-            from runtime.diag import decision_record
-            decision_record(
-                self.decisions_path,
-                actor="events",
-                rule=rule,
-                trigger=trigger,
-                from_state=from_state,
-                to_state=to_state,
-                inputs=inputs,
-                result=result,
-                reversible=reversible,
-                policy_id="PO_RESOURCE",
-            )
-        except Exception:  # noqa: BLE001
-            pass
+            self.last_decision_append = self.decision_sink.append(DecisionRecord(
+                actor="events", rule=rule, trigger=trigger,
+                from_state=from_state, to_state=to_state, inputs=inputs,
+                result=result, reversible=reversible, policy_id="PO_RESOURCE",
+            ))
+        except Exception as exc:  # diagnostic append failure is explicitly observable
+            self.last_decision_append = AppendReceipt(
+                AppendStatus.FAILED, error=f"{type(exc).__name__}: {exc}")

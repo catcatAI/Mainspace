@@ -47,6 +47,7 @@ class AccountingErrorCode(str, Enum):
     OPERATION_ID_CONFLICT = "operation_id_conflict"
     OPERATION_NOT_REPLAYABLE = "operation_not_replayable"
     STALE_GENERATION = "stale_generation"
+    EVIDENCE_CAPACITY = "evidence_capacity"
 
 
 class AccountingReceiptState(str, Enum):
@@ -165,6 +166,13 @@ class AccountingCommand:
     related_operation_id: str | None = None
     source_bucket: CapacityBucket | None = None
     target_bucket: CapacityBucket | None = None
+    object_id: str | None = None
+    quarantine_item_id: str | None = None
+    object_record: ObjectPlacementRecord | None = None
+    transfer_reason: str = ""
+    transfer_owner: str = ""
+    transfer_ttl_days: int = 30
+    transfer_now: float | None = None
 
     @property
     def payload_identity(self) -> tuple[object, ...]:
@@ -173,6 +181,13 @@ class AccountingCommand:
             self.reservation_id, self.related_operation_id,
             self.source_bucket.value if self.source_bucket is not None else None,
             self.target_bucket.value if self.target_bucket is not None else None,
+            self.object_id, self.quarantine_item_id,
+            (self.object_record.object_id, self.object_record.size_bytes,
+             self.object_record.regenerable, self.object_record.intent,
+             self.object_record.tier, self.object_record.placement_rule)
+            if self.object_record is not None else None,
+            self.transfer_reason, self.transfer_owner, self.transfer_ttl_days,
+            self.transfer_now,
         )
 
     def __post_init__(self) -> None:
@@ -216,6 +231,15 @@ class AccountingCommand:
                 raise ValueError("TRANSFER cannot carry reservation_id")
             if self.related_operation_id == self.operation_id:
                 raise ValueError("transfer compensation must reference another operation")
+            if (self.source_bucket is CapacityBucket.USED
+                    and self.target_bucket is CapacityBucket.RESERVED
+                    and self.related_operation_id is not None):
+                raise ValueError("USED→RESERVED transfer cannot carry a compensation link")
+            if (self.source_bucket is CapacityBucket.RESERVED
+                    and self.target_bucket is CapacityBucket.USED
+                    and (not isinstance(self.related_operation_id, str)
+                         or not self.related_operation_id)):
+                raise ValueError("RESERVED→USED restore requires original transfer operation ID")
             if self.amount_bytes < 0:
                 raise ValueError("transfer amount must be non-negative")
             if self.source_bucket is None or self.target_bucket is None:
@@ -226,6 +250,29 @@ class AccountingCommand:
                 CapacityBucket.USED, CapacityBucket.RESERVED,
             }:
                 raise ValueError("only USED <-> RESERVED transfers are currently specified")
+            if not isinstance(self.object_id, str) or not self.object_id:
+                raise ValueError("TRANSFER requires object_id")
+            if not isinstance(self.quarantine_item_id, str) or not self.quarantine_item_id:
+                raise ValueError("TRANSFER requires quarantine_item_id")
+            if not isinstance(self.object_record, ObjectPlacementRecord):
+                raise TypeError("TRANSFER requires exact ObjectPlacementRecord")
+            if self.object_record.object_id != self.object_id:
+                raise ValueError("TRANSFER object_id does not match object_record")
+            if self.object_record.size_bytes != self.amount_bytes:
+                raise ValueError("TRANSFER amount must equal object record size")
+            if self.object_record.regenerable:
+                raise ValueError("only non-regenerable USED objects may enter Quarantine")
+            if not isinstance(self.transfer_reason, str) or not isinstance(self.transfer_owner, str):
+                raise TypeError("transfer reason and owner must be strings")
+            if isinstance(self.transfer_ttl_days, bool) or not isinstance(self.transfer_ttl_days, int):
+                raise TypeError("transfer_ttl_days must be an integer")
+            if self.transfer_ttl_days <= 0:
+                raise ValueError("transfer_ttl_days must be positive")
+            if self.transfer_now is not None:
+                if isinstance(self.transfer_now, bool) or not isinstance(self.transfer_now, (int, float)):
+                    raise TypeError("transfer_now must be numeric")
+                if not math.isfinite(float(self.transfer_now)):
+                    raise ValueError("transfer_now must be finite")
         if self.action is not AccountingAction.TRANSFER and (
             self.source_bucket is not None or self.target_bucket is not None
         ):
@@ -241,6 +288,10 @@ class AccountingReceipt:
     state: AccountingReceiptState
     reservation_id: str | None = None
     related_operation_id: str | None = None
+    object_id: str | None = None
+    quarantine_item_id: str | None = None
+    source_bucket: CapacityBucket | None = None
+    target_bucket: CapacityBucket | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.operation_id, str) or not self.operation_id:
@@ -256,6 +307,11 @@ class AccountingReceipt:
         if self.action in (AccountingAction.RESERVE, AccountingAction.RELEASE_RESERVATION):
             if not self.reservation_id:
                 raise ValueError("reservation receipt requires reservation_id")
+        if self.action is AccountingAction.TRANSFER:
+            if not self.object_id or not self.quarantine_item_id:
+                raise ValueError("transfer receipt requires object and quarantine item IDs")
+            if self.source_bucket is None or self.target_bucket is None:
+                raise ValueError("transfer receipt requires source and target buckets")
 
 
 @dataclass(frozen=True)

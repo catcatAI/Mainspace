@@ -40,9 +40,12 @@ class SnapshotStore:
                  add_used_fn: Optional[Any] = None,
                  remove_used_fn: Optional[Any] = None,
                  accounting_operation_fn: Optional[Any] = None,
-                 accounting_port: Optional[AccountingPort] = None) -> None:
+                 accounting_port: Optional[AccountingPort] = None,
+                 decision_sink: Any = None) -> None:
+        from runtime.resmgr_evidence import JsonlDecisionSink
         self.capacity_bytes = int(capacity_bytes)
         self.decisions_path = decisions_path
+        self.decision_sink = decision_sink or JsonlDecisionSink(decisions_path)
         self.add_used_fn = add_used_fn
         self.remove_used_fn = remove_used_fn
         self.accounting_operation_fn = accounting_operation_fn
@@ -234,21 +237,9 @@ class SnapshotStore:
 
     def _record(self, rule: str, *, trigger: str, inputs: dict[str, Any],
                 from_state: str, to_state: str, result: str, reversible: bool) -> None:
-        if self.decisions_path is None:
-            return
-        try:
-            from runtime.diag import decision_record
-            decision_record(
-                self.decisions_path,
-                actor="snapshot",
-                rule=rule,
-                trigger=trigger,
-                from_state=from_state,
-                to_state=to_state,
-                inputs=inputs,
-                result=result,
-                reversible=reversible,
-                policy_id="PO_RESOURCE",
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        from runtime.resmgr_evidence import append_decision_record
+        self.last_decision_append = append_decision_record(
+            self.decision_sink, actor="snapshot", rule=rule, trigger=trigger,
+            from_state=from_state, to_state=to_state, inputs=inputs,
+            result=result, reversible=reversible, policy_id="PO_RESOURCE",
+        )

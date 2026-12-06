@@ -17,6 +17,10 @@ from enum import Enum
 from typing import Any, Callable, Optional
 
 
+class MigrationCapacityError(RuntimeError):
+    """Admission rejected before a migration job is published."""
+
+
 class MigrationState(str, Enum):
     PENDING = "pending"
     RUNNING = "running"
@@ -86,28 +90,135 @@ class MigrationJob:
 class MigrationScheduler:
     def __init__(self, *, default_bytes_per_tick: int = 4096,
                  global_paused: bool = False,
-                 decisions_path: Any = None) -> None:
+                 decisions_path: Any = None,
+                 max_active_jobs: int = 16,
+                 max_retained_jobs: int = 1024,
+                 max_job_payload_bytes: int = 64 * 1024 * 1024,
+                 max_retained_payload_bytes: int = 512 * 1024 * 1024) -> None:
         self.default_bytes_per_tick = default_bytes_per_tick
         self.global_paused = global_paused
         self.decisions_path = decisions_path
+        self.max_active_jobs = self._positive_limit("max_active_jobs", max_active_jobs)
+        self.max_retained_jobs = self._positive_limit("max_retained_jobs", max_retained_jobs)
+        self.max_job_payload_bytes = self._positive_limit("max_job_payload_bytes", max_job_payload_bytes)
+        self.max_retained_payload_bytes = self._positive_limit(
+            "max_retained_payload_bytes", max_retained_payload_bytes)
         self.jobs: dict[str, MigrationJob] = {}
         self._order: list[str] = []
         self._next_generation = 1
         self._defer_callbacks = False
         self._pending_callbacks: list[dict[str, Any]] = []
+        self._inflight_callbacks: set[tuple[str, int, str, str]] = set()
+        self._payload_reservations: dict[str, int] = {}
+
+    @staticmethod
+    def _positive_limit(name: str, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+        return value
+
+    @staticmethod
+    def _terminal_states() -> tuple[MigrationState, ...]:
+        return (MigrationState.COMPLETED, MigrationState.FAILED,
+                MigrationState.CANCELLED, MigrationState.ROLLED_BACK)
+
+    @staticmethod
+    def _callback_token(action: dict[str, Any]) -> tuple[str, int, str, str]:
+        return (str(action["job_id"]), int(action["generation"]),
+                str(action["phase"]), str(action["operation_id"]))
+
+    def _active_count(self) -> int:
+        terminal = self._terminal_states()
+        return sum(1 for job in self.jobs.values() if job.state not in terminal)
+
+    def _release_payload(self, job: MigrationJob, *, release_callbacks: bool = True) -> None:
+        """Drop manager-owned payload references; this is not secure erasure."""
+        job.data = b""
+        job.dst.clear()
+        self._payload_reservations[job.job_id] = 0
+        if release_callbacks:
+            job.on_commit = None
+            job.on_rollback = None
+            job.on_commit_operation = None
+            job.on_rollback_operation = None
+            job.on_commit_finalize = None
+            job.on_rollback_finalize = None
+
+    def capacity(self) -> dict[str, int]:
+        """Return detached capacity counters; never exposes jobs or payloads."""
+        return {
+            "active_jobs": self._active_count(),
+            "max_active_jobs": self.max_active_jobs,
+            "retained_jobs": len(self.jobs),
+            "max_retained_jobs": self.max_retained_jobs,
+            "reserved_payload_bytes": sum(self._payload_reservations.values()),
+            "max_retained_payload_bytes": self.max_retained_payload_bytes,
+            "max_job_payload_bytes": self.max_job_payload_bytes,
+            "pending_callbacks": len(self._pending_callbacks),
+            "inflight_callbacks": len(self._inflight_callbacks),
+        }
+
+    def acknowledge_terminal(self, job_id: str) -> bool:
+        job = self.jobs.get(job_id)
+        if job is None or job.state not in self._terminal_states():
+            return False
+        if job.state == MigrationState.COMPLETED and job.recyclable_at is not None:
+            return False
+        if any(str(action["job_id"]) == job_id for action in self._pending_callbacks):
+            return False
+        if any(token[0] == job_id for token in self._inflight_callbacks):
+            return False
+        self._release_payload(job)
+        self.jobs.pop(job_id, None)
+        self._payload_reservations.pop(job_id, None)
+        try:
+            self._order.remove(job_id)
+        except ValueError:
+            pass
+        return True
 
     # ---- submission ----
     def submit(self, job: MigrationJob) -> str:
+        # Complete every validation/admission check before changing generation,
+        # jobs, order, callback queues or retained-payload accounting.
         if job.job_id in self.jobs:
             raise ValueError(f"duplicate job_id: {job.job_id}")
+        if not isinstance(job.data, bytes):
+            raise TypeError("migration data must be immutable bytes")
+        payload_bytes = len(job.data)
+        if isinstance(job.total_bytes, bool) or not isinstance(job.total_bytes, int) or job.total_bytes < 0:
+            raise ValueError("total_bytes must be a non-negative integer")
+        if job.total_bytes not in (0, payload_bytes):
+            raise ValueError("total_bytes must equal len(data)")
+        if isinstance(job.bytes_per_tick, bool) or not isinstance(job.bytes_per_tick, int):
+            raise ValueError("bytes_per_tick must be an integer")
+        if payload_bytes > self.max_job_payload_bytes:
+            raise MigrationCapacityError("per-job payload capacity exceeded")
+        if len(self.jobs) >= self.max_retained_jobs:
+            raise MigrationCapacityError("retained migration job capacity exhausted")
+        if self._active_count() >= self.max_active_jobs:
+            raise MigrationCapacityError("active migration job capacity exhausted")
+        reservation = payload_bytes * 3
+        retained_reservation = sum(self._payload_reservations.values())
+        if retained_reservation + reservation > self.max_retained_payload_bytes:
+            raise MigrationCapacityError("retained migration payload capacity exceeded")
+
+        if job.total_bytes == 0:
+            job.total_bytes = payload_bytes
+        if job.bytes_per_tick <= 0:
+            if (isinstance(self.default_bytes_per_tick, bool) or
+                    not isinstance(self.default_bytes_per_tick, int) or
+                    self.default_bytes_per_tick <= 0):
+                raise ValueError("default_bytes_per_tick must be a positive integer")
+        if job.bytes_per_tick <= 0:
+            job.bytes_per_tick = self.default_bytes_per_tick
         if not job.created_at:
             job.created_at = time.time()
         job.generation = self._next_generation
         self._next_generation += 1
-        if job.bytes_per_tick <= 0:
-            job.bytes_per_tick = self.default_bytes_per_tick
         self.jobs[job.job_id] = job
         self._order.append(job.job_id)
+        self._payload_reservations[job.job_id] = reservation
         return job.job_id
 
     def create_job(self, *, obj_id: str, from_tier: str, to_tier: str,
@@ -188,6 +299,7 @@ class MigrationScheduler:
                 self._defer_callbacks = False
             if rolled_back:
                 job.state = MigrationState.CANCELLED
+                self._release_payload(job)
             else:
                 job.rollback_pending_terminal = MigrationState.CANCELLED
         return True
@@ -224,6 +336,8 @@ class MigrationScheduler:
             if job.state == MigrationState.ROLLING_BACK:
                 if self._rollback(job, now, reason=job.rollback_reason or "rollback retry"):
                     job.state = job.rollback_pending_terminal or MigrationState.ROLLED_BACK
+                    if job.state != MigrationState.COMPLETED:
+                        self._release_payload(job)
                     progressed.append(jid)
                 continue
             # Rollback recovery is safety work and must continue even while
@@ -234,6 +348,7 @@ class MigrationScheduler:
                 if job.state not in (MigrationState.CANCELLED, MigrationState.ROLLED_BACK):
                     if self._rollback(job, now, reason="cancelled"):
                         job.state = MigrationState.CANCELLED
+                        self._release_payload(job)
                     progressed.append(jid)
                 continue
             if job.paused:
@@ -256,6 +371,7 @@ class MigrationScheduler:
                     # failure point reached
                     if self._rollback(job, now, reason="copy failure injected"):
                         job.state = MigrationState.FAILED
+                        self._release_payload(job)
                     else:
                         job.rollback_pending_terminal = MigrationState.FAILED
                     job.error = "injected copy failure"
@@ -276,6 +392,7 @@ class MigrationScheduler:
             if not job.verify_ok:
                 if self._rollback(job, now, reason="verification failed"):
                     job.state = MigrationState.FAILED
+                    self._release_payload(job)
                 else:
                     job.rollback_pending_terminal = MigrationState.FAILED
                 job.error = "verification failed"
@@ -285,6 +402,7 @@ class MigrationScheduler:
             if job.dst_hash != job.src_hash:
                 if self._rollback(job, now, reason="hash mismatch"):
                     job.state = MigrationState.FAILED
+                    self._release_payload(job)
                 else:
                     job.rollback_pending_terminal = MigrationState.FAILED
                 job.error = "hash mismatch"
@@ -310,6 +428,7 @@ class MigrationScheduler:
                 except Exception as e:  # noqa: BLE001
                     if self._rollback(job, now, reason=f"commit callback failed: {e}"):
                         job.state = MigrationState.FAILED
+                        self._release_payload(job)
                     else:
                         job.rollback_pending_terminal = MigrationState.FAILED
                     job.error = str(e)
@@ -328,45 +447,59 @@ class MigrationScheduler:
             return
         job.pending_callback_phase = phase
         job.pending_callback_operation_id = operation_id
+        # This method is called during the locked prepare phase. Capture both
+        # the detached callback snapshot and callback reference now; execute()
+        # must never re-read the live job outside the parent lock.
+        snapshot = deepcopy(job)
+        if phase == "commit":
+            callback = job.on_commit_operation or job.on_commit
+            callback_uses_operation_id = job.on_commit_operation is not None
+        else:
+            callback = job.on_rollback_operation or job.on_rollback
+            callback_uses_operation_id = job.on_rollback_operation is not None
         self._pending_callbacks.append({
             "job_id": job.job_id, "generation": job.generation,
             "phase": phase, "operation_id": operation_id, "now": now,
+            "snapshot": snapshot, "callback": callback,
+            "callback_uses_operation_id": callback_uses_operation_id,
         })
 
     def take_pending_callbacks(self) -> list[dict[str, Any]]:
         pending, self._pending_callbacks = self._pending_callbacks, []
+        for item in pending:
+            self._inflight_callbacks.add(self._callback_token(item))
         return [dict(item) for item in pending]
 
     def execute_callback(self, action: dict[str, Any]) -> Optional[str]:
-        """Run extension callback without scheduler/ResMgr locks held."""
-        job = self.jobs.get(str(action["job_id"]))
-        if job is None or job.generation != action["generation"]:
-            return "stale migration callback generation"
-        if (job.pending_callback_phase != action["phase"] or
-                job.pending_callback_operation_id != action["operation_id"]):
-            return "stale migration callback token"
-        # Never hand extension code the live mutable job. It receives a
-        # detached snapshot; authoritative state is changed only at finalize.
-        callback_job = deepcopy(job)
+        """Run only action-owned callback data; never inspect live scheduler state."""
+        callback = action.get("callback")
+        if callback is None:
+            return None
+        snapshot = action.get("snapshot")
+        if not isinstance(snapshot, MigrationJob):
+            return "missing detached migration callback snapshot"
         try:
-            if action["phase"] == "commit":
-                if job.on_commit_operation is not None:
-                    job.on_commit_operation(callback_job, action["operation_id"])
-                elif job.on_commit is not None:
-                    job.on_commit(callback_job)
-            elif action["phase"] == "rollback":
-                if job.on_rollback_operation is not None:
-                    job.on_rollback_operation(callback_job, action["operation_id"])
-                elif job.on_rollback is not None:
-                    job.on_rollback(callback_job)
+            if action.get("callback_uses_operation_id"):
+                callback(snapshot, action["operation_id"])
             else:
-                return "unknown migration callback phase"
+                callback(snapshot)
         except Exception as exc:  # noqa: BLE001
             return str(exc)
         return None
 
     def finalize_callback(self, action: dict[str, Any], error: Optional[str] = None) -> bool:
+        """Finalize and release the manager-owned detached callback snapshot."""
+        try:
+            return self._finalize_callback(action, error)
+        finally:
+            # The action is callback-scoped. A callback that retained its own
+            # snapshot reference is outside manager-owned memory accounting.
+            action["snapshot"] = None
+            action["callback"] = None
+
+    def _finalize_callback(self, action: dict[str, Any], error: Optional[str] = None) -> bool:
         """Publish callback result only if the exact job generation/token survives."""
+        self._inflight_callbacks.discard(self._callback_token(action))
         job = self.jobs.get(str(action["job_id"]))
         if job is None or job.generation != action["generation"]:
             return False
@@ -386,6 +519,7 @@ class MigrationScheduler:
                 try:
                     if self._rollback(job, now, reason="commit result became stale"):
                         job.state = job.rollback_pending_terminal or MigrationState.CANCELLED
+                        self._release_payload(job)
                     else:
                         job.rollback_pending_terminal = job.rollback_pending_terminal or MigrationState.CANCELLED
                 finally:
@@ -408,6 +542,7 @@ class MigrationScheduler:
             try:
                 if self._rollback(job, now, reason=f"commit callback failed: {error}"):
                     job.state = MigrationState.FAILED
+                    self._release_payload(job)
                 else:
                     job.rollback_pending_terminal = MigrationState.FAILED
             finally:
@@ -432,6 +567,7 @@ class MigrationScheduler:
                 job.recyclable_at = None
                 job.rollback_error = None
                 job.state = job.rollback_pending_terminal or MigrationState.ROLLED_BACK
+                self._release_payload(job)
                 return True
             job.rollback_error = error
             job.state = MigrationState.ROLLING_BACK
@@ -499,7 +635,8 @@ class MigrationScheduler:
         freed = []
         for job in self.recyclable_extents(now):
             freed.append(job.job_id)
-            job.recyclable_at = None  # mark collected
+            job.recyclable_at = None  # software marker collected; not physical I/O
+            self._release_payload(job)
         return freed
 
     # ---- status ----

@@ -22,8 +22,8 @@ class ChildLifecycleEvent:
 class ChildOperationJournal:
     """Append-only evidence retained independently of current child objects."""
     def __init__(self, domain: str) -> None:
-        if not domain:
-            raise ValueError("domain must be non-empty")
+        if not isinstance(domain, str) or not domain or len(domain) > 128:
+            raise ValueError("domain must be a non-empty bounded string")
         self.domain = domain
         self._events: list[ChildLifecycleEvent] = []
         self._latest: dict[str, ChildOperationObservation] = {}
@@ -32,8 +32,14 @@ class ChildOperationJournal:
     def append(self, operation_id: str, action: str, amount: int, *,
                from_state: str, to_state: str,
                related_operation_id: Optional[str] = None) -> ChildLifecycleEvent:
-        if not operation_id or not action or isinstance(amount, bool) or not isinstance(amount, int):
-            raise ValueError("invalid child operation evidence")
+        if (not isinstance(operation_id, str) or not operation_id or len(operation_id) > 256
+                or not isinstance(action, str) or not action or len(action) > 128
+                or isinstance(amount, bool) or not isinstance(amount, int)
+                or not isinstance(from_state, str) or len(from_state) > 128
+                or not isinstance(to_state, str) or len(to_state) > 128
+                or (related_operation_id is not None and
+                    (not isinstance(related_operation_id, str) or len(related_operation_id) > 256))):
+            raise ValueError("invalid or overlong child operation evidence")
         prior = self._by_id.get(operation_id)
         identity = (self.domain, action, amount, related_operation_id)
         if prior is not None:

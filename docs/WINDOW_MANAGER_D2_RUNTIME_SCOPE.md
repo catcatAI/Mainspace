@@ -1,8 +1,9 @@
 # WindowManager D2B — Bounded Software Runtime Scope
 
-**Gate:** W4.11-D2A  
-**Decision:** ACCEPTED — exact software-only implementation scope  
-**Implementation:** W4.11-D2B (NEXT after this gate)  
+**Gate:** W4.11-D2A
+**Decision:** ACCEPTED — exact software-only implementation scope
+**Implementation:** W4.11-D2B (ACCEPTED)
+**Next:** W4.11-D3E1 — FocusPolicy pure software owner
 **Runtime authorization:** limited to the exact allowlist below; no external owner/backend integration
 
 ## 1. Runtime purpose

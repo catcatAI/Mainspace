@@ -1,10 +1,10 @@
 # Workspace Service Architecture — W4.11-D3B1
 
-**Status:** ACCEPTED — bounded pure in-memory owner  
-**Implementation:** runtime/workspace_service.py  
-**Tests:** tests/test_workspace_service.py  
-**Scope authority:** docs/WORKSPACE_SERVICE_SCOPE.md  
-**Next:** W4.11-D3C1 — DisplayMapping provider pure software owner
+**Status:** ACCEPTED — bounded pure in-memory owner
+**Implementation:** runtime/workspace_service.py
+**Tests:** tests/test_workspace_service.py
+**Scope authority:** docs/WORKSPACE_SERVICE_SCOPE.md
+**Next:** W4.11-D3E1 — FocusPolicy pure software owner
 
 ## 1. Role
 

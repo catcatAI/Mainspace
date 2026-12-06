@@ -1,8 +1,9 @@
 # Shared Spatial Owner Contracts — W4.11-D3A0 Scope Review
 
-**Gate:** W4.11-D3A0  
-**Decision:** ACCEPTED — exact pure-software extraction scope  
-**Implementation:** W4.11-D3A1 (NEXT)  
+**Gate:** W4.11-D3A0
+**Decision:** ACCEPTED — exact pure-software extraction scope
+**Implementation:** W4.11-D3A1 (ACCEPTED)
+**Next:** W4.11-D3E1 — FocusPolicy pure software owner
 **External owner/runtime integration:** NOT AUTHORIZED by this slice
 
 ## 1. Purpose

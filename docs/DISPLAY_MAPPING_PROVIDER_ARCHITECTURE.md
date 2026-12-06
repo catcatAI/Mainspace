@@ -4,7 +4,7 @@
 **Implementation:** runtime/display_mapping.py
 **Tests:** tests/test_display_mapping.py
 **Scope authority:** docs/DISPLAY_MAPPING_PROVIDER_SCOPE.md
-**Next:** W4.11-D3D0 — Capability Policy owner scope review
+**Next:** W4.11-D3E1 — FocusPolicy pure software owner
 
 ## 1. Role
 

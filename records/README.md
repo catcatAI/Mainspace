@@ -1,1 +1,181 @@
-# Records — 實作與驗收紀錄\n\n此目錄保存可追溯的工程事實：變更範圍、檔案、測試命令、測試結果、已知限制、未完成風險與對應 commit。\n\n- `W4_10A_E_ACCESSIBILITY_AND_PRIVACY_ACCEPTANCE_2026-12-06.md` — W4.10a-E Accessibility & Privacy acceptance record。\n- `W4_10A_D_VISIBILITY_AND_MOTION_POLICY_2026-12-06.md` — W4.10a-D Visibility & Motion Policy acceptance record。\n\n## W4 Spatial Desktop\n\n- `W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`：W4.10a-A 靜態組成稽核；凍結 L0–L5、X 雙軸、Start Folder、附件交接與 OS/App 語意基線。\n- `W4_10A_A1_COORDINATE_SYSTEM_SURFACE_OWNERSHIP_2026-12-06.md`：W4.10a-A1 接受 SystemRail/SystemTray、通知 canonical owner/projections、logical coordinate/responsive semantics 與 component owner matrix；numeric geometry/runtime 仍 OPEN。\n- `W4_10A_B_STATE_AND_FOCUS_CONTRACT_2026-12-06.md`：W4.10a-B 接受正交狀態模型、focus arbitration/restoration、OS overlay/modal 與失效回退語意；IME/key bindings/runtime 仍 OPEN。\n- `W4_10A_C_COMPONENT_CONTRACTS_ACCEPTANCE_2026-12-06.md`：W4.10a-C 接受邏輯組件 owner、lifecycle、error/fallback、capability 與依賴方向；API/wire schema、quota、runtime 仍 OPEN。\n\n## 記錄規則\n\n- `W4_10_A5_CPU_THEME_PREVIEW_ACCEPTANCE_2026-12-06.md`：Theme CPU preview、對比 fixture、fake font metrics、版本切換與 PresentationSupervisor LKG/stale/backpressure 驗收。\n\n- `W4_10_A4_MOTION_AND_STATE_SEMANTICS_ACCEPTANCE_2026-12-06.md`：Reduced Motion 決策、九種非顏色狀態語意與純資料邊界驗收。\n\n- `W4_10_A3_THEME_TOKEN_ADAPTERS_ACCEPTANCE_2026-12-06.md`：Color/Typography/Geometry adapter 與 SceneGraph 純記憶體整合驗收。\n\n- `W4_10_A2_THEME_RESOLVER_ACCEPTANCE_2026-12-06.md`：Theme bounded JSON parser、semantic token validator、fallback graph 與 immutable snapshot 的 31 項純記憶體驗收及限制。\n\n- 計畫中的「預期」不能寫成「已完成」。\n- 每個測試結果要寫清楚測試範圍；聚焦測試不能冒充全套測試。\n- Mock、純函式、tmp_path 測試不能冒充 OS/kernel/device integration。\n- 每筆紀錄要對應工作包 ID 與實際程式檔案。\n- 不在此目錄保存未審核研究假說；研究請放 `research/`。\n\n- `G0_SUPERVISOR_BOUNDARY_CORRECTION_2026-12-05.md`：記錄 legacy OS Supervisor 與 Graph Application Supervisor 的模組路徑衝突及修正。\n- `G0_RESMGR_ACCOUNTING_CORRECTION_2026-12-05.md`：ResMgr 回呼、資源帳本缺陷重現、修正與拆分前置條件。\n- `G0_SUPERVISOR_LIFECYCLE_CORRECTION_2026-12-05.md`：Supervisor 鎖所有權修正與持久化/啟停生命週期審查。\n- `G0_MAINSPACE_OWNERSHIP_AUDIT_2026-12-05.md`：Mainspace Object/Handle/Gate 所有權與安全邊界盤點。\n- `B2_1_HANDLE_TABLE_CONTRACT_2026-12-05.md`：HandleTable 狀態正確性與不可變檢視 API。\n- `B2_2_NAMESPACE_OWNERSHIP_2026-12-05.md`：PER_JOB/PER_TENANT/PERSONA_PRIVATE/GLOBAL_RO 所有權與索引修正。\n- `B2_3_OBJECT_REFERENCE_LEDGER_2026-12-05.md`：跨 Job Object 引用帳本、逐 Handle 回收與 draining 基礎。\n- `B2_4_GATE_OPERATION_LEASES_2026-12-05.md`：唯一 HandleLease、Gate 方法契約、例外安全釋放與自動 drain reap。\n- `B2_5_JOB_DRAIN_BARRIER_2026-12-05.md`：Job ACTIVE/DRAINING/DESTROYED、限時排空與逾時 tombstone。\n- `B2_6_POLICY_GATE_ENFORCEMENT_2026-12-05.md`：Gate 方法 policy points、fail-closed 決策與可信 Job 身分。\n- `B2_7_SERVICE_FINALIZERS_MEM_ACCOUNTING_2026-12-05.md`：Object finalizer、MemService slot 生命週期與 ResMgr X 帳本整合。\n- `B2_7_SERVICE_FINALIZERS_ACCOUNTING_2026-12-05.md`：物件 finalizer、SHM 最後引用回收與 ResMgr X-ledger 對帳。\n- `B2_8_SYNCHRONIZATION_AND_RACE_TESTS_2026-12-05.md`：Mainspace、HandleTable、MemService、ResMgr 同步與併發測試；含 A 級測試邊界偏差紀錄。\n- `TEST_BOUNDARY_DEVIATION_2026-12-05.md`：記錄一次不應執行的真實 namespace 測試呼叫、觀察到的結果與後續測試隔離措施。\n- `B2_9_FS_OBJECT_OPEN_ROLLBACK_2026-12-05.md`：FS/Object OPEN 的 Handle grant 失敗回滾與截斷授權順序。\n- `B2_10_OBJECT_SERVICE_LEAST_PRIVILEGE_2026-12-05.md`：ObjectService 相容唯讀 OPEN、新版 rights-request OPEN 與型別權限上限。\n\n- `B2_11_CALLBACK_LOCK_BOUNDARY_2026-12-05.md`：ResMgr 使用者 verifier 鎖外執行、版本重驗證與自訂 copier 暫時拒絕。\n- `B2_12_FS_BOUNDED_IO_2026-12-05.md`：FS 單次 I/O、單檔、目錄與路徑上限。\n- `FS_C1_MOCK_BACKEND_2026-12-05.md`：純記憶體 MockFsBackend、FileDescription 與 DirectoryDescription。\n- `PRESENTATION_P3_FRAME_DEADLINE_2026-12-05.md`：Frame deadline、coalescing 與 priority-inversion 軟體模型。\n- `PRESENTATION_P4A_MULTI_RESOURCE_BUDGET_2026-12-05.md`：多資源預算與保留量分配模型。\n- `PRESENTATION_P4B_REPLAYABLE_DECISION_PIPELINE_2026-12-05.md`：synthetic/replay 資源決策管線與 bounded trace。\n- `PRESENTATION_P5_ASSET_SCHEMA_CAS_LICENSE_2026-12-05.md`：Asset manifest、bounded CAS loader 與 license provenance。\n- `PRESENTATION_P6A_CPU_GEOMETRY_RASTERIZER_2026-12-05.md`：CPU-only 幾何光柵化原型與限制。\n- `STORAGE_FABRIC_ARCHITECTURE_2026-12-05.md`：Storage Fabric 架構決策與 SF0 靜態盤點紀錄。\n- `PUBLIC_RELEASE_AUDIT_2026-12-05.md`：公開發布前稽核範圍、發現、修正與阻擋條件。\n\n- `W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md`：F3-C6 raw/chunk blob symlink 與 FIFO 四項測試的隔離 VM 執行、準備偏差、證據與限定驗收。\n- `W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md`：F6 persisted graph-catalog `/1` 有效 golden fixture 與 malformed root/shard 十項測試矩陣；等待獨立 VM 授權。\n\n- `W1_13_B1_F6_DISPOSABLE_VM_EXECUTION_2026-12-06.md`：F6 graph-catalog `/1` 有效 golden 與 malformed root/shard 十項測試的隔離 VM 執行、準備偏差、證據與限定驗收。\n\n- `W1_13_B1_IMPORTER_PUBLIC_COMPATIBILITY_REVIEW_2026-12-06.md`：B1 最終 importer/public export/private consumer/entrypoint 靜態相容性盤點與 23 項 pure acceptance。\n\n- `W1_13_B1_EXTRACT_01A_GRAPH_PACKAGE_FACADE_2026-12-06.md`：Graph package facade 機械式 bootstrap 的來源 byte identity、相容性與 23 項 pure acceptance。\n\n- `W1_13_B1_EXTRACT_01B_GRAPH_MODEL_TYPES_2026-12-06.md`：Graph identity/value/protocol declarations 抽離至 model.py 的 23 項 pure compatibility/golden acceptance。\n\n- `W1_13_B1_EXTRACT_01C_EXECUTION_PLAN_2026-12-06.md`：ExecutionPlan/deferred expansion 抽離至 plan.py 的 44 項 pure/in-memory acceptance。\n\n- `W1_13_B1_EXTRACT_01D_GRAPH_RUNTIME_2026-12-06.md`：NodeHandle/GraphRuntime 抽離至 runtime.py 的 44 項 pure/in-memory acceptance。\n\n- `W1_13_B1_EXTRACT_01E_APPLICATION_GRAPH_2026-12-06.md`：ApplicationGraph 抽離至 application_graph.py 的 44 項 pure/in-memory acceptance。\n\n- `W1_13_B1_EXTRACT_01F_RESOLVER_2026-12-06.md`：resolver algorithm 抽離至 resolver.py、保留 staticmethod wrapper 的 44 項 pure/in-memory acceptance。\n\n- `W1_13_B1_EXTRACT_01G_REMOVE_LEGACY_AGGREGATOR_2026-12-06.md`：移除 legacy aggregator、直接組裝 Graph package facade 的 44 項 pure/in-memory acceptance。\n- `W1_13_B1_EXTRACT_02_CATALOG_2026-12-06.md`：CASGraphCatalog 移入 `runtime/graph/catalog.py`、保留 `runtime.graph_store` 舊入口與私有 helpers 的 51 項純／記憶體驗收紀錄；filesystem integration 未重跑。\n\n- `W1_13_B1_EXTRACT_03_REGISTRY_2026-12-06.md`：ApplicationRegistry 抽離至 graph/registry.py、保留舊 facade 與 private serializer 的 44 項 pure/in-memory acceptance。\n\n- `W1_13_B1_EXTRACT_04_APPLICATION_SUPERVISOR_2026-12-06.md`：GraphApplicationSupervisor 移入 application_supervisor.py、保留舊 facade 的 acceptance。\n- `W1_13_B1_GRAPH_PACKAGE_ACCEPTANCE_2026-12-06.md`：W1.13-B1 Graph package 最終 layout、相容性、61 項 pure/in-memory acceptance 與 deferred risk disposition。\n\n- `B2_A0_MAINSPACE_GATE_OWNERSHIP_AUDIT_2026-12-06.md`：B1 後 Mainspace/Gate importer、ownership、lifecycle、resource/security 全面重審；100 項 pure tests 與四項記憶體重現，沒有 filesystem/L5/VM。\n\n- `B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`：Supervisor/Mainspace admission barrier、bounded drain、WireHost worker join、clean/unclean stop 與 fresh-generation restart 的 64 項 pure/fake acceptance。\n- `B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md`：trusted tenant/persona owner binding 與 MemService READ/WRITE range validation 的四項 exact pure acceptance。\n- `TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A1.md`：B2-A1 focused run 意外包含五項 tmp_path ResMgr tests 的透明偏差紀錄。\n\n- `B2_A3_1_WIRE_FRAME_SIZE_BOUND_2026-12-06.md`：Wire 1 MiB payload / 1,048,652-byte frame cap 與 oversized-prefix-before-body-read 的 36 項 pure/fake acceptance。\n\n- `B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`：Supervisor/Mainspace bounded drain、restart generation、WireHost worker join，以及後續 no-handle Gate/finalizer completion hardening 的 pure/fake acceptance。\n\n- `B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md`：trusted tenant/persona namespace ownership 與 MemService READ/WRITE 範圍驗證的四項 pure/in-memory acceptance。\n\n- `B2_A3_2_WIRE_CONNECTION_ADMISSION_2026-12-06.md`：WireHost active-worker cap、absolute frame-read deadline 與五項 pure/fake acceptance。\n- `B2_A3_3_PEER_IDENTITY_AND_SOCKET_ACCESS_2026-12-06.md`：SO_PEERCRED per-connection job、same-UID policy、socket parent/0600 access contract 與 51 項 pure/fake acceptance；real AF_UNIX VM gate 尚未執行。\n\n- `TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A3.md`：錯誤 AST 路徑導致空 node array、pytest 回退全專案 discovery 的重大偏差紀錄；實際測試 ID 不明，L5/filesystem 是否觸及不能排除。\n\n- `B2_A4_0_API_CONSUMER_COMPATIBILITY_AUDIT_2026-12-06.md`：Mainspace/Object/Handle/Sticky/job-lifecycle source/static consumer inventory、method/export compatibility baseline、service context/bypass callsites 與 A4.1–A4.5 遷移分類；未執行 runtime tests。\n\n- `B2_A4_1_IMMUTABLE_OBJECT_VIEWS_2026-12-06.md`：ObjectView/ObjectTraitsView、輸入資料防別名、FS/Mem explicit data API、fake FS cursor 與 44 項 pure/in-memory compatibility acceptance。\n\n- `B2_A4_2_HANDLE_ENTRY_CONTAINMENT_2026-12-06.md`：HandleTable owner-held `_lookup_entry`、detached legacy `lookup()` copy、mutation-isolation 與 52 項 pure/in-memory compatibility acceptance。\n\n- `B2_A4_3_SCOPED_SERVICE_CONTEXT_2026-12-06.md`：job-bound MainspaceServicePort、移除 Gate handler Mainspace escape/boolean policy bypass、immutable MainspaceObservation 與 73 項 pure/in-memory acceptance。\n\n- `B2_A4_4_JOB_SCOPED_STICKY_CACHE_2026-12-06.md`：job/HandleTable-scoped sticky keys, declared argument indexing, immutable cache/stats snapshots, scoped invalidation 與 80 項 pure/in-memory acceptance。\n\n- `B2_A4_5_BOUNDED_JOB_TOMBSTONES_2026-12-06.md`：per-generation permanent job-ID non-reuse、bounded ID/tombstone registries、drain-event waiter cleanup 與 89 項 pure/in-memory lifecycle acceptance。\n\n- `B2_A4_6_FINAL_COMPATIBILITY_REVIEW_2026-12-06.md`：A4.0–A4.5 final source/API/import/Gate ABI compatibility review; 100 selected pure/in-memory tests; B2-A4 closure.\n\n- `B3_1_ACCOUNTING_DOMAIN_CONTRACTS_2026-12-06.md`：C/U/R/P/X accounting domain freeze、typed AccountingPort/CapacityLedgerPort/HostCapacityProvider contracts、legacy gaps 與 8 項 pure contract tests。\n\n- `B3_2_CAPACITY_LEDGER_EXTRACTION_2026-12-06.md`：C/U/R/P/X CapacityLedger extraction、legacy/identified reservation separation、ResMgr facade parity 與 104 項 pure/in-memory regression。\n\n- `B3_3_TYPED_ACCOUNTING_PORT_2026-12-06.md`：Update/Snapshot/GC typed AccountingPort、operation payload identity、精確補償與 118 項 pure/in-memory regression。\n\n- `B3_4_A1_DETACHED_CHILD_OBSERVATIONS_2026-12-06.md`：Migration/Quarantine/Scrub/KeyRotation detached child observations、ResMgr facade encapsulation 與 123 項 pure/in-memory regression。\n\n- `W4_10A_F_RESOURCE_AND_CONTINUITY_ACCEPTANCE_2026-12-06.md`：Spatial Desktop 與既有 Presentation P1–P6b/Theme 資源、LKG freshness、privacy/consent precedence、故障降級與 generation-aware recovery 的 documentation-only acceptance。\n\n- W4_10A_G_TEST_AND_ACCEPTANCE_MODEL_2026-12-06.md：A–F 測試／驗收模型、invariants、fault-injection scenarios、upstream test AST audit 與 A 級安全界線。\n- `W4_10A_H_CONVERSATION_TIMELINE_ACCEPTANCE_2026-12-06.md`：Timeline/Composer semantic contract acceptance、12 invariants、18 deterministic scenarios 與 documentation-only 邊界。\n- `W4_10A_I_SPATIAL_START_ACCEPTANCE_2026-12-06.md`：Spatial Start two-axis navigator acceptance、12 invariants、20 deterministic scenarios 與 conversational-help W4.10b requirement seed。\n\n- `W4_10A_FULL_GATE_REVIEW_2026-12-06.md`：W4.10a A1–I 整合 gate review；GR-01/02/03 blockers、W4.11 NOT RELEASED 與 remediation NEXT。\n\n- `W4_10A_GATE_REMEDIATION_ACCEPTANCE_2026-12-06.md`：W4.10a GR-01/02/03 remediation、focused static re-review PASS、SPECIFIED gate acceptance 與 W4.11-A release boundary。\n\n- `W4_11_A_WINDOW_MANAGER_CONTRACT_ACCEPTANCE_2026-12-06.md`：W4.11-A WindowManager canonical contract acceptance、legacy conflict ledger、15 invariants/20 scenarios 與 A 級安全界線。\n\n- `W4_11_B_WINDOW_MANAGER_G1_MODEL_ACCEPTANCE_2026-12-06.md`：W4.11-B WindowManager pure in-memory reducer，G1 explicit suite 57 passed，無 filesystem/device/hardware tests。\n\n- `W4_11_C_WINDOW_MANAGER_G2_REPLAY_ACCEPTANCE_2026-12-06.md`：W4.11-C fake-owner deterministic replay，G2 27 passed、G1+G2 合併 84 passed、owner ordering/rollback/false-success boundary 與安全界線。\n\n- `W4_11_D0_WINDOW_MANAGER_RUNTIME_RELEASE_GATE_2026-12-06.md`：W4.11-D0 runtime source boundary、owner topology、Policy/Graph capability audit、D1 schema requirements 與 D runtime blocked decision。\n\n- `W4_11_D1_WINDOW_MANAGER_REQUEST_CAPABILITY_SCHEMA_ACCEPTANCE_2026-12-06.md`：W4.11-D1 wm-model/2 request/capability binding、owner-generation fencing、bounded replay cursor、71 model tests 與安全界線。\n\n- `W4_11_D2A_WINDOW_MANAGER_RUNTIME_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D2A exact software-only runtime allowlist、RLock serialization、owner boundary 與 D2B release decision。\n\n- `W4_11_D2B_WINDOW_MANAGER_RUNTIME_ACCEPTANCE_2026-12-06.md`：W4.11-D2B bounded in-process runtime façade、29 runtime tests、127 combined regression、AST boundary audit 與安全界線。\n\n- `W4_11_D2C_WINDOW_MANAGER_OWNER_READINESS_ACCEPTANCE_2026-12-06.md`：W4.11-D2C owner service readiness/static audit、missing canonical owners、D3 dependency sequence 與 integration safety gate。\n\n- `W4_11_D3A0_SPATIAL_OWNER_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D3A0 neutral spatial contract extraction scope、type set、import direction、compatibility 與 D3A1 source/test allowlist。\n\n- `W4_11_D3A1_SPATIAL_OWNER_CONTRACTS_ACCEPTANCE_2026-12-06.md`：W4.11-D3A1 `spatial/1` shared contract extraction、compatibility import identity、12 tests、139 combined regression 與安全界線。\n\n- `W4_11_D3B0_WORKSPACE_SERVICE_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D3B0 Workspace owner scope、WindowManager membership separation、close/delete membership-drain prerequisite 與 D3B1 allowlist。\n\n- W4_11_D3B1_WORKSPACE_SERVICE_ACCEPTANCE_2026-12-06.md：W4.11-D3B1 Workspace service、36 tests、175 combined regression 與明確非目標。\n\n- W4_11_D3C0_DISPLAY_MAPPING_PROVIDER_SCOPE_ACCEPTANCE_2026-12-06.md：W4.11-D3C0 DisplayMapping provider static review、logical-only boundary 與 D3C1 allowlist。\n\n- W4_11_D3C1_DISPLAY_MAPPING_PROVIDER_ACCEPTANCE_2026-12-06.md：W4.11-D3C1 DisplayMapping provider、53 tests、192 combined regression 與純軟體證據邊界。\n\n- W4_11_D3D0_CAPABILITY_POLICY_SCOPE_ACCEPTANCE_2026-12-06.md：W4.11-D3D0 PolicyModule 靜態審查、typed adapter 範圍與 fail-closed grant 語義。\n\n- W4_11_D3D1_CAPABILITY_POLICY_ACCEPTANCE_2026-12-06.md：W4.11-D3D1 PolicyModule grants/adapter、30 tests、261 combined regression 與純軟體證據邊界。\n\n- W4_11_D3E0_FOCUS_POLICY_SCOPE_REVIEW_2026-12-06.md：W4.11-D3E0 FocusPolicy 靜態審查、Shell focus target 缺口與 D3E0A 前置條件。\n\n- W4_11_D3E0A_FOCUS_TARGET_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md：W4.11-D3E0A FocusTarget/FocusScope shared contract scope review、additive neutral types 與 D3E0B allowlist。\n\n- W4_11_D3E0B_FOCUS_TARGET_CONTRACT_ACCEPTANCE_2026-12-06.md：W4.11-D3E0B shared focus contracts、29 spatial tests、278 combined regression 與相容性邊界。\n
+# Records — 實作與驗收紀錄
+
+此目錄保存可追溯的工程事實：變更範圍、檔案、測試命令、測試結果、已知限制、未完成風險與對應 commit。
+
+- `W4_10A_E_ACCESSIBILITY_AND_PRIVACY_ACCEPTANCE_2026-12-06.md` — W4.10a-E Accessibility & Privacy acceptance record。
+- `W4_10A_D_VISIBILITY_AND_MOTION_POLICY_2026-12-06.md` — W4.10a-D Visibility & Motion Policy acceptance record。
+
+## W4 Spatial Desktop
+
+- `W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md`：W4.10a-A 靜態組成稽核；凍結 L0–L5、X 雙軸、Start Folder、附件交接與 OS/App 語意基線。
+- `W4_10A_A1_COORDINATE_SYSTEM_SURFACE_OWNERSHIP_2026-12-06.md`：W4.10a-A1 接受 SystemRail/SystemTray、通知 canonical owner/projections、logical coordinate/responsive semantics 與 component owner matrix；numeric geometry/runtime 仍 OPEN。
+- `W4_10A_B_STATE_AND_FOCUS_CONTRACT_2026-12-06.md`：W4.10a-B 接受正交狀態模型、focus arbitration/restoration、OS overlay/modal 與失效回退語意；IME/key bindings/runtime 仍 OPEN。
+- `W4_10A_C_COMPONENT_CONTRACTS_ACCEPTANCE_2026-12-06.md`：W4.10a-C 接受邏輯組件 owner、lifecycle、error/fallback、capability 與依賴方向；API/wire schema、quota、runtime 仍 OPEN。
+
+## 記錄規則
+
+- `W4_10_A5_CPU_THEME_PREVIEW_ACCEPTANCE_2026-12-06.md`：Theme CPU preview、對比 fixture、fake font metrics、版本切換與 PresentationSupervisor LKG/stale/backpressure 驗收。
+
+- `W4_10_A4_MOTION_AND_STATE_SEMANTICS_ACCEPTANCE_2026-12-06.md`：Reduced Motion 決策、九種非顏色狀態語意與純資料邊界驗收。
+
+- `W4_10_A3_THEME_TOKEN_ADAPTERS_ACCEPTANCE_2026-12-06.md`：Color/Typography/Geometry adapter 與 SceneGraph 純記憶體整合驗收。
+
+- `W4_10_A2_THEME_RESOLVER_ACCEPTANCE_2026-12-06.md`：Theme bounded JSON parser、semantic token validator、fallback graph 與 immutable snapshot 的 31 項純記憶體驗收及限制。
+
+- 計畫中的「預期」不能寫成「已完成」。
+- 每個測試結果要寫清楚測試範圍；聚焦測試不能冒充全套測試。
+- Mock、純函式、tmp_path 測試不能冒充 OS/kernel/device integration。
+- 每筆紀錄要對應工作包 ID 與實際程式檔案。
+- 不在此目錄保存未審核研究假說；研究請放 `research/`。
+
+- `G0_SUPERVISOR_BOUNDARY_CORRECTION_2026-12-05.md`：記錄 legacy OS Supervisor 與 Graph Application Supervisor 的模組路徑衝突及修正。
+- `G0_RESMGR_ACCOUNTING_CORRECTION_2026-12-05.md`：ResMgr 回呼、資源帳本缺陷重現、修正與拆分前置條件。
+- `G0_SUPERVISOR_LIFECYCLE_CORRECTION_2026-12-05.md`：Supervisor 鎖所有權修正與持久化/啟停生命週期審查。
+- `G0_MAINSPACE_OWNERSHIP_AUDIT_2026-12-05.md`：Mainspace Object/Handle/Gate 所有權與安全邊界盤點。
+- `B2_1_HANDLE_TABLE_CONTRACT_2026-12-05.md`：HandleTable 狀態正確性與不可變檢視 API。
+- `B2_2_NAMESPACE_OWNERSHIP_2026-12-05.md`：PER_JOB/PER_TENANT/PERSONA_PRIVATE/GLOBAL_RO 所有權與索引修正。
+- `B2_3_OBJECT_REFERENCE_LEDGER_2026-12-05.md`：跨 Job Object 引用帳本、逐 Handle 回收與 draining 基礎。
+- `B2_4_GATE_OPERATION_LEASES_2026-12-05.md`：唯一 HandleLease、Gate 方法契約、例外安全釋放與自動 drain reap。
+- `B2_5_JOB_DRAIN_BARRIER_2026-12-05.md`：Job ACTIVE/DRAINING/DESTROYED、限時排空與逾時 tombstone。
+- `B2_6_POLICY_GATE_ENFORCEMENT_2026-12-05.md`：Gate 方法 policy points、fail-closed 決策與可信 Job 身分。
+- `B2_7_SERVICE_FINALIZERS_MEM_ACCOUNTING_2026-12-05.md`：Object finalizer、MemService slot 生命週期與 ResMgr X 帳本整合。
+- `B2_7_SERVICE_FINALIZERS_ACCOUNTING_2026-12-05.md`：物件 finalizer、SHM 最後引用回收與 ResMgr X-ledger 對帳。
+- `B2_8_SYNCHRONIZATION_AND_RACE_TESTS_2026-12-05.md`：Mainspace、HandleTable、MemService、ResMgr 同步與併發測試；含 A 級測試邊界偏差紀錄。
+- `TEST_BOUNDARY_DEVIATION_2026-12-05.md`：記錄一次不應執行的真實 namespace 測試呼叫、觀察到的結果與後續測試隔離措施。
+- `B2_9_FS_OBJECT_OPEN_ROLLBACK_2026-12-05.md`：FS/Object OPEN 的 Handle grant 失敗回滾與截斷授權順序。
+- `B2_10_OBJECT_SERVICE_LEAST_PRIVILEGE_2026-12-05.md`：ObjectService 相容唯讀 OPEN、新版 rights-request OPEN 與型別權限上限。
+
+- `B2_11_CALLBACK_LOCK_BOUNDARY_2026-12-05.md`：ResMgr 使用者 verifier 鎖外執行、版本重驗證與自訂 copier 暫時拒絕。
+- `B2_12_FS_BOUNDED_IO_2026-12-05.md`：FS 單次 I/O、單檔、目錄與路徑上限。
+- `FS_C1_MOCK_BACKEND_2026-12-05.md`：純記憶體 MockFsBackend、FileDescription 與 DirectoryDescription。
+- `PRESENTATION_P3_FRAME_DEADLINE_2026-12-05.md`：Frame deadline、coalescing 與 priority-inversion 軟體模型。
+- `PRESENTATION_P4A_MULTI_RESOURCE_BUDGET_2026-12-05.md`：多資源預算與保留量分配模型。
+- `PRESENTATION_P4B_REPLAYABLE_DECISION_PIPELINE_2026-12-05.md`：synthetic/replay 資源決策管線與 bounded trace。
+- `PRESENTATION_P5_ASSET_SCHEMA_CAS_LICENSE_2026-12-05.md`：Asset manifest、bounded CAS loader 與 license provenance。
+- `PRESENTATION_P6A_CPU_GEOMETRY_RASTERIZER_2026-12-05.md`：CPU-only 幾何光柵化原型與限制。
+- `STORAGE_FABRIC_ARCHITECTURE_2026-12-05.md`：Storage Fabric 架構決策與 SF0 靜態盤點紀錄。
+- `PUBLIC_RELEASE_AUDIT_2026-12-05.md`：公開發布前稽核範圍、發現、修正與阻擋條件。
+
+- `W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md`：F3-C6 raw/chunk blob symlink 與 FIFO 四項測試的隔離 VM 執行、準備偏差、證據與限定驗收。
+- `W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md`：F6 persisted graph-catalog `/1` 有效 golden fixture 與 malformed root/shard 十項測試矩陣；等待獨立 VM 授權。
+
+- `W1_13_B1_F6_DISPOSABLE_VM_EXECUTION_2026-12-06.md`：F6 graph-catalog `/1` 有效 golden 與 malformed root/shard 十項測試的隔離 VM 執行、準備偏差、證據與限定驗收。
+
+- `W1_13_B1_IMPORTER_PUBLIC_COMPATIBILITY_REVIEW_2026-12-06.md`：B1 最終 importer/public export/private consumer/entrypoint 靜態相容性盤點與 23 項 pure acceptance。
+
+- `W1_13_B1_EXTRACT_01A_GRAPH_PACKAGE_FACADE_2026-12-06.md`：Graph package facade 機械式 bootstrap 的來源 byte identity、相容性與 23 項 pure acceptance。
+
+- `W1_13_B1_EXTRACT_01B_GRAPH_MODEL_TYPES_2026-12-06.md`：Graph identity/value/protocol declarations 抽離至 model.py 的 23 項 pure compatibility/golden acceptance。
+
+- `W1_13_B1_EXTRACT_01C_EXECUTION_PLAN_2026-12-06.md`：ExecutionPlan/deferred expansion 抽離至 plan.py 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_01D_GRAPH_RUNTIME_2026-12-06.md`：NodeHandle/GraphRuntime 抽離至 runtime.py 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_01E_APPLICATION_GRAPH_2026-12-06.md`：ApplicationGraph 抽離至 application_graph.py 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_01F_RESOLVER_2026-12-06.md`：resolver algorithm 抽離至 resolver.py、保留 staticmethod wrapper 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_01G_REMOVE_LEGACY_AGGREGATOR_2026-12-06.md`：移除 legacy aggregator、直接組裝 Graph package facade 的 44 項 pure/in-memory acceptance。
+- `W1_13_B1_EXTRACT_02_CATALOG_2026-12-06.md`：CASGraphCatalog 移入 `runtime/graph/catalog.py`、保留 `runtime.graph_store` 舊入口與私有 helpers 的 51 項純／記憶體驗收紀錄；filesystem integration 未重跑。
+
+- `W1_13_B1_EXTRACT_03_REGISTRY_2026-12-06.md`：ApplicationRegistry 抽離至 graph/registry.py、保留舊 facade 與 private serializer 的 44 項 pure/in-memory acceptance。
+
+- `W1_13_B1_EXTRACT_04_APPLICATION_SUPERVISOR_2026-12-06.md`：GraphApplicationSupervisor 移入 application_supervisor.py、保留舊 facade 的 acceptance。
+- `W1_13_B1_GRAPH_PACKAGE_ACCEPTANCE_2026-12-06.md`：W1.13-B1 Graph package 最終 layout、相容性、61 項 pure/in-memory acceptance 與 deferred risk disposition。
+
+- `B2_A0_MAINSPACE_GATE_OWNERSHIP_AUDIT_2026-12-06.md`：B1 後 Mainspace/Gate importer、ownership、lifecycle、resource/security 全面重審；100 項 pure tests 與四項記憶體重現，沒有 filesystem/L5/VM。
+
+- `B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`：Supervisor/Mainspace admission barrier、bounded drain、WireHost worker join、clean/unclean stop 與 fresh-generation restart 的 64 項 pure/fake acceptance。
+- `B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md`：trusted tenant/persona owner binding 與 MemService READ/WRITE range validation 的四項 exact pure acceptance。
+- `TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A1.md`：B2-A1 focused run 意外包含五項 tmp_path ResMgr tests 的透明偏差紀錄。
+
+- `B2_A3_1_WIRE_FRAME_SIZE_BOUND_2026-12-06.md`：Wire 1 MiB payload / 1,048,652-byte frame cap 與 oversized-prefix-before-body-read 的 36 項 pure/fake acceptance。
+
+- `B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md`：Supervisor/Mainspace bounded drain、restart generation、WireHost worker join，以及後續 no-handle Gate/finalizer completion hardening 的 pure/fake acceptance。
+
+- `B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md`：trusted tenant/persona namespace ownership 與 MemService READ/WRITE 範圍驗證的四項 pure/in-memory acceptance。
+
+- `B2_A3_2_WIRE_CONNECTION_ADMISSION_2026-12-06.md`：WireHost active-worker cap、absolute frame-read deadline 與五項 pure/fake acceptance。
+- `B2_A3_3_PEER_IDENTITY_AND_SOCKET_ACCESS_2026-12-06.md`：SO_PEERCRED per-connection job、same-UID policy、socket parent/0600 access contract 與 51 項 pure/fake acceptance；real AF_UNIX VM gate 尚未執行。
+
+- `TEST_BOUNDARY_DEVIATION_2026-12-06_B2_A3.md`：錯誤 AST 路徑導致空 node array、pytest 回退全專案 discovery 的重大偏差紀錄；實際測試 ID 不明，L5/filesystem 是否觸及不能排除。
+
+- `B2_A4_0_API_CONSUMER_COMPATIBILITY_AUDIT_2026-12-06.md`：Mainspace/Object/Handle/Sticky/job-lifecycle source/static consumer inventory、method/export compatibility baseline、service context/bypass callsites 與 A4.1–A4.5 遷移分類；未執行 runtime tests。
+
+- `B2_A4_1_IMMUTABLE_OBJECT_VIEWS_2026-12-06.md`：ObjectView/ObjectTraitsView、輸入資料防別名、FS/Mem explicit data API、fake FS cursor 與 44 項 pure/in-memory compatibility acceptance。
+
+- `B2_A4_2_HANDLE_ENTRY_CONTAINMENT_2026-12-06.md`：HandleTable owner-held `_lookup_entry`、detached legacy `lookup()` copy、mutation-isolation 與 52 項 pure/in-memory compatibility acceptance。
+
+- `B2_A4_3_SCOPED_SERVICE_CONTEXT_2026-12-06.md`：job-bound MainspaceServicePort、移除 Gate handler Mainspace escape/boolean policy bypass、immutable MainspaceObservation 與 73 項 pure/in-memory acceptance。
+
+- `B2_A4_4_JOB_SCOPED_STICKY_CACHE_2026-12-06.md`：job/HandleTable-scoped sticky keys, declared argument indexing, immutable cache/stats snapshots, scoped invalidation 與 80 項 pure/in-memory acceptance。
+
+- `B2_A4_5_BOUNDED_JOB_TOMBSTONES_2026-12-06.md`：per-generation permanent job-ID non-reuse、bounded ID/tombstone registries、drain-event waiter cleanup 與 89 項 pure/in-memory lifecycle acceptance。
+
+- `B2_A4_6_FINAL_COMPATIBILITY_REVIEW_2026-12-06.md`：A4.0–A4.5 final source/API/import/Gate ABI compatibility review; 100 selected pure/in-memory tests; B2-A4 closure.
+
+- `B3_1_ACCOUNTING_DOMAIN_CONTRACTS_2026-12-06.md`：C/U/R/P/X accounting domain freeze、typed AccountingPort/CapacityLedgerPort/HostCapacityProvider contracts、legacy gaps 與 8 項 pure contract tests。
+
+- `B3_2_CAPACITY_LEDGER_EXTRACTION_2026-12-06.md`：C/U/R/P/X CapacityLedger extraction、legacy/identified reservation separation、ResMgr facade parity 與 104 項 pure/in-memory regression。
+
+- `B3_3_TYPED_ACCOUNTING_PORT_2026-12-06.md`：Update/Snapshot/GC typed AccountingPort、operation payload identity、精確補償與 118 項 pure/in-memory regression。
+
+- `B3_4_A1_DETACHED_CHILD_OBSERVATIONS_2026-12-06.md`：Migration/Quarantine/Scrub/KeyRotation detached child observations、ResMgr facade encapsulation 與 123 項 pure/in-memory regression。
+
+- `W4_10A_F_RESOURCE_AND_CONTINUITY_ACCEPTANCE_2026-12-06.md`：Spatial Desktop 與既有 Presentation P1–P6b/Theme 資源、LKG freshness、privacy/consent precedence、故障降級與 generation-aware recovery 的 documentation-only acceptance。
+
+- W4_10A_G_TEST_AND_ACCEPTANCE_MODEL_2026-12-06.md：A–F 測試／驗收模型、invariants、fault-injection scenarios、upstream test AST audit 與 A 級安全界線。
+- `W4_10A_H_CONVERSATION_TIMELINE_ACCEPTANCE_2026-12-06.md`：Timeline/Composer semantic contract acceptance、12 invariants、18 deterministic scenarios 與 documentation-only 邊界。
+- `W4_10A_I_SPATIAL_START_ACCEPTANCE_2026-12-06.md`：Spatial Start two-axis navigator acceptance、12 invariants、20 deterministic scenarios 與 conversational-help W4.10b requirement seed。
+
+- `W4_10A_FULL_GATE_REVIEW_2026-12-06.md`：W4.10a A1–I 整合 gate review；GR-01/02/03 blockers、W4.11 NOT RELEASED 與 remediation NEXT。
+
+- `W4_10A_GATE_REMEDIATION_ACCEPTANCE_2026-12-06.md`：W4.10a GR-01/02/03 remediation、focused static re-review PASS、SPECIFIED gate acceptance 與 W4.11-A release boundary。
+
+- `W4_11_A_WINDOW_MANAGER_CONTRACT_ACCEPTANCE_2026-12-06.md`：W4.11-A WindowManager canonical contract acceptance、legacy conflict ledger、15 invariants/20 scenarios 與 A 級安全界線。
+
+- `W4_11_B_WINDOW_MANAGER_G1_MODEL_ACCEPTANCE_2026-12-06.md`：W4.11-B WindowManager pure in-memory reducer，G1 explicit suite 57 passed，無 filesystem/device/hardware tests。
+
+- `W4_11_C_WINDOW_MANAGER_G2_REPLAY_ACCEPTANCE_2026-12-06.md`：W4.11-C fake-owner deterministic replay，G2 27 passed、G1+G2 合併 84 passed、owner ordering/rollback/false-success boundary 與安全界線。
+
+- `W4_11_D0_WINDOW_MANAGER_RUNTIME_RELEASE_GATE_2026-12-06.md`：W4.11-D0 runtime source boundary、owner topology、Policy/Graph capability audit、D1 schema requirements 與 D runtime blocked decision。
+
+- `W4_11_D1_WINDOW_MANAGER_REQUEST_CAPABILITY_SCHEMA_ACCEPTANCE_2026-12-06.md`：W4.11-D1 wm-model/2 request/capability binding、owner-generation fencing、bounded replay cursor、71 model tests 與安全界線。
+
+- `W4_11_D2A_WINDOW_MANAGER_RUNTIME_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D2A exact software-only runtime allowlist、RLock serialization、owner boundary 與 D2B release decision。
+
+- `W4_11_D2B_WINDOW_MANAGER_RUNTIME_ACCEPTANCE_2026-12-06.md`：W4.11-D2B bounded in-process runtime façade、29 runtime tests、127 combined regression、AST boundary audit 與安全界線。
+
+- `W4_11_D2C_WINDOW_MANAGER_OWNER_READINESS_ACCEPTANCE_2026-12-06.md`：W4.11-D2C owner service readiness/static audit、missing canonical owners、D3 dependency sequence 與 integration safety gate。
+
+- `W4_11_D3A0_SPATIAL_OWNER_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D3A0 neutral spatial contract extraction scope、type set、import direction、compatibility 與 D3A1 source/test allowlist。
+
+- `W4_11_D3A1_SPATIAL_OWNER_CONTRACTS_ACCEPTANCE_2026-12-06.md`：W4.11-D3A1 `spatial/1` shared contract extraction、compatibility import identity、12 tests、139 combined regression 與安全界線。
+
+- `W4_11_D3B0_WORKSPACE_SERVICE_SCOPE_ACCEPTANCE_2026-12-06.md`：W4.11-D3B0 Workspace owner scope、WindowManager membership separation、close/delete membership-drain prerequisite 與 D3B1 allowlist。
+
+- W4_11_D3B1_WORKSPACE_SERVICE_ACCEPTANCE_2026-12-06.md：W4.11-D3B1 Workspace service、36 tests、175 combined regression 與明確非目標。
+
+- W4_11_D3C0_DISPLAY_MAPPING_PROVIDER_SCOPE_ACCEPTANCE_2026-12-06.md：W4.11-D3C0 DisplayMapping provider static review、logical-only boundary 與 D3C1 allowlist。
+
+- W4_11_D3C1_DISPLAY_MAPPING_PROVIDER_ACCEPTANCE_2026-12-06.md：W4.11-D3C1 DisplayMapping provider、53 tests、192 combined regression 與純軟體證據邊界。
+
+- W4_11_D3D0_CAPABILITY_POLICY_SCOPE_ACCEPTANCE_2026-12-06.md：W4.11-D3D0 PolicyModule 靜態審查、typed adapter 範圍與 fail-closed grant 語義。
+
+- W4_11_D3D1_CAPABILITY_POLICY_ACCEPTANCE_2026-12-06.md：W4.11-D3D1 PolicyModule grants/adapter、30 tests、261 combined regression 與純軟體證據邊界。
+
+- W4_11_D3E0_FOCUS_POLICY_SCOPE_REVIEW_2026-12-06.md：W4.11-D3E0 FocusPolicy 靜態審查、Shell focus target 缺口與 D3E0A 前置條件。
+
+- W4_11_D3E0A_FOCUS_TARGET_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md：W4.11-D3E0A FocusTarget/FocusScope shared contract scope review、additive neutral types 與 D3E0B allowlist。
+
+- W4_11_D3E0B_FOCUS_TARGET_CONTRACT_ACCEPTANCE_2026-12-06.md：W4.11-D3E0B shared focus contracts、29 spatial tests、278 combined regression 與相容性邊界。
+
+- W4_11_D3E1_FOCUS_POLICY_ACCEPTANCE_2026-12-07.md：W4.11-D3E1 pure software FocusPolicy owner、explicit/modal/restore arbitration、29 focused tests、combined regression 與安全界線。
+
+- W4_11_D3F0_SHELL_COMPOSITION_SCOPE_ACCEPTANCE_2026-12-07.md：W4.11-D3F0 Shell Composition Coordinator static scope review、WindowProjection transaction gap、owner boundary 與 D3F0A prerequisite。
+- W4_11_D3F0A_SHELL_COMPOSITION_TRANSACTION_SCOPE_ACCEPTANCE_2026-12-07.md：W4.11-D3F0A ShellComposition transaction/ack contract、單顯示器完整快照、版本綁定、回放與 D3F0B allowlist。
+
+- W4_11_D3F0B_SHELL_COMPOSITION_SHARED_CONTRACT_ACCEPTANCE_2026-12-07.md：W4.11-D3F0B ShellComposition shared transaction/ack values、51 spatial tests、legacy compatibility 與 D3F1 邊界。
+
+- W4_11_D3F1_SHELL_COMPOSITION_ACCEPTANCE_2026-12-07.md：Shell Composition Coordinator、30 focused tests、229 expanded owner regression、完整快照推導與 replay/atomic promotion 邊界。
+\n- W4_11_D3G0_APP_LIFECYCLE_ADAPTER_SCOPE_ACCEPTANCE_2026-12-07.md：D3G0 App lifecycle adapter 靜態審查、Supervisor broad snapshot/process telemetry 缺口、generation/revision/event contract 與 D3G1 exact allowlist。\n

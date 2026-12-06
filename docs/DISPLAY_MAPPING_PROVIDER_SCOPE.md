@@ -2,7 +2,8 @@
 
 **Gate:** W4.11-D3C0
 **Decision:** ACCEPTED — exact pure-software D3C1 scope
-**Implementation:** W4.11-D3C1 (NEXT)
+**Implementation:** W4.11-D3C1 (ACCEPTED)
+**Next:** W4.11-D3E1 — FocusPolicy pure software owner
 **Canonical owner:** OS DisplayMapping Provider
 **Hardware/backend:** NOT AUTHORIZED
 

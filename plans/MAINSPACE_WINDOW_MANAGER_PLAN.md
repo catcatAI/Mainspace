@@ -1,7 +1,7 @@
 # Mainspace Window Manager — 專項計畫
 
 **Work package:** W4.11
-**Status:** W4.11-A ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 runtime scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (12 tests); W4.11-D3B0 Workspace service owner scope review ACCEPTED; W4.11-D3B1 Workspace service pure owner ACCEPTED (36 tests); W4.11-D3C0 DisplayMapping provider scope review ACCEPTED; W4.11-D3C1 DisplayMapping provider pure software owner ACCEPTED (53 tests); W4.11-D3D0 Capability Policy owner scope review ACCEPTED; W4.11-D3D1 Capability Policy adapter/rules ACCEPTED (30 tests); W4.11-D3E0 FocusPolicy owner scope review ACCEPTED (shared target gap found); W4.11-D3E0A FocusTarget/FocusScope shared contract scope review ACCEPTED; W4.11-D3E0B FocusTarget/FocusScope shared contract extension ACCEPTED (29 spatial tests); W4.11-D3E1 FocusPolicy pure software owner NEXT
+**Status:** W4.11-A ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 runtime scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (12 tests); W4.11-D3B0 Workspace service owner scope review ACCEPTED; W4.11-D3B1 Workspace service pure owner ACCEPTED (36 tests); W4.11-D3C0 DisplayMapping provider scope review ACCEPTED; W4.11-D3C1 DisplayMapping provider pure software owner ACCEPTED (53 tests); W4.11-D3D0 Capability Policy owner scope review ACCEPTED; W4.11-D3D1 Capability Policy adapter/rules ACCEPTED (30 tests); W4.11-D3E0 FocusPolicy owner scope review ACCEPTED (shared target gap found); W4.11-D3E0A FocusTarget/FocusScope shared contract scope review ACCEPTED; W4.11-D3E0B FocusTarget/FocusScope shared contract extension ACCEPTED (29 spatial tests); W4.11-D3E1 FocusPolicy pure software owner ACCEPTED (29 tests); W4.11-D3F0 Shell Composition Coordinator scope review ACCEPTED (static); W4.11-D3F0A ShellComposition transaction contract scope review ACCEPTED; W4.11-D3F0B neutral shared contract extension ACCEPTED (51 spatial tests); W4.11-D3F1 Shell Composition Coordinator pure software owner ACCEPTED (30 focused tests; 229 expanded owner regression); W4.11-D3G0 App lifecycle adapter scope review NEXT
 **Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`
 **Prerequisites:** W4.10a A1/B/C/D/E/F/G/H/I semantic contracts and accepted integrated gate
 **Safety:** A-grade daily-host protection remains absolute; no device/kernel/VM/Guest/hardware work in this plan.
@@ -131,17 +131,44 @@ Added neutral FocusTargetKind/FocusTargetRef (WINDOW and SHELL_SURFACE), FocusSc
 
 No FocusPolicy arbitration, Shell lifecycle, InputRouter, pointer capture, IME, Accessibility, IPC or hardware behavior.
 
-### W4.11-D3E1 — FocusPolicy pure software owner (NEXT)
+### W4.11-D3E1 — FocusPolicy pure software owner (ACCEPTED)
 
-Implement runtime/focus_policy.py and tests/test_focus_policy.py within the D3E0/D3E0A accepted boundary. Consume immutable WindowManager and trusted Shell focus-scope snapshots; publish generic FocusTransitionOutcome and a WindowManager compatibility projection. Enforce one global keyboard focus target, explicit-vs-automatic focus semantics, modal/OS preemption, restoration-token validation, safe-anchor fallback, source/scope/policy generation fencing and bounded replay/idempotency. No InputRouter or DisplayBroker edits.
+Implemented runtime/focus_policy.py and tests/test_focus_policy.py. FocusPolicy consumes immutable WindowManagerState and trusted Shell FocusScopeSnapshot inputs; owns one global keyboard-focus target; validates exact WindowRef/Shell target eligibility; applies explicit/automatic/OS-preempt/restore semantics; fences requester/source/scope/owner generations; and publishes bounded idempotent FocusTransitionOutcome receipts. WindowRef-only compatibility projection is retained; Shell targets cannot become WindowRef. FocusPolicy suite **29 passed**. Evidence: docs/FOCUS_POLICY_ARCHITECTURE.md and records/W4_11_D3E1_FOCUS_POLICY_ACCEPTANCE_2026-12-07.md.
 
-### W4.11-D3F–D3G — Canonical owner prerequisites (BLOCKED)
+No InputRouter or DisplayBroker edits, Shell lifecycle/composition integration, pointer capture, IME, Accessibility, IPC, persistence or hardware behavior.
 
-After D3E1 implementation, remaining owners are W4.13 normalized Input integration; Shell Composition Coordinator; and narrow GraphApplicationSupervisor lifecycle adapter. Each owner gets one canonical state authority and its own explicit contract/test gate. No direct hardware/backend integration.
+### W4.11-D3F0 — Shell Composition Coordinator scope review (ACCEPTED)
+
+Static source review accepted the canonical Shell composition owner boundary. WindowProjection is only per-window immutable input; WindowProjectionAck lacks Shell generation, composition revision, transaction identity and mapping binding. SceneGraph is a draw-list planner; PresentationSupervisor owns per-App frame/LKG; neither is the Shell composition owner. Full findings and exact allowlists: docs/SHELL_COMPOSITION_COORDINATOR_SCOPE.md and records/W4_11_D3F0_SHELL_COMPOSITION_SCOPE_ACCEPTANCE_2026-12-07.md.
+
+### W4.11-D3F0A — ShellComposition transaction contract scope review (ACCEPTED)
+
+Accepted the additive shell-composition/1 neutral transaction contract and exact D3F0B allowlist. D3F1 must derive a complete deterministic per-display projection set from one immutable WindowManagerState plus one exact available DisplayMappingSnapshot; arbitrary partial WindowProjection tuples are not complete candidates. The transaction binds Shell owner generation/catalog/policy revisions, WindowManager owner generation/source revision/active Workspace, and DisplayMappingRef plus provider owner generation/revision. SHA-256 fingerprint, monotonic Shell transaction sequence, bounded replay, independent composition_revision and no-cross-owner-atomicity limits are frozen. Full scope: docs/SHELL_COMPOSITION_TRANSACTION_CONTRACT_SCOPE.md; acceptance: records/W4_11_D3F0A_SHELL_COMPOSITION_TRANSACTION_SCOPE_ACCEPTANCE_2026-12-07.md.
+
+### W4.11-D3F0B — ShellComposition shared contract extension (ACCEPTED)
+
+Added the versioned transaction/ack values to runtime/spatial_contracts.py, preserving spatial/1 and all legacy WindowProjection/WindowProjectionAck constructors/imports. The 51-test spatial contract suite, py_compile and diff check passed. Evidence: records/W4_11_D3F0B_SHELL_COMPOSITION_SHARED_CONTRACT_ACCEPTANCE_2026-12-07.md. No runtime coordinator, fingerprint computation, replay ledger or consumer adapter was added.
+
+### W4.11-D3F1 — Shell Composition Coordinator pure software owner (ACCEPTED)
+
+Added runtime/shell_composition.py, tests/test_shell_composition.py and docs/SHELL_COMPOSITION_ARCHITECTURE.md. The owner derives complete per-display projections from immutable WindowManagerState plus exact DisplayMappingSnapshot, validates the D3F0B transaction envelope, computes canonical SHA-256 fingerprints, applies bounded replay/freshness fencing and atomically promotes immutable in-memory state. FocusScopeSnapshot is published from the accepted Shell policy/catalog adapter; FocusPolicy remains the sole keyboard-focus owner. **30 focused tests; 229 expanded owner regression tests passed.** No actual OS-surface geometry, WindowManager consumer adapter, PresentationSupervisor, InputRouter, Accessibility or hardware integration. Evidence: records/W4_11_D3F1_SHELL_COMPOSITION_ACCEPTANCE_2026-12-07.md.
+
+### W4.11-D3G0 — App lifecycle adapter scope review (ACCEPTED)
+
+Static source review accepted. GraphApplicationSupervisor.snapshot() is diagnostic and reads runtime node data plus process-global RSS; Supervisor has no lifecycle-only immutable snapshot, event cursor, source revision or owner generation. D3G1 must add a bounded lifecycle-only public export and a separate pure-software adapter. Exact AppInstanceRef identity, owner-generation fencing, revisioned bounded event journal, GAP/RESET/BACKPRESSURE, state mapping, authority boundary and D3G1 allowlist are frozen in docs/APP_LIFECYCLE_WINDOW_ADAPTER_SCOPE.md. No runtime/test changes and no tests run in D3G0.
+
+### W4.11-D3G1 — App lifecycle owner export and WindowManager adapter (NEXT)
+
+Implement only the accepted D3G1 allowlist: additive lifecycle-only immutable Supervisor export, bounded revisioned events/full-snapshot reset, and a separate adapter. Do not call broad snapshot(), inspect runtime/private instances, read host process telemetry, or grant WindowManager App start/stop authority. Evidence and exclusions: docs/APP_LIFECYCLE_WINDOW_ADAPTER_SCOPE.md.
+
+### W4.11-D3G — App lifecycle adapter implementation (BLOCKED until D3G1 acceptance)
+
+The bounded lifecycle owner export and adapter must pass the D3G1 acceptance matrix before D3H cross-owner integration can begin.
 
 ### W4.11-D3H — Cross-owner integration replay (BLOCKED)
 
-Only after D3B1, D3C1, D3D1, D3E1 and D3F–D3G owner implementations are accepted. Use actual software owner adapters, not fake-only evidence, and verify rollback, generation fencing, privacy, focus/modal and presentation handoff. Platform/hardware remains separately gated.
+Only after D3B1, D3C1, D3D1, D3E1, D3F1 and D3G owner implementations are accepted. W4.13 Input integration remains a separately gated owner package. Use actual software owner adapters, not fake-only evidence, and verify rollback, generation fencing, privacy, focus/modal and presentation handoff. Platform/hardware remains separately gated.
+
 
 ### W4.11-E — Integration acceptance
 
@@ -170,6 +197,6 @@ Explicitly selected pure/in-memory test nodes only; verify model/runtime parity,
 
 ## 6. Entry criteria and release boundaries
 
-W4.11-A may start because W4.10a's integrated semantic gate is accepted. W4.11-B cannot start until the WindowManager contract is accepted. W4.11-D2B is accepted only within D2A exact scope; D2C owner readiness review is ACCEPTED. D3A0 shared spatial contract extraction scope review is NEXT; D3B–D3H owner integration remains blocked until canonical services and separate scope reviews exist. W4.15+ platform/backend work remains separately gated.
+W4.11-A may start because W4.10a's integrated semantic gate is accepted. W4.11-B cannot start until the WindowManager contract is accepted. W4.11-D2B is accepted only within D2A exact scope; D2C owner readiness review is ACCEPTED. D3A0–D3F1 prerequisite owner scopes and pure-software owners are now accepted as listed above; current NEXT is D3G0 App lifecycle adapter scope review. D3B2 close/delete, D3G App lifecycle adapter implementation and D3H integration remain blocked on their explicit prerequisites. W4.15+ platform/backend work remains separately gated.
 
-**Current NEXT:** W4.11-D3E1 — FocusPolicy pure software owner.
+**Current NEXT:** W4.11-D3G0 — App lifecycle adapter scope review.

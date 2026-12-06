@@ -1,8 +1,9 @@
 # Workspace Service Owner — W4.11-D3B0 Scope Review
 
-**Gate:** W4.11-D3B0  
-**Decision:** ACCEPTED — exact pure-software Workspace owner scope  
-**Implementation:** W4.11-D3B1 (NEXT)  
+**Gate:** W4.11-D3B0
+**Decision:** ACCEPTED — exact pure-software Workspace owner scope
+**Implementation:** W4.11-D3B1 (ACCEPTED)
+**Next:** W4.11-D3E1 — FocusPolicy pure software owner
 **Window membership/close integration:** NOT INCLUDED
 
 ## 1. Canonical ownership

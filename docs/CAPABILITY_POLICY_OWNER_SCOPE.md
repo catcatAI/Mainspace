@@ -1,9 +1,10 @@
 # Capability Policy Owner — W4.11-D3D0 Scope Review
 
-**Gate:** W4.11-D3D0  
-**Decision:** ACCEPTED — exact pure-software D3D1 scope  
-**Implementation:** W4.11-D3D1 (gated)  
-**Canonical policy authority:** runtime/policy.py — PolicyModule  
+**Gate:** W4.11-D3D0
+**Decision:** ACCEPTED — exact pure-software D3D1 scope
+**Implementation:** W4.11-D3D1 (ACCEPTED)
+**Next:** W4.11-D3E1 — FocusPolicy pure software owner
+**Canonical policy authority:** runtime/policy.py — PolicyModule
 **Hardware/backend:** NOT AUTHORIZED
 
 ## 1. Static source findings

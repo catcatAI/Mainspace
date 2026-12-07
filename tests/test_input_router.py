@@ -303,3 +303,221 @@ def test_input_router_has_no_concrete_owner_or_platform_imports():
             imported.add(node.module)
     assert imported <= {"__future__", "collections", "dataclasses", "enum", "threading",
                         "typing", "runtime.input_contracts", "runtime.spatial_contracts"}
+
+
+def test_v2_cancellation_is_lossless_separate_and_removes_exact_stream_delivery(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    router, _, device, target = setup_router
+    mapping = DisplayMappingRef("display", "display-0", 1)
+    stream = InputStreamRef(device, "touch-or-pointer", 1)
+    begin = make_event(device, 1, InputKind.POINTER, InputPhase.BEGIN, stream=stream,
+                       mapping=mapping, payload=PointerPayload("p0", 1, 1))
+    assert router.accept(begin, decision(begin, target, RouteClass.POINTER_HIT, mapping=mapping)) is ReceiptStatus.ACCEPTED
+    assert router.grant_capture(CaptureGrant("capture-v2", stream, target, mapping, "shell-scope", 1, 1))
+    cancellation = InputStreamCancellationV2(
+        stream, SeatRef("seat-owner", "seat-0", 7),
+        InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 2,
+    )
+
+    assert router.cancel_stream_v2(cancellation) is ReceiptStatus.ACCEPTED
+    assert router.cancellation_v2(stream) == cancellation
+    assert router.cancellation(stream) is None  # no lossy Input/1 reason projection
+    assert router.stats().live_streams == 0
+    assert router.stats().captures == 0
+    assert router.stats().queued_deliveries == 0
+
+    late = make_event(device, 2, InputKind.POINTER, InputPhase.UPDATE, stream=stream,
+                      mapping=mapping, payload=PointerPayload("p0", 2, 2))
+    assert router.accept(late, decision(late, target, RouteClass.POINTER_HIT, mapping=mapping)) is ReceiptStatus.REJECTED
+
+
+def test_v2_cancellation_exact_duplicate_and_conflicting_replay(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    router, _, device, _ = setup_router
+    stream = InputStreamRef(device, "stream", 1)
+    first = InputStreamCancellationV2(
+        stream, SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 3,
+    )
+    assert router.cancel_stream_v2(first) is ReceiptStatus.ACCEPTED
+    assert router.cancel_stream_v2(first) is ReceiptStatus.DUPLICATE
+    altered = InputStreamCancellationV2(
+        stream, first.seat, InputCancellationReasonV2.DEVICE_DISCONNECTED, 3,
+    )
+    assert router.cancel_stream_v2(altered) is ReceiptStatus.REJECTED
+    assert router.cancellation_v2(stream) == first
+
+
+def test_v2_cancellation_before_begin_fences_same_generation_but_allows_newer(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    router, _, device, target = setup_router
+    mapping = DisplayMappingRef("display", "display-0", 1)
+    stream1 = InputStreamRef(device, "stream", 1)
+    cancellation = InputStreamCancellationV2(
+        stream1, SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 1,
+    )
+    assert router.cancel_stream_v2(cancellation) is ReceiptStatus.ACCEPTED
+
+    stale_begin = make_event(device, 1, InputKind.POINTER, InputPhase.BEGIN, stream=stream1,
+                             mapping=mapping, payload=PointerPayload("p0", 1, 1))
+    assert router.accept(stale_begin, decision(stale_begin, target, RouteClass.POINTER_HIT, mapping=mapping)) is ReceiptStatus.REJECTED
+
+    stream2 = InputStreamRef(device, "stream", 2)
+    fresh_begin = make_event(device, 1, InputKind.POINTER, InputPhase.BEGIN, stream=stream2,
+                             mapping=mapping, payload=PointerPayload("p0", 1, 1))
+    assert router.accept(fresh_begin, decision(fresh_begin, target, RouteClass.POINTER_HIT, mapping=mapping)) is ReceiptStatus.ACCEPTED
+
+
+def test_late_old_v2_cancellation_cannot_cancel_newer_active_stream(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    router, _, device, target = setup_router
+    mapping = DisplayMappingRef("display", "display-0", 1)
+    newer = InputStreamRef(device, "stream", 2)
+    begin = make_event(device, 1, InputKind.POINTER, InputPhase.BEGIN, stream=newer,
+                       mapping=mapping, payload=PointerPayload("p0", 1, 1))
+    assert router.accept(begin, decision(begin, target, RouteClass.POINTER_HIT, mapping=mapping)) is ReceiptStatus.ACCEPTED
+
+    old = InputStreamCancellationV2(
+        InputStreamRef(device, "stream", 1), SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 2,
+    )
+    assert router.cancel_stream_v2(old) is ReceiptStatus.STALE
+    assert router.stats().live_streams == 1
+    assert router.stats().queued_deliveries == 1
+
+
+def test_future_v2_cancellation_cannot_skip_an_older_live_generation(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    router, _, device, target = setup_router
+    mapping = DisplayMappingRef("display", "display-0", 1)
+    old = InputStreamRef(device, "stream", 1)
+    begin = make_event(device, 1, InputKind.POINTER, InputPhase.BEGIN, stream=old,
+                       mapping=mapping, payload=PointerPayload("p0", 1, 1))
+    assert router.accept(begin, decision(begin, target, RouteClass.POINTER_HIT, mapping=mapping)) is ReceiptStatus.ACCEPTED
+
+    future = InputStreamCancellationV2(
+        InputStreamRef(device, "stream", 2), SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 2,
+    )
+    assert router.cancel_stream_v2(future) is ReceiptStatus.REJECTED
+    assert router.stats().live_streams == 1
+    assert router.stats().queued_deliveries == 1
+    assert router.cancellation_v2(future.stream) is None
+
+
+def test_v2_cancellation_removes_only_exact_stream_from_shared_target_queue(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    router, _, device, target = setup_router
+    mapping = DisplayMappingRef("display", "display-0", 1)
+    first = InputStreamRef(device, "first", 1)
+    second = InputStreamRef(device, "second", 1)
+    for sequence, stream in ((1, first), (2, second)):
+        event = make_event(device, sequence, InputKind.POINTER, InputPhase.BEGIN, stream=stream,
+                           mapping=mapping, payload=PointerPayload("p0", sequence, sequence))
+        assert router.accept(event, decision(event, target, RouteClass.POINTER_HIT, mapping=mapping)) is ReceiptStatus.ACCEPTED
+
+    cancellation = InputStreamCancellationV2(
+        first, SeatRef("seat-owner", "seat-0", 3),
+        InputCancellationReasonV2.DEVICE_REPLACED, 3,
+    )
+    assert router.cancel_stream_v2(cancellation) is ReceiptStatus.ACCEPTED
+    drained = router.drain(target, 10)
+    assert tuple(intent.event.stream for intent in drained) == (second,)
+
+
+def test_v2_cancellation_capacity_backpressure_is_atomic(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    _, provider, device, _ = setup_router
+    router = InputRouter("small-v2", stream_limit=1)
+    router.register_provider(provider)
+    router.connect_device(device)
+    first = InputStreamCancellationV2(
+        InputStreamRef(device, "first", 1), SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 1,
+    )
+    second = InputStreamCancellationV2(
+        InputStreamRef(device, "second", 1), first.seat,
+        InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 2,
+    )
+    assert router.cancel_stream_v2(first) is ReceiptStatus.ACCEPTED
+    before = router.stats()
+    assert router.cancel_stream_v2(second) is ReceiptStatus.BACKPRESSURE
+    assert router.stats() == before
+    assert router.cancellation_v2(second.stream) is None
+
+
+def test_v2_cancellation_is_cleared_with_exact_device_disconnect(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    router, _, device, _ = setup_router
+    stream = InputStreamRef(device, "stream", 1)
+    cancellation = InputStreamCancellationV2(
+        stream, SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.SHUTDOWN, 1,
+    )
+    assert router.cancel_stream_v2(cancellation) is ReceiptStatus.ACCEPTED
+    router.disconnect_device(device)
+    assert router.cancellation_v2(stream) is None
+
+
+def test_v2_cancellation_rejects_control_fact_older_than_router_ingress_highwater(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    router, _, device, target = setup_router
+    mapping = DisplayMappingRef("display", "display-0", 1)
+    stream = InputStreamRef(device, "stream", 1)
+    begin = make_event(device, 1, InputKind.POINTER, InputPhase.BEGIN, stream=stream,
+                       mapping=mapping, payload=PointerPayload("p0", 1, 1))
+    assert router.accept(begin, decision(begin, target, RouteClass.POINTER_HIT, mapping=mapping)) is ReceiptStatus.ACCEPTED
+    update = make_event(device, 2, InputKind.POINTER, InputPhase.UPDATE, stream=stream,
+                        mapping=mapping, payload=PointerPayload("p0", 2, 2))
+    assert router.accept(update, decision(update, target, RouteClass.POINTER_HIT, mapping=mapping)) is ReceiptStatus.ACCEPTED
+
+    stale = InputStreamCancellationV2(
+        stream, SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 1,
+    )
+    assert router.cancel_stream_v2(stale) is ReceiptStatus.STALE
+    assert router.stats().live_streams == 1
+    assert router.stats().queued_deliveries == 2
+    assert router.cancellation_v2(stream) is None
+
+
+def test_v2_cancellation_ack_reclaims_full_fact_but_retains_generation_digest(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+
+    _, provider, device, _ = setup_router
+    router = InputRouter("small-v2-ack", stream_limit=1)
+    router.register_provider(provider)
+    router.connect_device(device)
+    seat = SeatRef("seat-owner", "seat-0", 1)
+    stream1 = InputStreamRef(device, "same-stream", 1)
+    first = InputStreamCancellationV2(
+        stream1, seat, InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 1,
+    )
+    assert router.cancel_stream_v2(first) is ReceiptStatus.ACCEPTED
+    assert router.cancellation_v2(stream1) == first
+    assert router.acknowledge_cancellation_v2(stream1) is ReceiptStatus.ACCEPTED
+    assert router.cancellation_v2(stream1) is None
+    assert router.acknowledge_cancellation_v2(stream1) is ReceiptStatus.DUPLICATE
+    assert router.cancel_stream_v2(first) is ReceiptStatus.DUPLICATE
+    altered = InputStreamCancellationV2(
+        stream1, seat, InputCancellationReasonV2.DEVICE_DISCONNECTED, 1,
+    )
+    assert router.cancel_stream_v2(altered) is ReceiptStatus.REJECTED
+
+    # Reclamation frees the bounded pending-fact slot; identity high-water remains.
+    stream2 = InputStreamRef(device, "same-stream", 2)
+    second = InputStreamCancellationV2(
+        stream2, seat, InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 2,
+    )
+    assert router.cancel_stream_v2(second) is ReceiptStatus.ACCEPTED
+    assert router.cancellation_v2(stream2) == second

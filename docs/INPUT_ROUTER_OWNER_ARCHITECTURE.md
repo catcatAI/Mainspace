@@ -29,7 +29,7 @@ All mutable transitions are serialized by one in-process `RLock`; no worker, tim
 | Capture leases | 64 | 128 |
 | Owner/mapping/scope revision ledgers | bounded by target/device/provider caps | same |
 
-Capacity exhaustion fails explicitly (`BACKPRESSURE` or rejected grant); no `deque(maxlen)` or silent eviction is used for pending transitions. Receipt and cancellation history use bounded oldest-first retention. Per-device sequence remains monotonic, so an event older than the current sequence is stale even after its receipt ages out.
+Capacity exhaustion fails explicitly (`BACKPRESSURE` or rejected grant); no `deque(maxlen)` or silent eviction is used for pending transitions. Input/1 receipt and cancellation history use their existing bounded retention. The additive Input/2 cancellation ledger is separate, bounded and never silently evicts a retained control fact; exact device disconnect clears that device's router-local cancellation history.
 
 ## 3. Provider, device and event ordering
 
@@ -64,3 +64,23 @@ Per-target queues are bounded. Only pointer UPDATE events with empty button stat
 Focused tests cover provider/device generation, sequence gaps and replay conflicts, queue backpressure, pointer-only safe coalescing, button/touch/IME non-coalescing, modality isolation, capture stream binding, wheel isolation, defer/retry, clock regression, mapping/owner generation freshness, stream-generation reuse, mapping/scope/target preemption, disconnect purge, receipt redaction, bounded configuration and forbidden-import audit. This is synthetic/in-memory evidence only.
 
 Not claimed: production input service, OS provider authentication, hit testing, modal arbitration, FocusPolicy/Accessibility integration, cross-owner atomicity, physical device support, evdev/HID/libinput/udev, kernel/driver/firmware, IPC/durable replay, security certification, latency guarantee, or hardware verification.
+
+
+## 8. Additive Input/2 stream cancellation control (W4.13-A2.1.1)
+
+A2.1.1 adds InputRouter.cancel_stream_v2(InputStreamCancellationV2) and cancellation_v2(stream). The original Input/1 StreamCancellation, CancellationReason, cancel_stream(), cancellation() and InputEvent ABI remain unchanged.
+
+The V2 API accepts only the exact immutable InputStreamCancellationV2 control value. It returns the existing typed ReceiptStatus:
+- ACCEPTED: the exact stream is fenced; matching live stream/capture and queued intents are removed, and its generation high-water is advanced;
+- DUPLICATE: the exact same control fact was already accepted;
+- REJECTED: the same stream identity is reused with changed control content, or a newer-generation control attempts to skip an older live generation;
+- STALE: the device is not connected at the exact DeviceRef, the control ingress sequence is older than Router's accepted device sequence, or a late old-generation fence targets a superseded stream;
+- BACKPRESSURE: the bounded V2 cancellation or stream-identity ledger cannot retain the fact safely.
+
+The Router retains the exact V2 cancellation object in a separate bounded ledger (default/hard maximum 128/256, governed by the stream capacity). It is never translated to Input/1 OWNER_LOST or EXPLICIT. A V2 control can fence a stream before its BEGIN reaches the Router; that generation is then blocked from later BEGIN. A strictly newer generation may begin. A late old-generation control cannot cancel a newer active stream. A future-generation control cannot silently skip an older active stream.
+
+The control removes only queued DeliveryIntent values whose exact InputStreamRef equals the cancelled stream, and removes its exact capture lease. It does not synthesize END/CANCEL input events, mutate device event sequence/receipts, invoke callbacks, or call another owner. Input/1 cancellation history remains separate and queryable only through cancellation().
+
+The Router validates that the exact DeviceRef is currently connected, that SeatRef.seat_id matches DeviceRef.seat_id, and that ingress_sequence is not older than the Router's accepted device sequence. It preserves the complete SeatRef (including owner/generation) in the V2 fact, but does not authenticate or independently resolve SeatRef owner/generation; that provenance must already be validated by the upstream adapter/owner chain.
+
+The V2 history is retained until exact device disconnect or explicit acknowledge_cancellation_v2(stream). Acknowledgement reclaims the full control object only after all downstream fence work succeeds; a compact generation/digest high-water remains to distinguish exact replay from conflicting reuse without retaining every full fact. Capacity exhaustion fails closed and never evicts a pending V2 fact. This bounded in-process Router record is not durable across Router/device lifecycle and is not provider authentication. The adapter acknowledges the upstream SeatInputStateOwner fence only after cancel_stream_v2 returns ACCEPTED or exact DUPLICATE, all other required downstream owner operations have succeeded, and the Router's V2 fact has been acknowledged.

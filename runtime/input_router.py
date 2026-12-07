@@ -13,7 +13,8 @@ from typing import Deque
 
 from runtime.input_contracts import (
     CancellationReason, DeviceRef, InputEvent, InputKind, InputPhase,
-    InputStreamRef, ProviderRef, ReceiptStatus, StreamCancellation, event_fingerprint,
+    InputStreamCancellationV2, InputStreamRef, ProviderRef, ReceiptStatus,
+    StreamCancellation, event_fingerprint,
 )
 from runtime.spatial_contracts import DisplayMappingRef
 
@@ -192,6 +193,9 @@ class InputRouter:
         self._receipts: dict[DeviceRef, OrderedDict[str, tuple[str, ReceiptStatus, int]]] = {}
         self._captures: dict[InputStreamRef, CaptureLease] = {}
         self._cancelled: OrderedDict[InputStreamRef, StreamCancellation] = OrderedDict()
+        # input/2 control facts are retained separately; never down-convert to input/1.
+        self._cancelled_v2: OrderedDict[InputStreamRef, InputStreamCancellationV2] = OrderedDict()
+        self._cancelled_v2_highwater: dict[tuple[DeviceRef, str], tuple[int, str]] = {}
         self._stream_highwater: dict[tuple[DeviceRef, str], int] = {}
         self._owner_revisions: dict[str, tuple[int, int]] = {}
         self._mapping_revisions: dict[DisplayMappingRef, int] = {}
@@ -264,6 +268,13 @@ class InputRouter:
         for stream in tuple(self._cancelled):
             if stream.device == device:
                 del self._cancelled[stream]
+        for stream in tuple(self._cancelled_v2):
+            if stream.device == device:
+                del self._cancelled_v2[stream]
+        self._cancelled_v2_highwater = {
+            identity: value for identity, value in self._cancelled_v2_highwater.items()
+            if identity[0] != device
+        }
         del self._devices[key]
         self._receipts.pop(device, None)
 
@@ -402,6 +413,7 @@ class InputRouter:
         if event.phase is InputPhase.BEGIN:
             highwater = self._stream_highwater.get((stream.device, stream.stream_id), 0)
             return (current is None and stream not in self._cancelled
+                    and stream not in self._cancelled_v2
                     and stream.generation > highwater
                     and len(self._streams) < self._limits["streams"]
                     and ((stream.device, stream.stream_id) in self._stream_highwater
@@ -568,6 +580,88 @@ class InputRouter:
             raise RouterError("stream must be InputStreamRef")
         with self._lock:
             return self._cancelled.get(stream)
+
+    def cancel_stream_v2(self, cancellation: InputStreamCancellationV2) -> ReceiptStatus:
+        """Apply an exact input/2 stream fence without fabricating an input/1 event."""
+        if not isinstance(cancellation, InputStreamCancellationV2):
+            raise RouterError("v2 cancellation requires exact InputStreamCancellationV2")
+        stream = cancellation.stream
+        with self._lock:
+            identity = (stream.device, stream.stream_id)
+            digest = repr(cancellation)
+            prior = self._cancelled_v2.get(stream)
+            if prior is not None:
+                return ReceiptStatus.DUPLICATE if prior == cancellation else ReceiptStatus.REJECTED
+            cancelled_high = self._cancelled_v2_highwater.get(identity)
+            if cancelled_high is not None:
+                if stream.generation < cancelled_high[0]:
+                    return ReceiptStatus.STALE
+                if stream.generation == cancelled_high[0]:
+                    return ReceiptStatus.DUPLICATE if digest == cancelled_high[1] else ReceiptStatus.REJECTED
+
+            state = self._devices.get(self._device_key(stream.device))
+            if state is None or state.ref != stream.device:
+                return ReceiptStatus.STALE
+            if cancellation.seat.seat_id != stream.device.seat_id:
+                return ReceiptStatus.REJECTED
+            if cancellation.ingress_sequence < state.last_sequence:
+                return ReceiptStatus.STALE
+
+            highwater = self._stream_highwater.get(identity, 0)
+            if stream.generation < highwater:
+                return ReceiptStatus.STALE
+
+            # A later-generation control fact cannot silently retire an older live stream.
+            # Likewise, a late old-generation fact must never cancel a newer active stream.
+            active = [
+                item for item in self._streams
+                if item.device == stream.device and item.stream_id == stream.stream_id
+            ]
+            if any(item.generation > stream.generation for item in active):
+                return ReceiptStatus.STALE
+            if any(item.generation < stream.generation for item in active):
+                return ReceiptStatus.REJECTED
+
+            if identity not in self._stream_highwater and len(self._stream_highwater) >= self._limits["streams"]:
+                return ReceiptStatus.BACKPRESSURE
+            if len(self._cancelled_v2) >= self._limits["streams"]:
+                return ReceiptStatus.BACKPRESSURE
+            if cancelled_high is None and len(self._cancelled_v2_highwater) >= self._limits["streams"]:
+                return ReceiptStatus.BACKPRESSURE
+
+            # All validation and capacity checks precede mutation.
+            self._streams.pop(stream, None)
+            self._captures.pop(stream, None)
+            for target, queue in tuple(self._queues.items()):
+                kept = deque(intent for intent in queue if intent.event.stream != stream)
+                if kept:
+                    self._queues[target] = kept
+                else:
+                    del self._queues[target]
+            self._stream_highwater[identity] = max(highwater, stream.generation)
+            self._cancelled_v2[stream] = cancellation
+            self._cancelled_v2_highwater[identity] = (stream.generation, digest)
+            return ReceiptStatus.ACCEPTED
+
+    def acknowledge_cancellation_v2(self, stream: InputStreamRef) -> ReceiptStatus:
+        """Reclaim an applied V2 control fact after all downstream fence work succeeds."""
+        if not isinstance(stream, InputStreamRef):
+            raise RouterError("v2 cancellation acknowledgement requires InputStreamRef")
+        with self._lock:
+            retained = self._cancelled_v2.pop(stream, None)
+            if retained is not None:
+                return ReceiptStatus.ACCEPTED
+            high = self._cancelled_v2_highwater.get((stream.device, stream.stream_id))
+            if high is not None and stream.generation == high[0]:
+                return ReceiptStatus.DUPLICATE
+            return ReceiptStatus.STALE
+
+    def cancellation_v2(self, stream: InputStreamRef) -> InputStreamCancellationV2 | None:
+        """Return the exact retained input/2 control fact, never a projected input/1 reason."""
+        if not isinstance(stream, InputStreamRef):
+            raise RouterError("stream must be InputStreamRef")
+        with self._lock:
+            return self._cancelled_v2.get(stream)
 
     def drain(self, target: InteractionTargetRef, limit: int = 1) -> tuple[DeliveryIntent, ...]:
         if isinstance(limit, bool) or limit < 1:

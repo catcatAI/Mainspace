@@ -120,7 +120,7 @@ This is deliberately not added to `DisplayMappingProvider` (which owns coordinat
 
 ### 5.2 Typed result
 
-A3.1.1 defines shared `InteractionTargetRef` (owner ID, target ID, owner generation and typed target kind) and `HitTestResult` containing:
+A3.1.1 defines shared `InteractionTargetRef` (owner ID, target ID, target-object generation and typed target kind) and `HitTestResult`. The target-owner generation/revision is a separate `OwnerRevisionStamp`; it must never be inferred from or compared equal to the target-object generation. `HitTestResult` contains:
 
 - exact display mapping identity, owner generation and mapping revision;
 - coordinate space and bounded query point;
@@ -217,4 +217,4 @@ The implementation must preserve all input/1 tests and existing imports, add exp
 
 ## 11. Decision and next step
 
-A3.1 design/scope is ACCEPTED. Its exact A3.1.1 implementation is now ACCEPTED; see `records/W4_13_A3_1_1_INPUT_SPATIAL_SHARED_CONTRACT_ACCEPTANCE_2026-12-07.md`. Input/1 remains unchanged; input/2 is additive; FocusPolicy exports its consumed WindowManager source stamp; spatial contracts now carry generic interaction targets and exact scene/hit-test bindings. No adapters, hit-test algorithm, Device Broker or hardware were implemented. The unique next slice is **W4.13-A3.2.0 — typed input owner-adapter scope review**. W6.11 adapter schemas and W6.12 Device Broker remain independent downstream packages; W8 remains the only future real hardware bring-up phase.
+A3.1 design/scope is ACCEPTED. Its exact A3.1.1 implementation is now ACCEPTED; see `records/W4_13_A3_1_1_INPUT_SPATIAL_SHARED_CONTRACT_ACCEPTANCE_2026-12-07.md`. Input/1 remains unchanged; input/2 is additive; FocusPolicy exports its consumed WindowManager source stamp; spatial contracts now carry generic interaction targets and exact scene/hit-test bindings. No adapters, hit-test algorithm, Device Broker or hardware were implemented. The typed adapter scope review A3.2.0 is now ACCEPTED; see `docs/INPUT_ROUTER_A3_2_ADAPTER_SCOPE.md` and `records/W4_13_A3_2_0_INPUT_ADAPTER_SCOPE_ACCEPTANCE_2026-12-07.md`. Its first authorized implementation is A3.2.1, a separately versioned compatibility projection contract; no adapter or OS provider is authorized yet. W6.11 adapter schemas and W6.12 Device Broker remain independent downstream packages; W8 remains the only future real hardware bring-up phase.

@@ -35,4 +35,4 @@ No InputRouter adapter, SeatInputStateOwner, InteractionSceneOwner, hit-test alg
 
 ## Next
 
-**W4.13-A3.2.0 — typed input owner-adapter scope review** is the unique next gate. It must re-check adapter API compatibility against input/2, decide whether adapters consume v2 directly or use a bounded explicit compatibility projection, and keep synthetic providers only. It does not authorize production device access. Device Broker remains W6.12; real hardware remains W8.
+**Historical next at the time of this record:** W4.13-A3.2.0 — typed input owner-adapter scope review (subsequently ACCEPTED). The current next slice is recorded in `PROJECT_STATUS.md` and the master plan. It must re-check adapter API compatibility against input/2, decide whether adapters consume v2 directly or use a bounded explicit compatibility projection, and keep synthetic providers only. It does not authorize production device access. Device Broker remains W6.12; real hardware remains W8.

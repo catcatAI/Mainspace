@@ -125,3 +125,27 @@ def test_gate_waiter_capacity_rejects_excess_waiter_before_enqueue():
         assert errors and isinstance(errors[0], CompositionFreshnessBusy)
     first.join(1)
     assert result == ["first"]
+
+
+
+def test_legacy_gate_alias_preserves_mandatory_context_close_quiescence():
+    item = gate()
+    entered = threading.Event()
+    release = threading.Event()
+
+    def mandatory_scope():
+        with item.mandatory("legacy-stop") as execute:
+            assert execute
+            entered.set()
+            assert release.wait(1)
+
+    thread = threading.Thread(target=mandatory_scope)
+    thread.start()
+    assert entered.wait(1)
+    item.begin_draining()
+    with pytest.raises(CompositionFreshnessError):
+        item.close()
+    release.set()
+    thread.join(1)
+    item.close()
+    assert item.is_closed

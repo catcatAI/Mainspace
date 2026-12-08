@@ -1,7 +1,7 @@
 # Neutral Owner Mutation Gate Protocol
 
-- Contract version: owner-mutation-gate/1
-- Status: W4.15-A3.11 — ACCEPTED standalone neutral infrastructure implementation; Graph/Frame/Compositor integration remains unauthorized
+- Contract version: owner-mutation-gate/2
+- Status: W4.15-A3.11 — ACCEPTED standalone neutral infrastructure implementation; A3.12.19 freezes protocol v2 shape; Graph/Frame/Compositor integration remains unauthorized
 - Global ordering authority: plans/MAINSPACE_MASTER_EXECUTION_PLAN.md
 
 ## 1. Purpose and ownership
@@ -22,6 +22,15 @@ Canonical infrastructure module: runtime/owner_mutation.py. It contains OwnerMut
 GraphApplicationSupervisor and compositor owners import only this neutral module. They must not import runtime.composition_freshness, runtime.compositor_domain, runtime.software_compositor or Presentation/Scene implementations.
 
 For compatibility, runtime.composition_freshness re-exports the exact same class/config/error objects under historical names (CompositionFreshnessGate = OwnerMutationGate). It does not wrap/subclass the implementation or create another lock. The legacy freshness_serialized decorator is an alias of owner_mutation_serialized. The composition root injects the exact same object into all participating owners. CompositorDomain validates object identity, not value equality.
+
+## 2.1 Structural consumer protocol (v2)
+
+GraphApplicationSupervisor and FramePublicationAuthority require the neutral structural protocol to declare all three operations already implemented by the concrete Gate:
+- hold() — ordinary FIFO admission context manager;
+- mandatory(intent) — priority, bounded, duplicate-coalescing lifecycle context manager yielding execute: bool;
+- deadline_exceeded() — cooperative deadline query for the current holder.
+
+The caller-facing Protocol signatures are hold() -> ContextManager[OwnerMutationGateProtocol], mandatory(intent: Hashable) -> ContextManager[bool], and deadline_exceeded() -> bool. Concrete @contextmanager generator implementations may retain Iterator annotations. The protocol exposes no concrete Gate internals, private locks, direct acquire/release, close/drain operations or compositor modules.
 
 ## 3. Gate state and acquisition lanes
 
@@ -52,6 +61,9 @@ Lifecycle activation/terminalization and source revocation cannot be dropped bec
 - Mandatory transitions recheck owner state under the owner-local lock and are idempotent. Duplicate stop/failure/close requests do not create duplicate revocations or lifecycle revisions. Gate-level duplicate intent keys coalesce while outstanding: one caller receives execute=True; duplicates wait and receive execute=False.
 - The current holder is never force-released. Hold deadline is cooperative, not a watchdog.
 - If a holder fails to progress, mandatory callers remain pending and the system reports shutdown/revocation pending. It must not report successful stop, close_all or frame-source revocation before commit.
+- The concrete Gate tracks two Condition-guarded internal lifetimes: mandatory_admissions counts every accepted low-level admission attempt through its ticket/duplicate/rejection linearization; mandatory_contexts counts each public mandatory() scope through completion of its yielded body, including execute=False receipt inspection. They are not public telemetry or Graph receipt storage.
+- Duplicate joiners and capacity waiters remain admission-counted while parked. A unique admission is not uncounted until its ticket is represented in the queue or holder. The public context count remains active after a duplicate outcome until the caller exits the context.
+- A True context releases its exact holder before decrementing its context count; a False context never releases the leader's ticket. Every exception path balances its own counts exactly once.
 
 This is safety over availability. The design keeps critical sections short (§5); it does not claim a hard wall-clock upper bound under arbitrary thread starvation or process failure.
 
@@ -59,7 +71,7 @@ This is safety over availability. The design keeps critical sections short (§5)
 
 - begin_draining() changes OPEN→DRAINING and rejects new ordinary work.
 - Mandatory lifecycle work remains admissible while DRAINING.
-- The composition root calls close() only after all participating owners have stopped admitting work, GraphApplicationSupervisor has revoked every active capability, and no mandatory transition remains queued or held. begin_draining() implements OPEN→DRAINING; close() rejects any holder, waiter or outstanding mandatory intent and then makes CLOSED terminal.
+- The composition root calls close() only after all participating owners have stopped admitting work, GraphApplicationSupervisor has revoked every active capability, and no mandatory transition remains queued or held. begin_draining() implements OPEN→DRAINING. close() atomically checks the holder, ordinary/mandatory queues, intent map, mandatory admission-attempt count and mandatory context-scope count under the same Condition. It commits DRAINING→CLOSED only when all are empty/zero; otherwise it raises immediately and leaves DRAINING so the root can retry after owner quiescence.
 - CLOSED is terminal. Reopening requires a new owner domain and new owner generations; never reset the old Gate in place.
 
 ## 4. Lifecycle capability protocol

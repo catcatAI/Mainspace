@@ -7,7 +7,7 @@ from enum import Enum
 import math
 from threading import Condition, get_ident
 from time import monotonic
-from typing import Hashable, Iterator, Protocol
+from typing import ContextManager, Hashable, Iterator, Protocol
 
 
 class OwnerMutationError(RuntimeError):
@@ -75,6 +75,9 @@ class OwnerMutationGate:
         self._ordinary: deque[_Ticket] = deque()
         self._mandatory: deque[_Ticket] = deque()
         self._mandatory_intents: dict[Hashable, _Ticket] = {}
+        # Both counters are guarded by _condition; these are lifecycle invariants.
+        self._mandatory_admissions = 0
+        self._mandatory_contexts = 0
 
     @property
     def state(self) -> OwnerMutationState:
@@ -148,45 +151,50 @@ class OwnerMutationGate:
         with self._condition:
             if self._state is OwnerMutationState.CLOSED:
                 raise OwnerMutationBusy("closed gate rejects mandatory work")
-            self._check_reentrant(ident)
-            existing = self._mandatory_intents.get(intent)
-            if existing is not None:
-                while self._mandatory_intents.get(intent) is existing:
-                    self._condition.wait()
-                return False
-            while len(self._mandatory_intents) >= self.config.mandatory_intent_capacity:
-                if self._state is OwnerMutationState.CLOSED:
-                    raise OwnerMutationBusy("closed gate rejects mandatory work")
-                self._condition.wait()
+            self._mandatory_admissions += 1
+            try:
+                self._check_reentrant(ident)
                 existing = self._mandatory_intents.get(intent)
                 if existing is not None:
                     while self._mandatory_intents.get(intent) is existing:
                         self._condition.wait()
                     return False
-            if self._state is OwnerMutationState.CLOSED:
-                raise OwnerMutationBusy("closed gate rejects mandatory work")
-            ticket = _Ticket(ident, "mandatory", intent)
-            self._mandatory_intents[intent] = ticket
-            self._mandatory.append(ticket)
-            try:
-                while True:
+                while len(self._mandatory_intents) >= self.config.mandatory_intent_capacity:
                     if self._state is OwnerMutationState.CLOSED:
                         raise OwnerMutationBusy("closed gate rejects mandatory work")
-                    if self._holder is None and self._mandatory[0] is ticket:
-                        self._mandatory.popleft()
-                        ticket.started = monotonic()
-                        self._holder = ticket
-                        return True
                     self._condition.wait()
-            except BaseException:
+                    existing = self._mandatory_intents.get(intent)
+                    if existing is not None:
+                        while self._mandatory_intents.get(intent) is existing:
+                            self._condition.wait()
+                        return False
+                if self._state is OwnerMutationState.CLOSED:
+                    raise OwnerMutationBusy("closed gate rejects mandatory work")
+                ticket = _Ticket(ident, "mandatory", intent)
                 try:
-                    self._mandatory.remove(ticket)
-                except ValueError:
-                    pass
-                if self._mandatory_intents.get(intent) is ticket:
-                    del self._mandatory_intents[intent]
+                    self._mandatory_intents[intent] = ticket
+                    self._mandatory.append(ticket)
+                    while True:
+                        if self._state is OwnerMutationState.CLOSED:
+                            raise OwnerMutationBusy("closed gate rejects mandatory work")
+                        if self._holder is None and self._mandatory[0] is ticket:
+                            self._mandatory.popleft()
+                            ticket.started = monotonic()
+                            self._holder = ticket
+                            return True
+                        self._condition.wait()
+                except BaseException:
+                    try:
+                        self._mandatory.remove(ticket)
+                    except ValueError:
+                        pass
+                    if self._mandatory_intents.get(intent) is ticket:
+                        del self._mandatory_intents[intent]
+                    self._condition.notify_all()
+                    raise
+            finally:
+                self._mandatory_admissions -= 1
                 self._condition.notify_all()
-                raise
 
     def release(self) -> None:
         with self._condition:
@@ -206,10 +214,14 @@ class OwnerMutationGate:
 
     def close(self) -> None:
         with self._condition:
-            if self._holder is not None or self._ordinary or self._mandatory or self._mandatory_intents:
-                raise OwnerMutationError("Gate can close only after all holders, waiters and mandatory intents quiesce")
             if self._state is OwnerMutationState.OPEN:
                 raise OwnerMutationError("Gate must enter DRAINING before CLOSED")
+            if (self._holder is not None or self._ordinary or self._mandatory
+                    or self._mandatory_intents or self._mandatory_admissions
+                    or self._mandatory_contexts):
+                raise OwnerMutationError(
+                    "Gate can close only after holders, waiters, intents and mandatory scopes quiesce"
+                )
             self._state = OwnerMutationState.CLOSED
             self._condition.notify_all()
 
@@ -223,18 +235,31 @@ class OwnerMutationGate:
 
     @contextmanager
     def mandatory(self, intent: Hashable) -> Iterator[bool]:
-        execute = self.acquire_mandatory(intent)
+        with self._condition:
+            if self._state is OwnerMutationState.CLOSED:
+                raise OwnerMutationBusy("closed gate rejects mandatory work")
+            self._mandatory_contexts += 1
+        execute = False
+        acquired = False
         try:
+            execute = self.acquire_mandatory(intent)
+            acquired = execute
             yield execute
         finally:
-            if execute:
-                self.release()
+            try:
+                if acquired:
+                    self.release()
+            finally:
+                with self._condition:
+                    self._mandatory_contexts -= 1
+                    self._condition.notify_all()
 
 
 class OwnerMutationGateProtocol(Protocol):
-    """Neutral surface consumed by upstream lifecycle/frame authorities."""
+    """Neutral caller-facing surface consumed by lifecycle/frame authorities."""
 
-    def hold(self): ...
+    def hold(self) -> ContextManager["OwnerMutationGateProtocol"]: ...
+    def mandatory(self, intent: Hashable) -> ContextManager[bool]: ...
     def deadline_exceeded(self) -> bool: ...
 
 

@@ -277,3 +277,45 @@
 - `W4_15_A3_12_1_SHORT_GATE_COMPOSITOR_TRANSACTION_CONTRACT_DESIGN_2026-12-08.md` — A3.12.1 docs-only short-gate compositor transaction contract design; capture/reserve, work outside Gate and final revalidate/publish; no Runtime/test change.
 - `W4_15_A3_12_2_SHORT_GATE_COMPOSITOR_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md` — A3.12.2 static readiness review; implementation NOT READY pending docs-only A3.12.3 contract correction; no Runtime/test allowlist.
 - `W5_0_UNIFIED_AI_PROJECT_REFERENCE_REVIEW_2026-12-08.md` — R-AI-001 詳細來源審查；所有參考來源的統一發現入口由 docs/MAINSPACE_REFERENCE_CATALOG.md 維護。
+- `W4_15_A3_12_3_SHORT_GATE_COMPOSITOR_CONTRACT_CORRECTION_2026-12-08.md` — Short-Gate lock-order、Shell/Presentation freshness、OutputLease、aggregate profile 與 trusted failsafe 契約修正。
+- `W4_15_A3_12_4_SHORT_GATE_COMPOSITOR_READINESS_STATIC_REVIEW_2026-12-08.md` — Corrected short-Gate contract source/readiness review；implementation NOT READY。
+- `W4_15_A3_12_5_SHELL_CRITICAL_SURFACE_AUTHORITY_CONTRACT_DESIGN_2026-12-08.md` — Shell critical manifest、trusted failsafe、LKG invalidation 的 docs-only authority design。
+- `W4_15_A3_12_6_AGGREGATE_COMPOSITOR_RESOURCE_PROFILE_INVENTORY_2026-12-08.md` — Aggregate allocation/lifetime inventory 與平台量測計畫。
+- `W4_15_A3_12_7_SHORT_GATE_END_TO_END_READINESS_STATIC_REVIEW_2026-12-08.md` — Short-Gate end-to-end readiness static review；依賴阻礙與最小 cut。
+- `W4_15_A3_12_8_SHORT_GATE_DEPENDENCY_CUT_AND_E0_PROBE_DESIGN_2026-12-08.md` — Acyclic prerequisite order、E0 measurement-only Probe 與 Demo boundary。
+- `W4_15_A3_12_9_PREREQUISITE_API_SOURCE_SCOPE_REVIEW_2026-12-08.md` — Shell/Presentation/frame/snapshot source seam review 與精確分階段 allowlist。
+- `W4_15_A3_12_10_SHELL_VISUAL_CATALOG_CRITICAL_MANIFEST_API_CONTRACT_2026-12-08.md` — Shell-owned canonical visual catalog、critical manifest/failsafe projection 與 InteractionScene input-only authority。
+- `W4_15_A3_12_11_SHELL_VISUAL_CATALOG_SOURCE_READINESS_REVIEW_2026-12-08.md` — Source review；缺少 neutral visual types、production assembly root、Gate injection 與 atomic Shell publication。
+- `W4_15_A3_12_12_NEUTRAL_VISUAL_CONTRACT_ASSEMBLY_LIFECYCLE_DESIGN_2026-12-08.md` — Neutral visual contracts、assembly lifecycle、exact Gate injection 與 atomic Shell publication design。
+- `W4_15_A3_12_13_VISUAL_SURFACE_RUNTIME_SCHEMA_READINESS_REVIEW_2026-12-08.md` — Neutral visual schema readiness；精確一模組／一測試檔 allowlist。
+- `W4_15_A3_12_14_VISUAL_SURFACE_RUNTIME_CONTRACT_IMPLEMENTATION_ACCEPTANCE_2026-12-08.md` — Neutral visual contract module implementation；27 focused tests passed。
+- `W4_15_A3_12_15_VISUAL_SURFACE_RUNTIME_CONTRACT_FOCUSED_REVIEW_2026-12-08.md` — Accepted source/API review of neutral visual contract module at bounded data-contract maturity。
+- `W4_15_A3_12_16_ASSEMBLY_OWNER_GATE_INJECTION_READINESS_REVIEW_2026-12-08.md` — accepted static review; Graph/InteractionScene Gate integration not ready due callback/wait phases and nested non-reentrant mutations.
+- `W4_15_A3_12_17_GRAPH_APPLICATION_LIFECYCLE_GATE_PHASE_CONTRACT_2026-12-08.md` — accepted docs-only Graph lifecycle phase contract; Gate protects transitions, never app callbacks/waits.
+- `W4_15_A3_12_18_GRAPH_FRAME_PUBLICATION_GATE_READINESS_REVIEW_2026-12-08.md` — accepted static review; FramePublicationAuthority/capability API absent, so Graph Gate implementation is not ready.
+- `W4_15_A3_12_19_NEUTRAL_APP_INSTANCE_FRAME_SOURCE_CAPABILITY_GATE_PROTOCOL_SCHEMA_2026-12-08.md` — 中立 AppInstance frame-source capability identity/state/revision、Gate mandatory protocol v2、Graph lifecycle phases 與 FramePublicationAuthority consumer oracle 的文件規格及跨契約調和。
+- `W4_15_A3_12_20_GRAPH_CAPABILITY_GATE_SCHEMA_SOURCE_READINESS_REVIEW_2026-12-08.md` — Graph/Gate schema 對照實際 source；確認 AppInstanceRef 重建、Gate injection、operation token、close_all barrier 與 INVOKE completion coalescing 缺口，implementation NOT READY，未核發 allowlist。
+- `W4_15_A3_12_21_BOUNDED_INVOKE_COMPLETION_RECEIPT_MANDATORY_DRAIN_PROTOCOL_2026-12-08.md` — 每次 INVOKE 的 admission/completion receipt、有界單一 per-instance inbox、mandatory coalesced drain、execute=False retry、exact-once inflight accounting 與 STOP/close_all 競態規格。
+- `W4_15_A3_12_22_GRAPH_LIFECYCLE_DRAIN_STOP_CLOSE_ALL_STATE_MACHINE_RECONCILIATION_2026-12-08.md` — ACCEPTED documentation-only; Runtime NOT READY.
+- `W4_15_A3_12_23_GRAPH_RECEIPT_OPERATION_TOKEN_AGGREGATE_PROFILE_SOURCE_READINESS_REVIEW_2026-12-08.md` — ACCEPTED source-readiness review; Runtime NOT READY.
+- `W4_15_A3_12_24_NEUTRAL_GRAPH_LIFECYCLE_RECEIPT_OPERATION_TOKEN_RESOURCE_CANCELLATION_SCHEMA_2026-12-08.md` — schema acceptance; documentation-only, Runtime NOT READY.
+- `W4_15_A3_12_25_GRAPH_LIFECYCLE_RESOURCE_PROFILE_CALLBACK_TERMINATION_MEASUREMENT_PLAN_2026-12-08.md` — documentation-only evidence plan; no measurements; Graph Runtime NOT READY.
+- `W4_15_A3_12_26_GRAPH_LIFECYCLE_MEASUREMENT_PROBE_CALLBACK_OBSERVATION_SOURCE_READINESS_REVIEW_2026-12-08.md` — ACCEPTED source review; probe NOT READY; no safe generic close-observation seam or isolated target.
+- `W4_15_A3_12_27_GRAPH_LIFECYCLE_CALLBACK_OBSERVATION_GATE_MEASUREMENT_ADAPTER_CONTRACT_DESIGN_2026-12-08.md` — ACCEPTED documentation/design only; no Runtime/probe implementation; Graph measurement probe remains NOT READY.
+- `W4_15_A3_12_28_CALLBACK_OBSERVATION_CONTRACT_GRAPH_CALLSITE_SOURCE_READINESS_REVIEW_2026-12-08.md` — ACCEPTED source review; call sites are outside Condition, but arbitrary observer injection rejected; no implementation allowlist.
+- `W4_15_A3_12_29_GRAPH_CALLBACK_OBSERVATION_BOUNDED_BUFFER_LOSS_ACCOUNTING_DESIGN_2026-12-08.md` — ACCEPTED design only; atomic loss-accounting provider and implementation remain NOT READY.
+- `W4_15_A3_12_30_CALLBACK_OBSERVATION_ATOMIC_LOSS_PRIMITIVE_TARGET_COMPATIBILITY_REVIEW_2026-12-08.md` — ACCEPTED target/source review; optional native extension direction identified; no implementation allowlist.
+- `W4_15_A3_12_31_OPTIONAL_NATIVE_PROBE_EXTENSION_BUILD_ABI_BOUNDARY_DESIGN_2026-12-08.md` — W4.15-A3.12.31 optional native probe extension build/ABI boundary design acceptance.
+- `W4_15_A3_12_32_OPTIONAL_NATIVE_PROBE_API_BUILD_SURFACE_SOURCE_READINESS_REVIEW_2026-12-08.md` — W4.15-A3.12.32 source/build-surface readiness review acceptance.
+- `W4_15_A3_12_33_PURE_PYTHON_OPTIONAL_NATIVE_PROBE_ADAPTER_AVAILABILITY_QUIESCENCE_CONTRACT_2026-12-08.md` — W4.15-A3.12.33 adapter availability/quiescence design acceptance.
+- `W4_15_A3_12_34_PROBE_PRODUCER_ADMISSION_GRAPH_SHUTDOWN_SOURCE_READINESS_REVIEW_2026-12-08.md` — W4.15-A3.12.34 source-readiness review acceptance.
+- `W4_15_A3_12_35_GRAPH_CALLBACK_TERMINAL_PROBE_QUIESCENCE_PROOF_SCHEMA_RECONCILIATION_2026-12-08.md` — A3.12.35 統一 Graph callback-terminal / Probe quiescence proof；接受 Graph receipts 作 callback 終止權威，Probe 只保留狹義 observer-call lifetime guard；docs-only。
+- `W4_15_A3_12_36_GRAPH_CALLBACK_TERMINAL_PROOF_SOURCE_API_CONSISTENCY_REVIEW_2026-12-08.md` — A3.12.36 Graph/Gate/Probe source/API readiness review；確認兩個 close join race、缺失 lifecycle receipts、canonical AppInstanceRef 與 Gate Protocol mismatch；static review only。
+- `W4_15_A3_12_37_NEUTRAL_GRAPH_LIFECYCLE_SCHEMA_SOURCE_CONTRACT_RECONCILIATION_2026-12-09.md` — A3.12.37 neutral Graph lifecycle schema/source contract reconciliation; freezes sequence scopes, canonical identity, terminal receipts, factory-validation cleanup and profile binding; documentation-only.
+- `W4_15_A3_12_38_GRAPH_RESOURCE_PROFILE_CALLBACK_TERMINATION_PREREQUISITES_2026-12-09.md` — A3.12.38 isolated measurement target, callback termination, factory rollback and resource handoff prerequisites; documentation-only.
+- `W4_15_A3_12_39_OWNER_MUTATION_GATE_PROTOCOL_V2_SOURCE_API_READINESS_REVIEW_2026-12-09.md` — A3.12.39 Gate Protocol v2 source/API review; confirms missing Protocol declaration and mandatory-waiter close-quiescence race.
+- `W4_15_A3_12_40_OWNER_MUTATION_GATE_MANDATORY_WAITER_CLOSE_QUIESCENCE_CONTRACT_2026-12-09.md` — A3.12.40 Gate mandatory waiter/context lifetime, close linearization, Graph receipt separation and deterministic test contract.
+- `W4_15_A3_12_41_OWNER_MUTATION_GATE_V2_IMPLEMENTATION_ACCEPTANCE_2026-12-09.md` — A3.12.41 neutral Gate Protocol v2 implementation acceptance; 26 focused tests passed; Graph/Frame integration excluded.
+- `W4_15_A3_12_42_OWNER_MUTATION_GATE_V2_GRAPH_INTEGRATION_READINESS_REVIEW_2026-12-09.md` — A3.12.42 Gate v2 independent source/API review and Graph lifecycle integration boundary; 43 focused tests passed; Graph remains NOT READY.
+- `W4_15_A3_12_43_DISPOSABLE_E0_TARGET_AVAILABILITY_REVIEW_2026-12-09.md` — A3.12.43 disposable E0 target availability/no-op control-plane static review; target NOT READY; no provisioning or workload.
+- `W4_15_A3_12_44_DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_2026-12-09.md` — A3.12.44 E0 provider comparison and explicit authorization boundary; conditional EC2 Taipei proposal; no provisioning.

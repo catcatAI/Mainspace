@@ -18,7 +18,7 @@
 - [GRAPH_TEXT_ARCHITECTURE.md](GRAPH_TEXT_ARCHITECTURE.md) — AI 原生 Graph Text、bounded read/write、來源／版本追溯，以及人類 Reading/Outline/Graph/Compare/Provenance 閱讀與編輯介面。
 - [THEME_DESIGN_TOKEN_CONTRACT.md](THEME_DESIGN_TOKEN_CONTRACT.md) — Theme manifest、semantic token identity/type/role、bounded values、fallback、asset provenance 與 authority boundaries（W4.10-A1 SPECIFIED；A0–A5 schema/adapters/CPU preview ACCEPTED）。
 - [PRESENTATION_SYSTEM_ARCHITECTURE.md](PRESENTATION_SYSTEM_ARCHITECTURE.md) — Display、Window、Workspace、Scene Graph、Compositor、Art/Asset、Theme、Animation、Audio、Input、Accessibility 與 Presentation Supervisor。
-- `OWNER_MUTATION_GATE_PROTOCOL.md` — W4.15-A3.9 neutral OwnerMutationGate、mandatory lifecycle revocation、lock order 與 frame publication currentness 協定；A3.11 standalone implementation accepted，domain integration remains gated。
+- [OWNER_MUTATION_GATE_PROTOCOL.md](OWNER_MUTATION_GATE_PROTOCOL.md) — W4.15-A3.12.41 Gate Protocol v2 caller-facing typing、mandatory admission/context lifetime 與原子 close quiescence；Graph/Frame integration remains gated。
 - [MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md](MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md) — 空間式 OS 桌面與互動語意。
 - [SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md](SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md) — W4.10a-A1 SystemRail/SystemTray、通知 ownership、logical coordinate、responsive profile 與 component owner 契約。
 - [SPATIAL_STATE_AND_FOCUS_CONTRACT.md](SPATIAL_STATE_AND_FOCUS_CONTRACT.md) — W4.10a-B 正交 workspace/overlay/focus/attention/lifecycle state、focus arbitration/restoration 與失效回退語意契約。
@@ -128,3 +128,35 @@
 - `FRAME_PUBLICATION_AUTHORITY_CONTRACT.md` — W4.15-A3.7 AppInstance-issued frame source capability、per-instance frame_source_revision、immutable envelope 與單向依賴設計。
 - `DEPENDENCY_CYCLE_MINIMAL_CUT_POLICY.md` — 通用依賴循環根因分析、最小 cycle core／cut、六維依賴驗證與階段收尾規則。
 - `AI_PERSONAL_PAIRING_AND_CONTEXT_CONTINUITY_CONTRACT.md` — W5.0 個人使用的一對一 Personal AI 配對、跨對話 canonical context、模型切換、代理委派與多用戶隔離基礎契約。
+- `PERSISTENT_SYSTEM_INSTANCE_AND_VIRTUALIZED_RESIDENCY.md` — 系統實例邏輯持續存在、頁面／資源虛擬化駐留、記憶體回收、checkpoint 與恢復；架構提案。
+- `SYSTEM_AUTOSAVE_AND_CHECKPOINT_POLICY.md` — 系統週期自動保存：一般模式預設 30 分鐘、可調 10–60 分鐘；專家模式依驗證過的平台 Profile 設定。
+- `DEMO_READINESS_AND_PROJECT_PLAN_AUDIT_2026-12-08.md` — Runnable Common-Application Demo 的成熟度、阻礙、依賴順序與驗收定義。
+- `SHELL_CRITICAL_SURFACE_AUTHORITY_CONTRACT.md` — Shell critical/recovery/security surfaces 的 canonical authority、required manifest、trusted failsafe 與 LKG invalidation。
+- `COMPOSITOR_AGGREGATE_RESOURCE_PROFILE_AND_MEASUREMENT_PLAN.md` — Compositor 同時存活 allocation/lease 盤點、量測程序與平台 Profile；不猜 aggregate cap。
+- `PRE_DEMO_STANDING_AUTHORIZATION_POLICY.md` — Demo 前常規工作持續授權範圍與仍需獨立核准的操作。
+- `W4_15_SHORT_GATE_DEPENDENCY_CUT_AND_E0_PROBE_DESIGN.md` — Short-Gate compositor 的無循環前置順序、E0 measurement-only Probe 與 target Profile 設計。
+- `SHELL_VISUAL_CATALOG_AND_CRITICAL_MANIFEST_API_CONTRACT.md` — Shell 唯一視覺目錄權威、critical manifest/failsafe 同快照投影、InteractionScene input-only 邊界。
+- `W4_15_SHELL_VISUAL_CONTRACT_AND_ASSEMBLY_LIFECYCLE_DESIGN.md` — 中性視覺契約、單一 assembly/lifecycle owner、exact Gate injection、Shell 原子發布與 InteractionScene 投影。
+- `VISUAL_SURFACE_RUNTIME_CONTRACT_SCHEMA.md` — Neutral visual runtime 型別 schema、candidate/committed snapshot 分離、canonical fingerprint 與 profile-bound limits。
+- `GRAPH_APPLICATION_LIFECYCLE_GATE_PHASE_CONTRACT.md` — W4.15-A3.12.17 Graph AppInstance lifecycle phases, mandatory revocation, callback/wait exclusion and FramePublicationAuthority ordering.
+- `APP_INSTANCE_FRAME_SOURCE_CAPABILITY_AND_GATE_PROTOCOL.md` — W4.15-A3.12.19 capability identity/state/revision and FramePublicationAuthority consumer validation; A3.12.41 aligns Gate v2 context/close-quiescence semantics.
+- `BOUNDED_INVOKE_COMPLETION_RECEIPT_AND_MANDATORY_DRAIN_PROTOCOL.md` — W4.15-A3.12.21 bounded per-instance INVOKE receipts, one coalesced mandatory drain service, exact-once accounting and STOP/close_all races.
+- `GRAPH_LIFECYCLE_DRAIN_STOP_CLOSE_ALL_STATE_MACHINE.md` — A3.12.22 documentation-only reconciliation of STARTING cancellation, close ownership/completion, failure precedence, terminal receipts and close_all barrier.
+- `GRAPH_LIFECYCLE_RECEIPT_OPERATION_TOKEN_AND_RESOURCE_CANCELLATION_SCHEMA.md` — W4.15-A3.12.24; neutral immutable schemas and bounded resource/cancellation contract; documentation-only, Runtime NOT READY.
+- `GRAPH_LIFECYCLE_RESOURCE_PROFILE_AND_CALLBACK_TERMINATION_MEASUREMENT_PLAN.md` — W4.15-A3.12.25; source-grounded workload, callback cancellation/termination evidence and Gate v2 observability plan; no measurements or Runtime changes.
+- `GRAPH_LIFECYCLE_CALLBACK_OBSERVATION_AND_GATE_MEASUREMENT_ADAPTER_CONTRACT.md` — W4.15-A3.12.27 non-authoritative bounded callback observation, public-only Gate adapter and isolated-target acceptance contract; design only.
+- `GRAPH_CALLBACK_OBSERVATION_BOUNDED_BUFFER_AND_LOSS_ACCOUNTING_DESIGN.md` — W4.15-A3.12.29 fixed-capacity callback observation ring, non-waiting producers, independent atomic loss accounting and bounded host drain; implementation NOT READY.
+- `GRAPH_CALLBACK_OBSERVATION_ATOMIC_LOSS_PRIMITIVE_AND_TARGET_COMPATIBILITY_REVIEW.md` — W4.15-A3.12.30 first-target atomic provider review; optional CPython native extension is preferred but not implemented.
+- `GRAPH_OPTIONAL_NATIVE_PROBE_EXTENSION_BUILD_ABI_BOUNDARY.md` — W4.15-A3.12.31 optional native callback-observation provider packaging, CPython ABI, minimal API and reproducible-build boundary.
+- `GRAPH_OPTIONAL_NATIVE_PROBE_API_BUILD_SURFACE_SOURCE_READINESS_REVIEW.md` — W4.15-A3.12.32 static review of the optional native probe API, actual Graph call sites and packaging/CI readiness.
+- `GRAPH_PURE_PYTHON_OPTIONAL_NATIVE_PROBE_ADAPTER_AVAILABILITY_QUIESCENCE_CONTRACT.md` — W4.15-A3.12.33 pure-Python optional-provider enablement, availability, evidence and producer-quiescence contract.
+- `GRAPH_PROBE_PRODUCER_ADMISSION_AND_LIFECYCLE_SHUTDOWN_SOURCE_READINESS_REVIEW.md` — W4.15-A3.12.34 source review of callback producer admission, Graph shutdown receipts and quiescence ordering.
+- `GRAPH_LIFECYCLE_CALLBACK_TERMINAL_QUIESCENCE_PROOF_SCHEMA.md` — W4.15-A3.12.35 統一 Graph callback terminal receipts、close_all quiescence 與 Probe observer/ring/native provider finalization proof；docs-only，Runtime/Probe NOT READY。
+- `GRAPH_CALLBACK_TERMINAL_PROOF_SOURCE_API_CONSISTENCY_REVIEW.md` — W4.15-A3.12.36 對照 Graph/Gate/Probe 實際來源，確認兩個 close race、缺失 receipts/canonical identity/Gate Protocol v2 與精確後續 allowlist；static review。
+- `GRAPH_NEUTRAL_LIFECYCLE_SCHEMA_SOURCE_CONTRACT_RECONCILIATION.md` — W4.15-A3.12.37 統一 token/receipt/identity/uint64/resource-profile 規則，補上 factory 後 metadata 驗證失敗的 close 缺口；documentation-only。
+- `GRAPH_LIFECYCLE_RESOURCE_PROFILE_AND_CALLBACK_TERMINATION_PREREQUISITES.md` — W4.15-A3.12.38 隔離量測目標、callback 終止、factory rollback 與資源交接前置條件；documentation-only。
+- `OWNER_MUTATION_GATE_PROTOCOL_V2_SOURCE_API_READINESS_REVIEW.md` — W4.15-A3.12.39 Protocol v2 型別缺漏、mandatory waiter 與 close quiescence 來源審查；static review。
+- `OWNER_MUTATION_GATE_MANDATORY_WAITER_AND_CLOSE_QUIESCENCE_CONTRACT.md` — W4.15-A3.12.40 mandatory admission/context lifetime、close 線性化與確定性測試契約。
+- `OWNER_MUTATION_GATE_V2_GRAPH_INTEGRATION_READINESS_REVIEW.md` — W4.15-A3.12.42 獨立確認 Gate v2 已可供未來消費者使用；Graph lifecycle 整合仍受 callback、receipt、資源 Profile 與 E0 target 阻擋。
+- `DISPOSABLE_E0_TARGET_AVAILABILITY_AND_CONTROL_PLANE_READINESS_REVIEW.md` — W4.15-A3.12.43 靜態盤點 E0 target、CI、cgroup 配額與 teardown 控制；結論 NOT READY。
+- `DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_AND_AUTHORIZATION_PACKAGE.md` — W4.15-A3.12.44 比較 GitHub runner、CodeBuild、EC2；條件式建議台北區 EC2 disposable VM，實際 provisioning/no-op 仍須另行明確批准。

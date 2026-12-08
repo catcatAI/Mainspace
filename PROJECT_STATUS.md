@@ -5,7 +5,7 @@
 
 > **排序權威提醒：** 本文件較早段落包含各工作包完成當時的歷史性「下一步」描述；目前全專案唯一 NEXT 只以 plans/MAINSPACE_MASTER_EXECUTION_PLAN.md 第 4 節為準。
 >
-> **目前唯一 NEXT 候選：W4.15-A3.12.3 — Documentation-only Short-Gate Contract Correction（PROPOSED，docs-only，待獨立授權）。** A3.12.2 靜態 readiness review 已 ACCEPTED，但實作 NOT READY。主要缺口：A3.12.1 Phase 1 鎖序文字互相矛盾；Shell current policy 尚無原子 freshness snapshot；Presentation 的 set_policy/set_system_message 不推進 generation；SoftwareOutput/PixelSurface 可被外部保留，沒有 bounded lease/retirement；缺 aggregate compositor budget profile；沒有 typed Shell critical security/recovery authority/failsafe。A3.12.3 只修正契約，不改 Runtime/test；之後需重新靜態審查，READY 且另行授權前不得實作。證據：records/W4_15_A3_12_2_SHORT_GATE_COMPOSITOR_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md。參考：R-GOV-001 必讀；R-UX-002／005／006 沿用既有約束；R-APP-001 不觸發。
+> **目前唯一 NEXT 候選：W4.15-A3.12.45 — E0 Provider Account / Quota / Cost Preflight and Provisioning Authorization Review（PROPOSED，read-only、需 owner 提供帳戶證據）。** A3.12.44 已 ACCEPTED（proposal only）：比較 GitHub-hosted runner、AWS CodeBuild on-demand VPC、AWS EC2 disposable VM；條件式首選 AWS EC2 台北 ap-east-2，採 private subnet/no public IP/no ingress/no general internet route、S3 endpoint 限定 source/artifact、VM 外部 controller 終止。台北區為 opt-in，EC2 instance family 與 SSM endpoint 有列示；CodeBuild endpoint list 沒列出台北，若採用須在香港/新加坡並審查跨區資料位置。GitHub hosted runner 雖為 ephemeral VM，但標準 runner 未滿足 E0 network default-deny；larger runner 私有網路受 Team/Enterprise eligibility 限制。AWS account、權限、quota、budget、GitHub plan 均未驗證；沒有選 instance size/numeric quota。下一步只做 read-only account/region/quota/cost preflight 與 IaC review；不 enable region、不建立資源、不改 IAM/VPC/network、不 launch、不上傳 source、不跑 no-op、不花費。若無帳戶證據，停下等 owner 決定，不自動換 provider。E0 target / Graph Runtime 仍 NOT READY。證據：docs/DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_AND_AUTHORIZATION_PACKAGE.md、records/W4_15_A3_12_44_DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_2026-12-09.md。
 
 ## 已完成（軟體範圍）
 
@@ -783,3 +783,37 @@ Tests 65–67 extend three-DeviceRef mixed-modality SeatRef replacement (POINTER
 - 已確認四個 Owner 的一般 mutation 路徑使用共同 Gate，但 A3.12.1 Phase 1 存在 compositor lock 與 owner snapshot 讀取重疊的矛盾。
 - Shell policy freshness snapshot 缺失；Presentation set_policy/set_system_message 未推進 generation；輸出 PixelSurface 缺 bounded lease/retirement；沒有 aggregate compositor budget profile；critical security/recovery authority/failsafe 不存在。
 - 詳見 records/W4_15_A3_12_2_SHORT_GATE_COMPOSITOR_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md。唯一 NEXT：A3.12.3 docs-only 契約修正。A2.6 保持原接受狀態。
+
+
+## W4.15-A3.12.3 — Short-Gate compositor contract correction
+
+- **ACCEPTED（docs-only）**：修正 docs/COMPOSITOR_SHORT_GATE_TRANSACTION_CONTRACT.md，新增 records/W4_15_A3_12_3_SHORT_GATE_COMPOSITOR_CONTRACT_CORRECTION_2026-12-08.md。
+- Phase 1 改為 Gate 下先以短暫 compositor lock 建立空 reservation／捕獲 LKG identity，釋放 compositor lock 後逐一讀取 Owner snapshot，再短暫 reacquire 附加 revision vector；禁止 compositor lock 包住 Owner read。
+- Shell freshness 使用完整 immutable current policy value 與既有 catalog/composition-policy/FocusScope revisions，不新增重複 policy counter。Presentation 的 set_policy/set_system_message 對 output-relevant 變更各推進既有 generation 一次。
+- 新增明確 OutputLease／exact-once release／bounded outstanding count+bytes／retired output 持續計帳規範；Python GC 或 LKG pointer replacement 不算釋放。
+- A3.5 尚未具備 typed Shell critical-surface authority/failsafe，因此 short-Gate publication 在該權威可供驗證前 fail-closed unavailable。另要求有版本、測量證據、明確 allocator/lifetime/concurrency 的 aggregate resource profile；未提供前不得分配或發布。未猜測任何 cap。
+- 沒有 Runtime/test allowlist、程式碼修改、tests/py_compile 或硬體操作。A2.6 維持原接受狀態；A3.12.2 NOT READY 不因文件修正而解除。
+- 唯一 NEXT：A3.12.4 corrected implementation readiness static review；仍需獨立授權。參考 R-GOV-001 已查閱並套用；R-UX-002/R-UX-005/R-UX-006 繼承；R-APP-001 不觸發。
+
+
+## 2026-12-08 — Whole-plan Demo readiness and periodic checkpoint requirements
+
+- 新增 docs/DEMO_READINESS_AND_PROJECT_PLAN_AUDIT_2026-12-08.md：目前沒有證據支持常見傳統應用端到端執行；主要 blockers 是 W3.5–W3.8、W3.9、完整 W4、選定 W6 路線、W1.11-G2/W2.16 durable storage 與 W7.3 E0 / approved app execution environment。新增 W7.10 Runnable Common-Application Demo Gate proposal，不改唯一 NEXT。
+- 新增 docs/SYSTEM_AUTOSAVE_AND_CHECKPOINT_POLICY.md 並整合 W2.21：一般模式預設 30 分鐘、可調 10–60 分鐘；專家模式只可在已驗證平台 profile 內自訂。週期 checkpoint 不取代重要資料 immediate durable commit，也不是 raw RAM dump。W1.11-G2/W2.16 未完成前不得宣稱 durable autosave/power-loss recovery 已實作。
+- PROJECT_STATUS 頂端唯一 NEXT 與 Master Plan 同步為 W4.15-A3.12.5；其他較早段落是歷史記錄，不構成平行排程。
+
+
+## 2026-12-08 — W4.15-A3.12.5 Shell critical-surface authority contract
+
+- ACCEPTED（docs-only）：新增 docs/SHELL_CRITICAL_SURFACE_AUTHORITY_CONTRACT.md，定義單一 Shell-owned VisualSurfaceCatalogSnapshot 中的 critical manifest、完整 immutable current policy、required surfaces、criticality/failure actions、failsafe、LKG invalidation 與 exact freshness protocol。沒有建立第二套 Shell catalog/owner/revision counter。
+- A3.5 的來源結論不變：Shell visual catalog/system surface Runtime producers 不存在；A3.12.5 只定義未來契約，不宣稱實作或物理 blanking。
+- 唯一 NEXT 更新為 W4.15-A3.12.6 Aggregate Compositor Resource Profile Source Inventory & Measurement Plan。
+
+
+## 2026-12-08 — Pre-Demo standing authorization and A3.12.6
+
+- 使用者授予 W7.10 Runnable Common-Application Demo 前，所有已登錄前置常規工作持續授權；文件、只讀研究、一般 Runtime、純軟體/mock/synthetic、明確範圍測試與 E0 可按唯一 NEXT 自動繼續，不必每個小階段重新詢問。
+- tests/l5、未篩選全測試、日用主機真實 Guest/kernel/driver/device、實體儲存寫入、VM kernel/Guest、破壞性操作、commit/push 等仍明確排除；原本獨立核准不變。政策：docs/PRE_DEMO_STANDING_AUTHORIZATION_POLICY.md。
+- W6.1-R 只讀硬體／driver／firmware 研究可提前；W6.14 實體硬體 bring-up 延至 W7.10 後 W8，W6.15 Early OS 延至 W8 後。
+- W4.15-A3.12.6 ACCEPTED（docs-only）：新增 aggregate allocation/lifetime inventory 與量測計畫；確認無 aggregate ledger/profile、OutputLease 與 SceneFrame early command bound。沒有 host measurement 或 Runtime/test 修改。
+- 唯一 NEXT 更新為 W4.15-A3.12.7 corrected end-to-end readiness static review。

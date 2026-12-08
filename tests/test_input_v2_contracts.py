@@ -5,7 +5,7 @@ import pytest
 from runtime.input_contracts import (
     BaselineValidity, DeviceRef, InputContractError, InputEvent, InputEventEnvelopeV2,
     InputKind, InputModality, InputPhase, InputStateResync, InputTrustClass,
-    KeyPayload, ModalityBaseline, MonotonicStamp, OwnerRevisionStamp, ProviderRef,
+    KeyPayload, ModalityBaseline, MonotonicStamp, OwnerIdentityStamp, OwnerRevisionStamp, ProviderRef,
     ResyncReason, SeatRef, InputDecisionProvenance,
 )
 from runtime.spatial_contracts import (
@@ -113,3 +113,21 @@ def test_upstream_state_loss_is_a_typed_v2_stream_cancellation():
         InputStreamCancellationV2(
             stream, seat, InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 0,
         )
+
+
+def test_state_owner_identity_is_an_independent_optional_v2_provenance_domain():
+    from dataclasses import replace
+    mapping = DisplayMappingRef("display", "d0", 1)
+    legacy = provenance(mapping)
+    assert legacy.seat_state_owner is None
+    owner_identity = OwnerIdentityStamp("seat-owner", 1, "instance-a")
+    bound = replace(legacy, seat_state_owner=owner_identity)
+    assert bound.seat.generation == 5
+    assert bound.seat_state_owner.generation == 1
+    assert bound.seat_state_owner == owner_identity
+    with pytest.raises(InputContractError):
+        OwnerIdentityStamp("", 1, "instance-a")
+    with pytest.raises(InputContractError):
+        OwnerIdentityStamp("seat-owner", 0, "instance-a")
+    with pytest.raises(InputContractError):
+        replace(legacy, seat_state_owner="seat-owner/1")

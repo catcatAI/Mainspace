@@ -521,3 +521,196 @@ def test_v2_cancellation_ack_reclaims_full_fact_but_retains_generation_digest(se
     )
     assert router.cancel_stream_v2(second) is ReceiptStatus.ACCEPTED
     assert router.cancellation_v2(stream2) == second
+
+
+def test_router_admission_reservation_blocks_legacy_admission_and_conflicting_mutations(setup_router):
+    from runtime.input_router import RouterError
+
+    router, provider, device, target = setup_router
+    event = make_event(device, 1)
+    route = decision(event, target)
+    token = router.reserve_admission(event, route)
+    assert token is not None
+    assert router.accept(event, route) is ReceiptStatus.BACKPRESSURE
+    changed = InputEvent(
+        device.provider, device, event.sequence, event.event_id, event.stamp,
+        InputKind.KEY, InputPhase.BEGIN, KeyPayload("KeyB", True),
+    )
+    assert router.accept_reserved(changed, route, token) is ReceiptStatus.REJECTED
+    sibling = DeviceRef(provider, "sibling-device", 1, device.seat_id)
+    router.connect_device(sibling)
+    sibling_event = make_event(sibling, 1)
+    assert router.accept(sibling_event, decision(sibling_event, target)) is ReceiptStatus.ACCEPTED
+    assert len(router.drain(target)) == 1
+    with pytest.raises(RouterError):
+        router.disconnect_device(device)
+    with pytest.raises(RouterError):
+        router.connect_device(DeviceRef(provider, device.device_id, device.generation + 1, device.seat_id))
+    with pytest.raises(RouterError):
+        router.register_provider(ProviderRef(
+            provider.owner_id, provider.provider_id, provider.generation + 1, provider.trust))
+    with pytest.raises(RouterError):
+        router.invalidate_target(target, __import__(
+            "runtime.input_contracts", fromlist=["CancellationReason"]).CancellationReason.OWNER_LOST)
+    assert router.accept_reserved(event, route, token) is ReceiptStatus.ACCEPTED
+    assert router.drain(target) == ()
+    assert router.release_admission(token) is True
+    assert router.release_admission(token) is False
+    assert len(router.drain(target)) == 1
+
+
+def test_router_reservation_token_authorizes_only_its_exact_stream_compensation(setup_router):
+    from runtime.input_contracts import (
+        CancellationReason, InputCancellationReasonV2, InputStreamCancellationV2, SeatRef,
+    )
+    from runtime.input_router import CaptureGrant
+
+    router, provider, device, target = setup_router
+    mapping = DisplayMappingRef("display", "display-0", 1)
+    stream = InputStreamRef(device, "reserved-pointer", 1)
+    event = make_event(
+        device, 1, InputKind.POINTER, InputPhase.BEGIN,
+        stream=stream, mapping=mapping,
+        payload=PointerPayload("pointer-0", 12, 14, ("primary",)),
+    )
+    route = decision(event, target, RouteClass.POINTER_HIT, mapping=mapping)
+    token = router.reserve_admission(event, route)
+    assert token is not None
+    with pytest.raises(RouterError):
+        router.invalidate_mapping(mapping, CancellationReason.MAPPING_CHANGED)
+    with pytest.raises(RouterError):
+        router.invalidate_target(target, CancellationReason.OWNER_LOST)
+    with pytest.raises(RouterError):
+        router.invalidate_shell_scope("shell-scope", 2, CancellationReason.OWNER_LOST)
+    assert router.cancel_stream(stream, CancellationReason.EXPLICIT, 2) is False
+    cancellation = InputStreamCancellationV2(
+        stream, SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.EXPLICIT, 1,
+    )
+    assert router.cancel_stream_v2(cancellation) is ReceiptStatus.BACKPRESSURE
+    assert router.accept_reserved(event, route, token) is ReceiptStatus.ACCEPTED
+    grant = CaptureGrant("grant-1", stream, target, mapping, "shell-scope", 1, 1)
+    assert router.grant_capture(grant) is False
+    assert router.grant_capture(grant, _reservation=token) is True
+    assert router.invalidate_capture(stream, CancellationReason.EXPLICIT) is False
+    assert router.cancel_stream_v2(cancellation) is ReceiptStatus.BACKPRESSURE
+    assert router.cancel_stream_v2(cancellation, _reservation=token) is ReceiptStatus.ACCEPTED
+    assert router.acknowledge_cancellation_v2(stream) is ReceiptStatus.BACKPRESSURE
+    assert router.acknowledge_cancellation_v2(stream, _reservation=token) is ReceiptStatus.ACCEPTED
+    assert router.release_admission(token) is True
+
+
+
+def test_router_fence_reservation_blocks_device_lifecycle_and_binds_exact_cancellation(setup_router):
+    from runtime.input_contracts import (
+        CancellationReason, InputCancellationReasonV2, InputStreamCancellationV2, SeatRef,
+    )
+
+    router, provider, device, target = setup_router
+    stream = InputStreamRef(device, "fence-reserved", 1)
+    event = make_event(
+        device, 1, InputKind.POINTER, InputPhase.BEGIN, stream=stream,
+        mapping=DisplayMappingRef("display", "display-0", 1),
+        payload=PointerPayload("p0", 10, 10),
+    )
+    assert router.accept(
+        event, decision(event, target, RouteClass.POINTER_HIT, mapping=event.mapping),
+    ) is ReceiptStatus.ACCEPTED
+    grant = CaptureGrant(
+        "fence-capture", stream, target, event.mapping, "shell-scope", 1, 1,
+    )
+    assert router.grant_capture(grant)
+    cancellation = InputStreamCancellationV2(
+        stream, SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.DEVICE_DISCONNECTED, 2,
+    )
+    token_result = router.reserve_fence_reconciliation(cancellation)
+    assert token_result.status is ReceiptStatus.ACCEPTED
+    token = token_result.reservation
+    assert token is not None
+    assert router.release_fence_reconciliation(token) is False
+    assert router.drain(target, 10) == ()
+    assert router.cancel_stream(stream, CancellationReason.EXPLICIT, 2) is False
+    assert router.invalidate_capture(stream, CancellationReason.EXPLICIT) is False
+    with pytest.raises(RouterError):
+        router.invalidate_mapping(event.mapping, CancellationReason.MAPPING_CHANGED)
+    with pytest.raises(RouterError):
+        router.invalidate_target(target, CancellationReason.OWNER_LOST)
+    with pytest.raises(RouterError):
+        router.invalidate_shell_scope("shell-scope", 2, CancellationReason.OWNER_LOST)
+    assert router.accept(make_event(device, 2), decision(make_event(device, 2), target)) is ReceiptStatus.BACKPRESSURE
+    with pytest.raises(RouterError):
+        router.disconnect_device(device)
+    with pytest.raises(RouterError):
+        router.register_provider(ProviderRef(
+            provider.owner_id, provider.provider_id, provider.generation + 1,
+            provider.trust,
+        ))
+    wrong = InputStreamCancellationV2(
+        stream, cancellation.seat, InputCancellationReasonV2.OWNER_LOST, 2,
+    )
+    assert router.cancel_stream_v2(wrong, _reservation=token) is ReceiptStatus.BACKPRESSURE
+    assert router.cancel_stream_v2(cancellation, _reservation=token) is ReceiptStatus.ACCEPTED
+    assert router.acknowledge_cancellation_v2(stream, _reservation=token) is ReceiptStatus.ACCEPTED
+    assert router.release_fence_reconciliation(token) is True
+    assert router.disconnect_device(device) is None
+
+
+
+def test_router_fence_reservation_result_is_typed_and_token_is_instance_bound(setup_router):
+    from runtime.input_contracts import InputCancellationReasonV2, InputStreamCancellationV2, SeatRef
+    from runtime.input_router import RouterFenceReservationResult
+
+    router, provider, device, target = setup_router
+    stream = InputStreamRef(device, "instance-bound-fence", 1)
+    event = make_event(
+        device, 1, InputKind.POINTER, InputPhase.BEGIN, stream=stream,
+        mapping=DisplayMappingRef("display", "display-0", 1),
+        payload=PointerPayload("p0", 1, 1),
+    )
+    assert router.accept(
+        event, decision(event, target, RouteClass.POINTER_HIT, mapping=event.mapping),
+    ) is ReceiptStatus.ACCEPTED
+    cancellation = InputStreamCancellationV2(
+        stream, SeatRef("seat-owner", "seat-0", 1),
+        InputCancellationReasonV2.UPSTREAM_STATE_LOSS, 2,
+    )
+    first = router.reserve_fence_reconciliation(cancellation)
+    assert isinstance(first, RouterFenceReservationResult)
+    assert first.status is ReceiptStatus.ACCEPTED
+    assert first.reservation is not None
+    assert router.reserve_fence_reconciliation(cancellation).status is ReceiptStatus.BACKPRESSURE
+
+    foreign = InputRouter(router.owner_id, router.generation)
+    foreign.register_provider(provider)
+    foreign.connect_device(device)
+    assert foreign.accept(
+        event, decision(event, target, RouteClass.POINTER_HIT, mapping=event.mapping),
+    ) is ReceiptStatus.ACCEPTED
+    foreign_result = foreign.reserve_fence_reconciliation(cancellation)
+    assert foreign_result.status is ReceiptStatus.ACCEPTED
+    assert foreign_result.reservation is not None
+    assert foreign_result.reservation.router_instance_id != first.reservation.router_instance_id
+    assert foreign.cancel_stream_v2(
+        cancellation, _reservation=first.reservation,
+    ) is ReceiptStatus.BACKPRESSURE
+    assert foreign.cancel_stream_v2(
+        cancellation, _reservation=foreign_result.reservation,
+    ) is ReceiptStatus.ACCEPTED
+    assert foreign.acknowledge_cancellation_v2(
+        stream, _reservation=foreign_result.reservation,
+    ) is ReceiptStatus.ACCEPTED
+    assert router.cancel_stream_v2(cancellation, _reservation=first.reservation) is ReceiptStatus.ACCEPTED
+    assert router.acknowledge_cancellation_v2(
+        stream, _reservation=first.reservation,
+    ) is ReceiptStatus.ACCEPTED
+
+    assert router.release_fence_reconciliation(first.reservation) is True
+    assert foreign.release_fence_reconciliation(foreign_result.reservation) is True
+    later_event = make_event(device, 2)
+    assert router.accept(later_event, decision(later_event, target)) is ReceiptStatus.ACCEPTED
+    assert router.reserve_fence_reconciliation(
+        InputStreamCancellationV2(
+            stream, cancellation.seat, cancellation.reason, 1,
+        )
+    ).status is ReceiptStatus.STALE

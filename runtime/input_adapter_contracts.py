@@ -11,7 +11,7 @@ from math import isfinite
 
 from runtime.input_contracts import (
     CoordinateSpace, DeviceRef, InputEventEnvelopeV2, InputKind, InputPhase, InputRoutingDecisionV2,
-    MonotonicStamp, OwnerRevisionStamp, ProviderRef, RoutingOutcomeV2,
+    MonotonicStamp, OwnerIdentityStamp, OwnerRevisionStamp, ProviderRef, RoutingOutcomeV2,
 )
 from runtime.input_router import (
     DecisionOutcome, InputRoutingDecision, InteractionTargetRef as LegacyTargetRef,
@@ -92,6 +92,7 @@ class SpatialPointEvidence:
     x: float
     y: float
     state_owner: OwnerRevisionStamp
+    state_owner_instance_id: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.provider, ProviderRef) or self.device.provider != self.provider:
@@ -117,6 +118,8 @@ class SpatialPointEvidence:
                 raise InputProjectionError(f"spatial point {name} exceeds bounded coordinates")
         if not isinstance(self.state_owner, OwnerRevisionStamp):
             raise InputProjectionError("spatial point requires pointer-state owner revision")
+        if self.state_owner_instance_id is not None:
+            _required(self.state_owner_instance_id, "spatial point state-owner instance id")
 
 
 @dataclass(frozen=True, slots=True)
@@ -285,10 +288,13 @@ class InputRouterCompatibilityProjection:
             raise InputProjectionError("hit-test target differs from routing decision target")
         if hit.coordinate_space != event.coordinate_space.value:
             raise InputProjectionError("hit-test coordinate space differs from input event")
-        if (point.seat_id != self.envelope.seat.seat_id
-                or point.state_owner.owner_id != provenance.seat.owner_id
-                or point.state_owner.generation != provenance.seat.generation):
-            raise InputProjectionError("spatial point is not bound to the exact seat-state owner generation")
+        owner_identity = provenance.seat_state_owner
+        if (not isinstance(owner_identity, OwnerIdentityStamp)
+                or point.seat_id != self.envelope.seat.seat_id
+                or (point.state_owner.owner_id, point.state_owner.generation) !=
+                   (owner_identity.owner_id, owner_identity.generation)
+                or point.state_owner_instance_id != owner_identity.instance_id):
+            raise InputProjectionError("spatial point is not bound to the exact seat-state owner instance")
         if event.kind is InputKind.POINTER:
             payload = event.payload
             assert isinstance(payload, PointerPayload)

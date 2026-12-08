@@ -153,6 +153,45 @@ class RouterStats:
 
 
 @dataclass(frozen=True, slots=True)
+class RouterAdmissionReservation:
+    token_id: str
+    device: DeviceRef
+    event_id: str
+    sequence: int
+    event_fingerprint: str
+    decision: InputRoutingDecision
+    stream: InputStreamRef | None
+    target: InteractionTargetRef
+    mapping: DisplayMappingRef | None
+    shell_scope_id: str
+    shell_scope_generation: int
+
+
+@dataclass(frozen=True, slots=True)
+class RouterFenceReservation:
+    token_id: str
+    router_owner_id: str
+    router_generation: int
+    router_instance_id: object
+    cancellation: InputStreamCancellationV2
+
+    @property
+    def stream(self) -> InputStreamRef:
+        return self.cancellation.stream
+
+    @property
+    def device(self) -> DeviceRef:
+        return self.cancellation.stream.device
+
+
+@dataclass(frozen=True, slots=True)
+class RouterFenceReservationResult:
+    status: ReceiptStatus
+    reservation: RouterFenceReservation | None
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class _DeviceState:
     ref: DeviceRef
     last_sequence: int
@@ -184,6 +223,7 @@ class InputRouter:
         if any(isinstance(v, bool) or not isinstance(v, int) or v < 1 or v > self.HARD_LIMITS[k] for k, v in requested.items()):
             raise RouterError("capacity must be positive and within hard limits")
         self.owner_id, self.generation = owner_id, generation
+        self._instance_id = object()
         self._limits = requested
         self._lock = RLock()
         self._providers: dict[tuple[str, str], ProviderRef] = {}
@@ -201,16 +241,86 @@ class InputRouter:
         self._mapping_revisions: dict[DisplayMappingRef, int] = {}
         self._mapping_generations: dict[tuple[str, str], int] = {}
         self._scope_generations: dict[str, int] = {}
+        self._admission_reservations: dict[str, RouterAdmissionReservation] = {}
+        self._admission_sequence = 0
+        self._active_admission_reservation: RouterAdmissionReservation | None = None
+        self._fence_reservations: dict[str, RouterFenceReservation] = {}
+        self._fence_reservation_acknowledged: set[str] = set()
+        self._fence_reservation_sequence = 0
 
     @staticmethod
     def _device_key(device: DeviceRef) -> tuple[str, str, int, str, str]:
         p = device.provider
         return (p.owner_id, p.provider_id, p.generation, device.seat_id, device.device_id)
 
+    def reserve_fence_reconciliation(
+        self, cancellation: InputStreamCancellationV2
+    ) -> RouterFenceReservationResult:
+        """Reserve one exact active-device fence through upstream prefix acknowledgement."""
+        if not isinstance(cancellation, InputStreamCancellationV2):
+            return RouterFenceReservationResult(ReceiptStatus.REJECTED, None, "exact V2 cancellation is required")
+        with self._lock:
+            device, stream = cancellation.stream.device, cancellation.stream
+            state = self._devices.get(self._device_key(device))
+            if state is None or state.ref != device:
+                return RouterFenceReservationResult(ReceiptStatus.STALE, None, "exact Router DeviceRef is inactive")
+            if cancellation.seat.seat_id != device.seat_id:
+                return RouterFenceReservationResult(ReceiptStatus.REJECTED, None, "cancellation SeatRef does not match DeviceRef seat")
+            if cancellation.ingress_sequence < state.last_sequence:
+                return RouterFenceReservationResult(ReceiptStatus.STALE, None, "fence cancellation sequence was overtaken")
+            if any(r.device == device for r in self._admission_reservations.values()):
+                return RouterFenceReservationResult(ReceiptStatus.BACKPRESSURE, None, "device has an active admission reservation")
+            if any(r.device == device or r.stream == stream
+                   for r in self._fence_reservations.values()):
+                return RouterFenceReservationResult(ReceiptStatus.BACKPRESSURE, None, "device or stream already has a fence reservation")
+            self._fence_reservation_sequence += 1
+            token = RouterFenceReservation(
+                f"{self.owner_id}:{self.generation}:fence:{self._fence_reservation_sequence}",
+                self.owner_id, self.generation, self._instance_id, cancellation,
+            )
+            self._fence_reservations[token.token_id] = token
+            return RouterFenceReservationResult(ReceiptStatus.ACCEPTED, token, "exact fence reservation acquired")
+
+    def release_fence_reconciliation(self, reservation: RouterFenceReservation) -> bool:
+        if not isinstance(reservation, RouterFenceReservation):
+            return False
+        with self._lock:
+            if (self._fence_reservations.get(reservation.token_id) != reservation
+                    or reservation.token_id not in self._fence_reservation_acknowledged):
+                return False
+            del self._fence_reservations[reservation.token_id]
+            self._fence_reservation_acknowledged.discard(reservation.token_id)
+            return True
+
+    def _valid_fence_reservation_locked(
+        self, reservation: RouterFenceReservation | None,
+        cancellation: InputStreamCancellationV2 | None = None,
+        stream: InputStreamRef | None = None,
+    ) -> bool:
+        if not isinstance(reservation, RouterFenceReservation):
+            return False
+        if self._fence_reservations.get(reservation.token_id) != reservation:
+            return False
+        if (reservation.router_owner_id, reservation.router_generation, reservation.router_instance_id) != (
+            self.owner_id, self.generation, self._instance_id
+        ):
+            return False
+        if cancellation is not None and reservation.cancellation != cancellation:
+            return False
+        if stream is not None and reservation.stream != stream:
+            return False
+        return True
+
     def register_provider(self, provider: ProviderRef) -> None:
         if not isinstance(provider, ProviderRef):
             raise RouterError("provider must be ProviderRef")
         with self._lock:
+            if any(r.device.provider.owner_id == provider.owner_id and r.device.provider.provider_id == provider.provider_id
+                   for r in self._admission_reservations.values()) or any(
+                r.device.provider.owner_id == provider.owner_id and r.device.provider.provider_id == provider.provider_id
+                for r in self._fence_reservations.values()
+            ):
+                raise RouterError("provider replacement conflicts with an outstanding reservation")
             key = (provider.owner_id, provider.provider_id)
             current = self._providers.get(key)
             if current is not None and provider.generation <= current.generation:
@@ -230,6 +340,12 @@ class InputRouter:
         if not isinstance(device, DeviceRef):
             raise RouterError("device must be DeviceRef")
         with self._lock:
+            if any(r.device.provider == device.provider and r.device.device_id == device.device_id
+                   for r in self._admission_reservations.values()) or any(
+                r.device.provider == device.provider and r.device.device_id == device.device_id
+                for r in self._fence_reservations.values()
+            ):
+                raise RouterError("device replacement conflicts with an outstanding reservation")
             key = (device.provider.owner_id, device.provider.provider_id)
             if self._providers.get(key) != device.provider:
                 raise RouterError("provider is not registered at this generation")
@@ -248,6 +364,10 @@ class InputRouter:
         if not isinstance(device, DeviceRef):
             raise RouterError("device must be DeviceRef")
         with self._lock:
+            if any(r.device == device for r in self._admission_reservations.values()) or any(
+                r.device == device for r in self._fence_reservations.values()
+            ):
+                raise RouterError("device disconnect conflicts with an outstanding reservation")
             self._disconnect_locked(device, CancellationReason.DEVICE_DISCONNECTED)
 
     def _disconnect_locked(self, device: DeviceRef, reason: CancellationReason) -> None:
@@ -278,10 +398,71 @@ class InputRouter:
         del self._devices[key]
         self._receipts.pop(device, None)
 
+    def reserve_admission(self, event: InputEvent, decision: InputRoutingDecision) -> RouterAdmissionReservation | None:
+        """Serialize exact Router admission against conflicting owner mutations."""
+        if not isinstance(event, InputEvent) or not isinstance(decision, InputRoutingDecision):
+            return None
+        with self._lock:
+            state = self._devices.get(self._device_key(event.device))
+            if (state is None or state.ref != event.device or event.provider != event.device.provider
+                    or decision.device != event.device or decision.event_id != event.event_id
+                    or decision.sequence != event.sequence or event.sequence <= state.last_sequence
+                    or not self._validate_decision(event, decision) or not self._decision_is_fresh(decision)
+                    or not self._decision_capacity_available(decision)):
+                return None
+            if (any(r.device == event.device or (event.stream is not None and r.stream == event.stream)
+                    for r in self._admission_reservations.values())
+                    or any(r.device == event.device for r in self._fence_reservations.values())):
+                return None
+            if event.stream is not None and not self._stream_transition_valid(event):
+                return None
+            self._admission_sequence += 1
+            token = RouterAdmissionReservation(f"{self.owner_id}:{self.generation}:{self._admission_sequence}", event.device, event.event_id,
+                event.sequence, event_fingerprint(event).digest_hex, decision, event.stream, decision.target, decision.mapping,
+                decision.shell_scope_id, decision.shell_scope_generation)
+            self._admission_reservations[token.token_id] = token
+            return token
+
+    def release_admission(self, reservation: RouterAdmissionReservation) -> bool:
+        if not isinstance(reservation, RouterAdmissionReservation):
+            return False
+        with self._lock:
+            if self._admission_reservations.get(reservation.token_id) != reservation:
+                return False
+            del self._admission_reservations[reservation.token_id]
+            return True
+
+    def accept_reserved(self, event: InputEvent, decision: InputRoutingDecision,
+                        reservation: RouterAdmissionReservation) -> ReceiptStatus:
+        if not isinstance(reservation, RouterAdmissionReservation):
+            return ReceiptStatus.REJECTED
+        with self._lock:
+            if self._admission_reservations.get(reservation.token_id) != reservation:
+                return ReceiptStatus.REJECTED
+            if (reservation.device != event.device or reservation.event_id != event.event_id
+                    or reservation.sequence != event.sequence
+                    or reservation.event_fingerprint != event_fingerprint(event).digest_hex
+                    or reservation.decision != decision or reservation.stream != event.stream
+                    or reservation.target != decision.target or reservation.mapping != decision.mapping
+                    or reservation.shell_scope_id != decision.shell_scope_id
+                    or reservation.shell_scope_generation != decision.shell_scope_generation):
+                return ReceiptStatus.REJECTED
+            self._active_admission_reservation = reservation
+            try:
+                return self.accept(event, decision)
+            finally:
+                self._active_admission_reservation = None
+
     def accept(self, event: InputEvent, decision: InputRoutingDecision) -> ReceiptStatus:
         if not isinstance(event, InputEvent) or not isinstance(decision, InputRoutingDecision):
             return ReceiptStatus.REJECTED
         with self._lock:
+            if any(r.device == event.device for r in self._fence_reservations.values()):
+                return ReceiptStatus.BACKPRESSURE
+            outstanding = [r for r in self._admission_reservations.values() if r.device == event.device]
+            active_token = self._active_admission_reservation
+            if outstanding and (len(outstanding) != 1 or outstanding[0] != active_token):
+                return ReceiptStatus.BACKPRESSURE
             state = self._devices.get(self._device_key(event.device))
             fp = event_fingerprint(event)
             if state is None or state.ref != event.device or event.provider != event.device.provider:
@@ -459,8 +640,14 @@ class InputRouter:
                 and prior.shell_scope_generation == d.shell_scope_generation
                 and prior.event.coordinate_space == event.coordinate_space)
 
-    def grant_capture(self, grant: CaptureGrant) -> bool:
+    def grant_capture(self, grant: CaptureGrant,
+                      _reservation: RouterAdmissionReservation | None = None) -> bool:
         with self._lock:
+            held = [r for r in self._admission_reservations.values() if r.device == grant.stream.device]
+            if held and (len(held) != 1 or held[0] != _reservation or held[0].stream != grant.stream):
+                return False
+            if any(r.device == grant.stream.device for r in self._fence_reservations.values()):
+                return False
             if self._streams.get(grant.stream) != (InputKind.POINTER, grant.mapping) or grant.stream in self._captures:
                 return False
             owner = self._owner_revisions.get(grant.target.owner_id)
@@ -492,6 +679,9 @@ class InputRouter:
         if not isinstance(stream, InputStreamRef) or not isinstance(reason, CancellationReason):
             raise RouterError("capture invalidation requires typed stream and reason")
         with self._lock:
+            if (any(r.stream == stream for r in self._admission_reservations.values())
+                    or any(r.device == stream.device for r in self._fence_reservations.values())):
+                return False
             lease = self._captures.pop(stream, None)
             if lease is None:
                 return False
@@ -503,6 +693,16 @@ class InputRouter:
         if not isinstance(mapping, DisplayMappingRef) or not isinstance(reason, CancellationReason):
             raise RouterError("mapping invalidation requires typed identity and reason")
         with self._lock:
+            if (any(r.mapping == mapping for r in self._admission_reservations.values())
+                    or any(
+                        (r.stream in self._streams and self._streams[r.stream][1] == mapping)
+                        or any(
+                            intent.event.device == r.device and intent.event.mapping == mapping
+                            for queue in self._queues.values() for intent in queue
+                        )
+                        for r in self._fence_reservations.values()
+                    )):
+                raise RouterError("mapping invalidation conflicts with an outstanding reservation")
             affected = [stream for stream, binding in self._streams.items() if binding[1] == mapping]
             for stream in affected:
                 self._cancel_stream_locked(stream, reason, self._next_cancellation_sequence(stream))
@@ -521,6 +721,15 @@ class InputRouter:
         if not isinstance(target, InteractionTargetRef) or not isinstance(reason, CancellationReason):
             raise RouterError("target invalidation requires typed identity and reason")
         with self._lock:
+            if (any(r.target == target for r in self._admission_reservations.values())
+                    or any(
+                        (self._captures.get(r.stream) is not None
+                         and self._captures[r.stream].target == target)
+                        or any(intent.event.device == r.device
+                               for intent in self._queues.get(target, ()))
+                        for r in self._fence_reservations.values()
+                    )):
+                raise RouterError("target invalidation conflicts with an outstanding reservation")
             affected = [stream for stream, lease in self._captures.items() if lease.target == target]
             for stream in affected:
                 self._cancel_stream_locked(stream, reason, self._next_cancellation_sequence(stream))
@@ -535,6 +744,21 @@ class InputRouter:
                 or not isinstance(reason, CancellationReason)):
             raise RouterError("scope identity/generation/reason is invalid")
         with self._lock:
+            if (any(r.shell_scope_id == scope_id and r.shell_scope_generation < current_generation
+                    for r in self._admission_reservations.values())
+                    or any(
+                        (lease := self._captures.get(r.stream)) is not None
+                        and lease.shell_scope_id == scope_id
+                        and lease.shell_scope_generation < current_generation
+                        or any(
+                            intent.event.device == r.device
+                            and intent.shell_scope_id == scope_id
+                            and intent.shell_scope_generation < current_generation
+                            for queue in self._queues.values() for intent in queue
+                        )
+                        for r in self._fence_reservations.values()
+                    )):
+                raise RouterError("scope invalidation conflicts with an outstanding reservation")
             if scope_id not in self._scope_generations and len(self._scope_generations) >= self._limits["providers"]:
                 raise RouterError("Shell scope revision capacity reached")
             affected = [stream for stream, lease in self._captures.items()
@@ -557,6 +781,9 @@ class InputRouter:
         if not isinstance(stream, InputStreamRef) or not isinstance(reason, CancellationReason) or isinstance(ingress_sequence, bool) or not isinstance(ingress_sequence, int) or ingress_sequence < 1:
             raise RouterError("stream cancellation requires typed identity, reason and positive sequence")
         with self._lock:
+            if (any(r.stream == stream for r in self._admission_reservations.values())
+                    or any(r.device == stream.device for r in self._fence_reservations.values())):
+                return False
             return self._cancel_stream_locked(stream, reason, ingress_sequence)
 
     def _next_cancellation_sequence(self, stream: InputStreamRef) -> int:
@@ -581,12 +808,22 @@ class InputRouter:
         with self._lock:
             return self._cancelled.get(stream)
 
-    def cancel_stream_v2(self, cancellation: InputStreamCancellationV2) -> ReceiptStatus:
+    def cancel_stream_v2(self, cancellation: InputStreamCancellationV2,
+                         _reservation: RouterAdmissionReservation | RouterFenceReservation | None = None) -> ReceiptStatus:
         """Apply an exact input/2 stream fence without fabricating an input/1 event."""
         if not isinstance(cancellation, InputStreamCancellationV2):
             raise RouterError("v2 cancellation requires exact InputStreamCancellationV2")
         stream = cancellation.stream
         with self._lock:
+            held = [r for r in self._admission_reservations.values() if r.device == stream.device]
+            if held and (len(held) != 1 or held[0] != _reservation or held[0].stream != stream):
+                return ReceiptStatus.BACKPRESSURE
+            fence_held = [r for r in self._fence_reservations.values() if r.device == stream.device]
+            if fence_held and (
+                len(fence_held) != 1
+                or not self._valid_fence_reservation_locked(_reservation, cancellation=cancellation)
+            ):
+                return ReceiptStatus.BACKPRESSURE
             identity = (stream.device, stream.stream_id)
             digest = repr(cancellation)
             prior = self._cancelled_v2.get(stream)
@@ -643,16 +880,30 @@ class InputRouter:
             self._cancelled_v2_highwater[identity] = (stream.generation, digest)
             return ReceiptStatus.ACCEPTED
 
-    def acknowledge_cancellation_v2(self, stream: InputStreamRef) -> ReceiptStatus:
+    def acknowledge_cancellation_v2(self, stream: InputStreamRef,
+                                    _reservation: RouterAdmissionReservation | RouterFenceReservation | None = None) -> ReceiptStatus:
         """Reclaim an applied V2 control fact after all downstream fence work succeeds."""
         if not isinstance(stream, InputStreamRef):
             raise RouterError("v2 cancellation acknowledgement requires InputStreamRef")
         with self._lock:
+            held = [r for r in self._admission_reservations.values() if r.device == stream.device]
+            if held and (len(held) != 1 or held[0] != _reservation or held[0].stream != stream):
+                return ReceiptStatus.BACKPRESSURE
+            fence_held = [r for r in self._fence_reservations.values() if r.device == stream.device]
+            if fence_held and (
+                len(fence_held) != 1
+                or not self._valid_fence_reservation_locked(_reservation, stream=stream)
+            ):
+                return ReceiptStatus.BACKPRESSURE
             retained = self._cancelled_v2.pop(stream, None)
             if retained is not None:
+                if fence_held:
+                    self._fence_reservation_acknowledged.add(_reservation.token_id)
                 return ReceiptStatus.ACCEPTED
             high = self._cancelled_v2_highwater.get((stream.device, stream.stream_id))
             if high is not None and stream.generation == high[0]:
+                if fence_held:
+                    self._fence_reservation_acknowledged.add(_reservation.token_id)
                 return ReceiptStatus.DUPLICATE
             return ReceiptStatus.STALE
 
@@ -671,6 +922,10 @@ class InputRouter:
             if queue is None:
                 return ()
             count = min(limit, len(queue))
+            reserved_devices = {r.device for r in self._admission_reservations.values()}
+            reserved_devices.update(r.device for r in self._fence_reservations.values())
+            if any(intent.event.device in reserved_devices for intent in tuple(queue)[:count]):
+                return ()
             result = tuple(queue.popleft() for _ in range(count))
             if not queue:
                 del self._queues[target]

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from hashlib import sha256
+from uuid import uuid4
 from dataclasses import dataclass, field
 from enum import Enum
 from threading import RLock
@@ -18,7 +19,7 @@ from runtime.input_contracts import (
     BaselineValidity, DeviceRef, InputCancellationReasonV2, InputEventEnvelopeV2,
     InputKind, InputModality, InputPhase, InputStateResync, InputStreamCancellationV2,
     InputStreamRef, KeyPayload, ModalityBaseline, MonotonicStamp, PointerPayload,
-    ProviderRef, SeatRef, TouchPayload, InputTrustClass, event_fingerprint,
+    ProviderRef, SeatRef, TouchPayload, InputTrustClass, OwnerIdentityStamp, event_fingerprint,
 )
 from runtime.spatial_contracts import DisplayMappingRef
 
@@ -55,6 +56,38 @@ class StateStatus(str, Enum):
 class StateValidity(str, Enum):
     UNKNOWN = "unknown"
     COMPLETE = "complete"
+
+
+class StreamGenerationStatus(str, Enum):
+    OWNER_CLOSED = "owner_closed"
+    DEVICE_INACTIVE = "device_inactive"
+    STREAM_UNSEEN = "stream_unseen"
+    SUPERSEDED = "superseded"
+    NEWER_CANDIDATE = "newer_candidate"
+    CURRENT_ACTIVE = "current_active"
+    CURRENT_ENDED = "current_ended"
+    CURRENT_FENCED = "current_fenced"
+    CURRENT_RETIRED_UNCLASSIFIED = "current_retired_unclassified"
+
+
+@dataclass(frozen=True, slots=True)
+class SeatAdmissionReservation:
+    token_id: str
+    state_owner: OwnerIdentityStamp
+    seat: SeatRef
+    device: DeviceRef
+    event_id: str
+    sequence: int
+    stream_id: str | None
+    stream_generation: int | None
+    pointer_mapping: DisplayMappingRef | None
+
+
+@dataclass(frozen=True, slots=True)
+class SeatAdmissionResult:
+    status: StateStatus
+    reservation: SeatAdmissionReservation | None
+    reason: str
 
 
 class StateModality(str, Enum):
@@ -180,18 +213,57 @@ class SeatInputStateReceipt:
     fence_generation: int
     reason: str
     seat: SeatRef | None = None
+    state_owner: OwnerIdentityStamp | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.status, StateStatus) or not isinstance(self.device, DeviceRef):
             raise StateOwnerError("receipt requires typed status and DeviceRef")
         if self.seat is not None and (not isinstance(self.seat, SeatRef) or self.seat.seat_id != self.device.seat_id):
             raise StateOwnerError("receipt SeatRef must match exact device seat identity")
+        if self.state_owner is not None and not isinstance(self.state_owner, OwnerIdentityStamp):
+            raise StateOwnerError("receipt state_owner must be OwnerIdentityStamp")
         _id(self.event_id, "receipt event id")
         for name, value in (("sequence", self.sequence), ("revision", self.revision),
                             ("fence generation", self.fence_generation)):
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise StateOwnerError(f"receipt {name} must be non-negative")
         _id(self.reason, "receipt reason")
+
+
+@dataclass(frozen=True, slots=True)
+class StreamGenerationInspection:
+    """Detached read-only view of one exact DeviceRef/stream-id generation."""
+
+    state_owner: OwnerIdentityStamp
+    device: DeviceRef
+    stream_id: str
+    requested_generation: int
+    highwater: int
+    active_stream: InputStreamRef | None
+    status: StreamGenerationStatus
+    terminal_event_id: str | None
+    terminal_sequence: int | None
+    terminal_phase: InputPhase | None
+    owner_revision: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.state_owner, OwnerIdentityStamp) or not isinstance(self.device, DeviceRef):
+            raise StateOwnerError("stream inspection requires exact owner and device identities")
+        _id(self.stream_id, "stream inspection id")
+        for name, value in (("requested generation", self.requested_generation),
+                            ("highwater", self.highwater), ("owner revision", self.owner_revision)):
+            _non_negative(value, name)
+        if self.requested_generation < 1 or not isinstance(self.status, StreamGenerationStatus):
+            raise StateOwnerError("stream inspection generation/status is invalid")
+        if self.active_stream is not None and (not isinstance(self.active_stream, InputStreamRef)
+                or self.active_stream.device != self.device or self.active_stream.stream_id != self.stream_id):
+            raise StateOwnerError("active stream does not match exact inspection key")
+        terminal = (self.terminal_event_id, self.terminal_sequence, self.terminal_phase)
+        if any(value is not None for value in terminal):
+            if (not isinstance(self.terminal_event_id, str) or not self.terminal_event_id.strip()
+                    or isinstance(self.terminal_sequence, bool) or not isinstance(self.terminal_sequence, int)
+                    or self.terminal_sequence < 0 or self.terminal_phase not in {InputPhase.END, InputPhase.CANCEL}):
+                raise StateOwnerError("terminal stream evidence is incomplete or invalid")
 
 
 @dataclass(frozen=True, slots=True)
@@ -320,6 +392,7 @@ class SeatInputStateOwner:
         if isinstance(generation, bool) or not isinstance(generation, int) or generation < 1:
             raise StateOwnerError("owner generation must be positive")
         self.owner_id, self.generation = owner_id, generation
+        self._identity = OwnerIdentityStamp(owner_id, generation, uuid4().hex)
         self._limits = {
             "seats": _limit(max_seats, MAX_SEATS, "max_seats"),
             "devices": _limit(max_devices, MAX_DEVICES, "max_devices"),
@@ -345,8 +418,17 @@ class SeatInputStateOwner:
         self._provider_ref_high: dict[tuple[str, str], ProviderRef] = {}
         self._device_generation_high: dict[tuple[ProviderRef, str], int] = {}
         self._stream_generation_high: dict[tuple[DeviceRef, str], int] = {}
+        # Retirement metadata shares the same lifetime-bounded identity keys;
+        # it is never independently evicted while its generation high-water lives.
+        self._stream_retirement: dict[tuple[DeviceRef, str], tuple[StreamGenerationStatus, str | None, int | None, InputPhase | None]] = {}
         self._fences: list[SeatStateFence] = []
         self._closed = False
+        self._admission_reservations: dict[str, SeatAdmissionReservation] = {}
+
+    @property
+    def identity(self) -> OwnerIdentityStamp:
+        """Stable identity of this exact in-process owner instance."""
+        return self._identity
 
     @property
     def revision(self) -> int:
@@ -437,6 +519,35 @@ class SeatInputStateOwner:
         if device.seat_id != seat.seat_id:
             raise StateOwnerError("profile device and exact seat identity disagree")
         with self._lock:
+            if any(
+                (
+                    fence.stream.device.provider.owner_id == device.provider.owner_id
+                    and fence.stream.device.provider.provider_id == device.provider.provider_id
+                    and (
+                        (fence.stream.device.device_id == device.device_id
+                         and device.generation > fence.stream.device.generation)
+                        or device.provider.generation > fence.stream.device.provider.generation
+                    )
+                )
+                or (
+                    fence.seat.owner_id == seat.owner_id
+                    and fence.seat.seat_id == seat.seat_id
+                    and seat.generation > fence.seat.generation
+                )
+                for fence in self._fences
+            ):
+                return self._receipt(StateStatus.BACKPRESSURE, device, "device/provider/seat lifecycle is held by an unacknowledged fence", seat=seat)
+            if any(
+                ((r.device.provider.owner_id, r.device.provider.provider_id) ==
+                 (device.provider.owner_id, device.provider.provider_id)
+                 and device.provider.generation > r.device.provider.generation)
+                or (r.device.provider == device.provider and r.device.device_id == device.device_id
+                    and device.generation > r.device.generation)
+                or (r.seat.owner_id == seat.owner_id and r.seat.seat_id == seat.seat_id
+                    and seat.generation > r.seat.generation)
+                for r in self._admission_reservations.values()
+            ):
+                return self._receipt(StateStatus.BACKPRESSURE, device, "provider/device replacement conflicts with admission reservation", seat=seat)
             if self._closed:
                 return self._receipt(StateStatus.REJECTED, device, "owner is shut down", seat=seat)
             old = self._devices.get(device)
@@ -509,6 +620,10 @@ class SeatInputStateOwner:
             state = self._devices.get(device)
             if self._closed or state is None or state.seat != seat:
                 return self._receipt(StateStatus.STALE, device, "unknown or stale exact device/seat generation", event.event_id, event.sequence, seat)
+            if any(r.device == device for r in self._admission_reservations.values()):
+                return self._receipt(StateStatus.BACKPRESSURE, device, "device admission transaction is reserved", event.event_id, event.sequence, seat)
+            if any(fence.stream.device == device for fence in self._fences):
+                return self._receipt(StateStatus.BACKPRESSURE, device, "device has an unacknowledged upstream state fence", event.event_id, event.sequence, seat)
             prior = state.receipts.get(event.event_id)
             if prior:
                 status = StateStatus.DUPLICATE if prior[0] == fp else StateStatus.REJECTED
@@ -560,6 +675,10 @@ class SeatInputStateOwner:
                 return self._remember_rejected(state, event, fp, StateStatus.BACKPRESSURE, "per-device modality capacity")
             if stream_identity is not None:
                 self._stream_generation_high[stream_identity] = event.stream.generation
+                self._stream_retirement.pop(stream_identity, None)
+            if event.stream is not None and event.phase in {InputPhase.END, InputPhase.CANCEL}:
+                self._stream_retirement[(device, event.stream.stream_id)] = (
+                    StreamGenerationStatus.CURRENT_ENDED, event.event_id, event.sequence, event.phase)
             state.keys, state.buttons, state.contacts, state.pointer_streams, state.pointer = keys, buttons, contacts, pointer_streams, pointer
             state.sequence, state.last_stamp, state.clock_domain_id = event.sequence, event.stamp, event.stamp.clock_domain_id
             self._revision += 1
@@ -648,6 +767,10 @@ class SeatInputStateOwner:
             if (self._closed or state is None or state.seat != control.seat
                     or control.provider != control.device.provider):
                 return self._resync_receipt(control, StateStatus.STALE, "unknown or stale exact identity")
+            if any(r.device == control.device for r in self._admission_reservations.values()):
+                return self._resync_receipt(control, StateStatus.BACKPRESSURE, "device admission transaction is reserved")
+            if any(fence.stream.device == control.device for fence in self._fences):
+                return self._resync_receipt(control, StateStatus.BACKPRESSURE, "device has an unacknowledged upstream state fence")
             prior = state.resync_receipts.get(control.snapshot_revision)
             if prior:
                 if prior[0] == control_fingerprint:
@@ -707,6 +830,10 @@ class SeatInputStateOwner:
             state = self._devices.get(device)
             if state is None:
                 return self._receipt(StateStatus.STALE, device, "device generation is not active")
+            if any(r.device == device for r in self._admission_reservations.values()):
+                return self._receipt(StateStatus.BACKPRESSURE, device, "device admission transaction is reserved")
+            if any(fence.stream.device == device for fence in self._fences):
+                return self._receipt(StateStatus.BACKPRESSURE, device, "device lifecycle is held by an unacknowledged fence")
             if len(self._fences) + len(state.contacts) + len(state.pointer_streams) > self._limits["fences"]:
                 return self._receipt(StateStatus.BACKPRESSURE, device, "stream fence ledger capacity")
             self._remove_device_locked(device, reason)
@@ -717,6 +844,12 @@ class SeatInputStateOwner:
         if not isinstance(seat, SeatRef):
             raise StateOwnerError("replace_seat requires SeatRef")
         with self._lock:
+            if any(fence.seat.owner_id == seat.owner_id and fence.seat.seat_id == seat.seat_id
+                   for fence in self._fences):
+                return SeatControlReceipt(seat, StateStatus.BACKPRESSURE, self._revision, self._fence_generation, "seat replacement is held by unacknowledged fences")
+            if any(r.seat.owner_id == seat.owner_id and r.seat.seat_id == seat.seat_id
+                   for r in self._admission_reservations.values()):
+                return SeatControlReceipt(seat, StateStatus.BACKPRESSURE, self._revision, self._fence_generation, "seat admission transaction is reserved")
             key = (seat.owner_id, seat.seat_id)
             old = self._seats.get(key)
             if old is None or seat.generation <= old.generation:
@@ -735,6 +868,11 @@ class SeatInputStateOwner:
         if not isinstance(mapping, DisplayMappingRef):
             raise StateOwnerError("invalidate_mapping requires DisplayMappingRef")
         with self._lock:
+            if any(r.device in self._devices and
+                   ((self._devices[r.device].pointer and self._devices[r.device].pointer.mapping == mapping) or
+                    any(m == mapping for _, m in self._devices[r.device].pointer_streams.values()))
+                   for r in self._admission_reservations.values()):
+                raise StateOwnerError("mapping invalidation conflicts with admission reservation")
             affected = [s for s in self._devices.values() if
                         (s.pointer and s.pointer.mapping == mapping) or
                         any(sample_mapping == mapping for _, sample_mapping in s.pointer_streams.values())]
@@ -749,6 +887,8 @@ class SeatInputStateOwner:
                         self._fence_generation += 1
                         cancel = InputStreamCancellationV2(stream, state.seat, InputCancellationReasonV2.MAPPING_CHANGED, max(1, state.sequence + 1))
                         self._fences.append(SeatStateFence(state.seat, stream, InputCancellationReasonV2.MAPPING_CHANGED, self._fence_generation, cancel))
+                        self._stream_retirement[(stream.device, stream.stream_id)] = (
+                            StreamGenerationStatus.CURRENT_FENCED, None, None, None)
                         del state.pointer_streams[stream_id]
                 if state.pointer and state.pointer.mapping == mapping:
                     state.pointer = None
@@ -759,6 +899,10 @@ class SeatInputStateOwner:
 
     def shutdown(self) -> tuple[SeatStateFence, ...]:
         with self._lock:
+            if self._admission_reservations:
+                raise StateOwnerError("cannot shutdown while admission reservations are outstanding")
+            if self._fences:
+                raise StateOwnerError("cannot shutdown while upstream state fences remain unacknowledged")
             if self._closed:
                 return tuple(self._fences)
             needed = sum(len(s.contacts) + len(s.pointer_streams) for s in self._devices.values())
@@ -817,6 +961,98 @@ class SeatInputStateOwner:
                 p.device.provider.owner_id, p.device.provider.provider_id, p.device.provider.generation,
                 p.device.device_id, p.device.generation, p.pointer_id, p.sequence), default=None)
 
+    def inspect_stream_generation(self, device: DeviceRef, stream_id: str,
+                                   generation: int) -> StreamGenerationInspection:
+        """Inspect one exact stream generation without changing owner state."""
+        if not isinstance(device, DeviceRef):
+            raise StateOwnerError("stream inspection requires exact DeviceRef")
+        _id(stream_id, "stream id")
+        _positive(generation, "stream generation")
+        key = (device, stream_id)
+        with self._lock:
+            high = self._stream_generation_high.get(key, 0)
+            state = self._devices.get(device)
+            active = None
+            if state is not None:
+                touch = state.contacts.get(stream_id)
+                pointer = state.pointer_streams.get(stream_id)
+                active = touch if touch is not None else (pointer[0] if pointer is not None else None)
+            terminal_id = terminal_sequence = terminal_phase = None
+            if self._closed:
+                status = StreamGenerationStatus.OWNER_CLOSED
+            elif state is None:
+                status = StreamGenerationStatus.DEVICE_INACTIVE
+            elif high == 0:
+                status = StreamGenerationStatus.STREAM_UNSEEN
+            elif generation < high:
+                status = StreamGenerationStatus.SUPERSEDED
+            elif generation > high:
+                status = StreamGenerationStatus.NEWER_CANDIDATE
+            elif active is not None and active.generation == generation:
+                status = StreamGenerationStatus.CURRENT_ACTIVE
+            else:
+                retirement = self._stream_retirement.get(key)
+                if retirement is None:
+                    status = StreamGenerationStatus.CURRENT_RETIRED_UNCLASSIFIED
+                else:
+                    status, terminal_id, terminal_sequence, terminal_phase = retirement
+            return StreamGenerationInspection(
+                self._identity, device, stream_id, generation, high, active, status,
+                terminal_id, terminal_sequence, terminal_phase, self._revision)
+
+    def reserve_admission(self, receipt: SeatInputStateReceipt, seat: SeatRef,
+                          stream: InputStreamRef | None = None, *,
+                          prior_pointer_sample: bool = False,
+                          pointer_mapping: DisplayMappingRef | None = None) -> SeatAdmissionResult:
+        """Reserve one exact applied event against conflicting owner mutations."""
+        if not isinstance(receipt, SeatInputStateReceipt) or not isinstance(seat, SeatRef):
+            raise StateOwnerError("admission reservation requires exact receipt and SeatRef")
+        if stream is not None and (not isinstance(stream, InputStreamRef) or stream.device != receipt.device):
+            raise StateOwnerError("reservation stream must belong to exact receipt device")
+        if not isinstance(prior_pointer_sample, bool):
+            raise StateOwnerError("prior_pointer_sample must be boolean")
+        if pointer_mapping is not None and not isinstance(pointer_mapping, DisplayMappingRef):
+            raise StateOwnerError("pointer mapping must be DisplayMappingRef")
+        if prior_pointer_sample and (stream is not None or pointer_mapping is None):
+            raise StateOwnerError("prior pointer sample reservation requires mapping and no stream")
+        with self._lock:
+            state = self._devices.get(receipt.device)
+            retained = None if state is None else state.receipts.get(receipt.event_id)
+            pointer_sample = None if state is None else state.pointer
+            sequence_current = (
+                pointer_sample is not None and pointer_sample.event_id == receipt.event_id
+                and pointer_sample.sequence == receipt.sequence
+                and pointer_sample.mapping == pointer_mapping
+            ) if prior_pointer_sample else (state is not None and state.sequence == receipt.sequence)
+            if (self._closed or state is None or state.seat != seat or receipt.seat != seat
+                    or receipt.status is not StateStatus.APPLIED or receipt.state_owner != self._identity
+                    or retained is None or retained[1] != receipt or not sequence_current):
+                return SeatAdmissionResult(StateStatus.STALE, None, "exact applied receipt is no longer current")
+            if stream is not None:
+                key = (receipt.device, stream.stream_id)
+                high = self._stream_generation_high.get(key, 0)
+                active = state.contacts.get(stream.stream_id)
+                pointer = state.pointer_streams.get(stream.stream_id)
+                active_stream = active if active is not None else (pointer[0] if pointer else None)
+                if high != stream.generation or (active_stream is not None and active_stream != stream):
+                    return SeatAdmissionResult(StateStatus.STALE, None, "stream generation changed before reservation")
+            if any(r.device == receipt.device for r in self._admission_reservations.values()):
+                return SeatAdmissionResult(StateStatus.BACKPRESSURE, None, "device already has an admission reservation")
+            reservation = SeatAdmissionReservation(uuid4().hex, self._identity, seat, receipt.device,
+                receipt.event_id, receipt.sequence, None if stream is None else stream.stream_id,
+                None if stream is None else stream.generation, pointer_mapping)
+            self._admission_reservations[reservation.token_id] = reservation
+            return SeatAdmissionResult(StateStatus.APPLIED, reservation, "exact device event reserved")
+
+    def release_admission(self, reservation: SeatAdmissionReservation) -> bool:
+        if not isinstance(reservation, SeatAdmissionReservation):
+            return False
+        with self._lock:
+            if reservation.state_owner != self._identity or self._admission_reservations.get(reservation.token_id) != reservation:
+                return False
+            del self._admission_reservations[reservation.token_id]
+            return True
+
     def receipt(self, device: DeviceRef, event_id: str) -> SeatInputStateReceipt | None:
         _id(event_id, "event id")
         with self._lock:
@@ -828,8 +1064,17 @@ class SeatInputStateOwner:
 
     def _fence_device_locked(self, device, state, reason, sequence):
         self._fence_generation += 1
+        # A device-wide fence invalidates every retained generation for this
+        # DeviceRef, including streams whose exact END/CANCEL receipt has not
+        # yet crossed the Adapter boundary.
+        for stream_identity in tuple(self._stream_generation_high):
+            if stream_identity[0] == device:
+                self._stream_retirement[stream_identity] = (
+                    StreamGenerationStatus.CURRENT_FENCED, None, None, None)
         streams = list(state.contacts.values()) + [value[0] for value in state.pointer_streams.values()]
         for stream in sorted(streams, key=lambda x: (x.stream_id, x.generation)):
+            self._stream_retirement[(stream.device, stream.stream_id)] = (
+                StreamGenerationStatus.CURRENT_FENCED, None, None, None)
             self._fence_generation += 1
             cancel = InputStreamCancellationV2(stream, state.seat, _V2_REASON[reason], max(1, sequence))
             self._fences.append(SeatStateFence(state.seat, stream, _V2_REASON[reason], self._fence_generation, cancel))
@@ -858,7 +1103,7 @@ class SeatInputStateOwner:
 
     def _receipt(self, status, device, reason, event_id="-", sequence=0, seat=None):
         return SeatInputStateReceipt(status, device, event_id, sequence, self._revision,
-                                     self._fence_generation, reason, seat)
+                                     self._fence_generation, reason, seat, self._identity)
 
     def _resync_receipt(self, control, status, reason):
         return ResyncStateReceipt(control.device, control.seat, control.snapshot_revision, status,

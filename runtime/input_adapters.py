@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass, replace
 from enum import Enum
+from threading import RLock
 
 from runtime.input_adapter_contracts import (
     InputRouteSemantic, InputRouterCompatibilityProjection,
@@ -18,12 +19,14 @@ from runtime.input_contracts import (
     InputCancellationReasonV2, InputKind, InputPhase, InputStreamCancellationV2,
     ReceiptStatus, RoutingOutcomeV2,
 )
-from runtime.input_router import CaptureGrant, InputRouter
+from runtime.input_router import CaptureGrant, InputRouter, RouterAdmissionReservation
 from runtime.interaction_scene import (
     CaptureGrantStatus, InteractionSceneOwner, PointerCaptureGrantCandidate,
     SceneStatus, TouchBindingCandidate, TouchBindingStatus,
 )
-from runtime.seat_input_state import SeatInputStateReceipt, StateStatus
+from runtime.seat_input_state import (
+    SeatInputStateReceipt, StateStatus, StreamGenerationStatus, SeatAdmissionReservation,
+)
 
 
 class AdapterStatus(str, Enum):
@@ -74,8 +77,10 @@ class SyntheticInputAdapter:
                 or pending_cancellation_limit < 1 or pending_cancellation_limit > 256):
             raise ValueError("pending cancellation capacity is invalid")
         self.owner_id, self.generation = owner_id, generation
+        self._lock = RLock()
         self.seat_state, self.scene, self.router = seat_state, scene, router
         self._pending_cancellations: dict[object, InputStreamCancellationV2] = {}
+        self._pending_reservations: dict[object, tuple[SeatAdmissionReservation | None, RouterAdmissionReservation]] = {}
         self._accepted_cancellations: set[object] = set()
         self._pending_limit = pending_cancellation_limit
         self._completed: OrderedDict[tuple[object, str], tuple[object, object, AdapterReceipt]] = OrderedDict()
@@ -83,9 +88,18 @@ class SyntheticInputAdapter:
 
     @property
     def pending_cancellations(self) -> tuple[InputStreamCancellationV2, ...]:
-        return tuple(self._pending_cancellations.values())
+        with self._lock:
+            return tuple(self._pending_cancellations.values())
 
     def route(
+        self,
+        projection: InputRouterCompatibilityProjection,
+        state_receipt: SeatInputStateReceipt,
+    ) -> AdapterReceipt:
+        with self._lock:
+            return self._route_locked(projection, state_receipt)
+
+    def _route_locked(
         self,
         projection: InputRouterCompatibilityProjection,
         state_receipt: SeatInputStateReceipt,
@@ -107,6 +121,8 @@ class SyntheticInputAdapter:
         if not isinstance(state_receipt, SeatInputStateReceipt):
             return self._receipt(AdapterStatus.REJECTED, projection, None, "exact seat-state receipt required")
         provenance_seat = envelope.provenance.seat
+        provenance_owner = envelope.provenance.seat_state_owner
+        live_owner = getattr(self.seat_state, "identity", None)
         if event.kind is InputKind.WHEEL:
             # WHEEL is stateless in SeatInputStateOwner. Its evidence is the
             # exact retained APPLIED receipt for the prior pointer sample.
@@ -125,7 +141,10 @@ class SyntheticInputAdapter:
                 or supplied_identity != expected_identity
                 or state_receipt.seat != envelope.seat
                 or (provenance_seat.owner_id, provenance_seat.generation) !=
-                   (self.seat_state.owner_id, self.seat_state.generation)
+                   (envelope.seat.owner_id, envelope.seat.generation)
+                or provenance_owner is None
+                or provenance_owner != live_owner
+                or state_receipt.state_owner != live_owner
                 or retained_receipt != state_receipt):
             return self._receipt(AdapterStatus.STALE, projection, None,
                                  "state receipt is not the exact retained APPLIED receipt from the provenance-bound owner")
@@ -137,6 +156,31 @@ class SyntheticInputAdapter:
             InputRouteSemantic.TOUCH_HIT,
         }:
             return self._receipt(AdapterStatus.REJECTED, projection, None, "route semantic is outside first-wave scope")
+        if event.kind is InputKind.TOUCH or (event.kind is InputKind.POINTER and event.stream is not None):
+            if event.stream is None:
+                return self._receipt(AdapterStatus.STALE, projection, None,
+                                     "streamed modality lacks exact InputStreamRef")
+            inspection = self.seat_state.inspect_stream_generation(
+                event.device, event.stream.stream_id, event.stream.generation)
+            if event.phase in {InputPhase.BEGIN, InputPhase.UPDATE}:
+                valid_generation = (
+                    inspection.status is StreamGenerationStatus.CURRENT_ACTIVE
+                    and inspection.active_stream == event.stream)
+            elif event.phase in {InputPhase.END, InputPhase.CANCEL}:
+                valid_generation = (
+                    inspection.status is StreamGenerationStatus.CURRENT_ENDED
+                    and inspection.terminal_event_id == event.event_id
+                    and inspection.terminal_sequence == event.sequence
+                    and inspection.terminal_phase is event.phase
+                )
+            else:
+                valid_generation = False
+            if not valid_generation:
+                return self._receipt(
+                    AdapterStatus.STALE, projection, None,
+                    "stream generation is not current for this exact applied event "
+                    f"(inspection={inspection.status.value})",
+                )
         if (event.stream is not None and event.stream not in self._pending_cancellations
                 and len(self._pending_cancellations) >= self._pending_limit):
             return self._receipt(AdapterStatus.BACKPRESSURE, projection, None,
@@ -150,6 +194,30 @@ class SyntheticInputAdapter:
             }[decision.outcome]
             return self._receipt(mapped, projection, None, decision.reason)
 
+        # Acquire both owner reservations in the fixed Seat -> Router order.
+        seat_result = self.seat_state.reserve_admission(
+            state_receipt, envelope.seat, event.stream,
+            prior_pointer_sample=event.kind is InputKind.WHEEL,
+            pointer_mapping=(projection.spatial_point.mapping
+                             if event.kind is InputKind.WHEEL and projection.spatial_point is not None
+                             else None),
+        )
+        if seat_result.status is not StateStatus.APPLIED or seat_result.reservation is None:
+            mapped = AdapterStatus.BACKPRESSURE if seat_result.status is StateStatus.BACKPRESSURE else AdapterStatus.STALE
+            return self._receipt(mapped, projection, None, "SeatInputStateOwner admission reservation failed: " + seat_result.reason)
+        seat_reservation = seat_result.reservation
+        event1, decision1 = event, projection.to_legacy_decision()
+        try:
+            router_reservation = self.router.reserve_admission(event1, decision1)
+        except Exception:
+            if seat_reservation is not None:
+                self.seat_state.release_admission(seat_reservation)
+            raise
+        if router_reservation is None:
+            if seat_reservation is not None:
+                self.seat_state.release_admission(seat_reservation)
+            return self._receipt(AdapterStatus.BACKPRESSURE, projection, None, "InputRouter admission reservation unavailable")
+
         # Prepare/read the exact scene binding BEFORE Router admission. These
         # operations are non-mutating; only their exact candidates are committed
         # after Router accepts the event.
@@ -158,40 +226,64 @@ class SyntheticInputAdapter:
         prepared_touch = None
         expected_binding = None
         if event.kind is InputKind.POINTER and event.phase is InputPhase.BEGIN and event.stream is not None:
-            prepared_capture = self.scene.prepare_pointer_capture_grant(envelope, state_receipt, projection.hit_test)
+            try:
+                prepared_capture = self.scene.prepare_pointer_capture_grant(envelope, state_receipt, projection.hit_test)
+            except Exception:
+                self._release_reservations(seat_reservation, router_reservation)
+                raise
             if isinstance(prepared_capture, PointerCaptureGrantCandidate):
                 pass
             elif getattr(prepared_capture, "status", None) not in {CaptureGrantStatus.NOT_ELIGIBLE}:
                 status = getattr(prepared_capture, "status", None)
                 mapped = AdapterStatus.BACKPRESSURE if status is CaptureGrantStatus.BACKPRESSURE else AdapterStatus.STALE
+                self._release_reservations(seat_reservation, router_reservation)
                 return self._receipt(mapped, projection, None, "SceneOwner pointer capture preparation failed before Router admission")
         elif projection.route is InputRouteSemantic.CAPTURED_POINTER:
-            grants = [g for g in self.scene.capture_grants if g.stream == event.stream]
+            try:
+                grants = [g for g in self.scene.capture_grants if g.stream == event.stream]
+            except Exception:
+                self._release_reservations(seat_reservation, router_reservation)
+                raise
             if len(grants) != 1:
+                self._release_reservations(seat_reservation, router_reservation)
                 return self._receipt(AdapterStatus.STALE, projection, None, "exact SceneOwner pointer capture missing before Router admission")
             expected_grant = grants[0]
         elif event.kind is InputKind.TOUCH and event.phase is InputPhase.BEGIN:
-            prepared_touch = self.scene.prepare_touch_binding(envelope, state_receipt, projection.hit_test)
+            try:
+                prepared_touch = self.scene.prepare_touch_binding(envelope, state_receipt, projection.hit_test)
+            except Exception:
+                self._release_reservations(seat_reservation, router_reservation)
+                raise
             if not isinstance(prepared_touch, TouchBindingCandidate):
                 status = getattr(prepared_touch, "status", None)
                 mapped = AdapterStatus.BACKPRESSURE if status is TouchBindingStatus.BACKPRESSURE else AdapterStatus.STALE
+                self._release_reservations(seat_reservation, router_reservation)
                 return self._receipt(mapped, projection, None, "SceneOwner touch preparation failed before Router admission")
         elif projection.route is InputRouteSemantic.TOUCH_HIT and event.phase in {
             InputPhase.UPDATE, InputPhase.END, InputPhase.CANCEL
         }:
-            bindings = [b for b in self.scene.touch_bindings if b.stream == event.stream]
+            try:
+                bindings = [b for b in self.scene.touch_bindings if b.stream == event.stream]
+            except Exception:
+                self._release_reservations(seat_reservation, router_reservation)
+                raise
             if len(bindings) != 1:
+                self._release_reservations(seat_reservation, router_reservation)
                 return self._receipt(AdapterStatus.STALE, projection, None, "exact SceneOwner touch binding missing before Router admission")
             expected_binding = bindings[0]
 
-        event1, decision1 = event, projection.to_legacy_decision()
-        admitted = self.router.accept(event1, decision1)
+        try:
+            admitted = self.router.accept_reserved(event1, decision1, router_reservation)
+        except Exception:
+            self._release_reservations(seat_reservation, router_reservation)
+            raise
         if admitted not in {ReceiptStatus.ACCEPTED, ReceiptStatus.DUPLICATE}:
             mapped = {
                 ReceiptStatus.BACKPRESSURE: AdapterStatus.BACKPRESSURE,
                 ReceiptStatus.DEFERRED: AdapterStatus.DEFERRED,
                 ReceiptStatus.STALE: AdapterStatus.STALE,
             }.get(admitted, AdapterStatus.REJECTED)
+            self._release_reservations(seat_reservation, router_reservation)
             return self._receipt(mapped, projection, admitted, "InputRouter did not admit the event")
 
         # All scene mutations occur strictly after Router admission.
@@ -203,24 +295,41 @@ class SyntheticInputAdapter:
                 grant.display_mapping, grant.shell_scope_id, grant.shell_scope_generation,
                 grant.target_owner_revision,
             )
-            if not self.router.grant_capture(router_grant):
-                return self._cancel_after_admission(projection, admitted, "InputRouter refused capture lease")
-            committed = self.scene.commit_pointer_capture_grant(envelope, state_receipt, prepared_capture)
+            try:
+                capture_granted = self.router.grant_capture(router_grant, _reservation=router_reservation)
+            except Exception as exc:
+                return self._cancel_after_admission(projection, admitted, "InputRouter capture grant raised: " + str(exc), seat_reservation, router_reservation)
+            if not capture_granted:
+                return self._cancel_after_admission(projection, admitted, "InputRouter refused capture lease", seat_reservation, router_reservation)
+            try:
+                committed = self.scene.commit_pointer_capture_grant(envelope, state_receipt, prepared_capture)
+            except Exception as exc:
+                return self._cancel_after_admission(projection, admitted, "SceneOwner capture commit raised: " + str(exc), seat_reservation, router_reservation)
             if committed.status is not CaptureGrantStatus.ISSUED:
-                return self._cancel_after_admission(projection, admitted, "SceneOwner capture commit failed")
+                return self._cancel_after_admission(projection, admitted, "SceneOwner capture commit failed", seat_reservation, router_reservation)
         elif expected_grant is not None:
-            committed = self.scene.commit_pointer_capture(envelope, state_receipt, expected_grant)
+            try:
+                committed = self.scene.commit_pointer_capture(envelope, state_receipt, expected_grant)
+            except Exception as exc:
+                return self._cancel_after_admission(projection, admitted, "SceneOwner pointer commit raised: " + str(exc), seat_reservation, router_reservation)
             if committed.status is not SceneStatus.APPLIED:
-                return self._cancel_after_admission(projection, admitted, "SceneOwner pointer capture commit failed")
+                return self._cancel_after_admission(projection, admitted, "SceneOwner pointer capture commit failed", seat_reservation, router_reservation)
         elif isinstance(prepared_touch, TouchBindingCandidate):
-            committed = self.scene.commit_touch_binding(envelope, state_receipt, prepared_touch)
+            try:
+                committed = self.scene.commit_touch_binding(envelope, state_receipt, prepared_touch)
+            except Exception as exc:
+                return self._cancel_after_admission(projection, admitted, "SceneOwner touch commit raised: " + str(exc), seat_reservation, router_reservation)
             if committed.status is not TouchBindingStatus.BOUND:
-                return self._cancel_after_admission(projection, admitted, "SceneOwner touch commit failed")
+                return self._cancel_after_admission(projection, admitted, "SceneOwner touch commit failed", seat_reservation, router_reservation)
         elif expected_binding is not None:
-            committed = self.scene.commit_touch_binding_event(envelope, state_receipt, expected_binding)
+            try:
+                committed = self.scene.commit_touch_binding_event(envelope, state_receipt, expected_binding)
+            except Exception as exc:
+                return self._cancel_after_admission(projection, admitted, "SceneOwner touch event commit raised: " + str(exc), seat_reservation, router_reservation)
             if committed.status is not SceneStatus.APPLIED:
-                return self._cancel_after_admission(projection, admitted, "SceneOwner touch commit failed")
+                return self._cancel_after_admission(projection, admitted, "SceneOwner touch commit failed", seat_reservation, router_reservation)
 
+        self._release_reservations(seat_reservation, router_reservation)
         result = self._receipt(
             AdapterStatus.DUPLICATE if admitted is ReceiptStatus.DUPLICATE else AdapterStatus.ROUTED,
             projection, admitted, "event admitted and downstream scene transaction completed",
@@ -231,10 +340,24 @@ class SyntheticInputAdapter:
             self._completed.popitem(last=False)
         return result
 
+    def _release_reservations(self, seat_reservation, router_reservation) -> None:
+        if router_reservation is not None:
+            self.router.release_admission(router_reservation)
+        if seat_reservation is not None:
+            self.seat_state.release_admission(seat_reservation)
+
     def retry_cancellations(self) -> tuple[AdapterReceipt, ...]:
+        with self._lock:
+            return self._retry_cancellations_locked()
+
+    def _retry_cancellations_locked(self) -> tuple[AdapterReceipt, ...]:
         results = []
         for stream, cancellation in tuple(self._pending_cancellations.items()):
-            status = self.router.cancel_stream_v2(cancellation)
+            pair = self._pending_reservations.get(stream)
+            try:
+                status = self.router.cancel_stream_v2(cancellation, _reservation=None if pair is None else pair[1])
+            except Exception:
+                status = ReceiptStatus.BACKPRESSURE
             if status in {ReceiptStatus.ACCEPTED, ReceiptStatus.DUPLICATE}:
                 self._accepted_cancellations.add(stream)
                 results.append(AdapterReceipt(AdapterStatus.CANCEL_PENDING, cancellation.stream.stream_id,
@@ -248,37 +371,59 @@ class SyntheticInputAdapter:
         return tuple(results)
 
     def acknowledge_cancellation(self, stream, *, downstream_reconciled: bool) -> bool:
+        with self._lock:
+            return self._acknowledge_cancellation_locked(stream, downstream_reconciled=downstream_reconciled)
+
+    def _acknowledge_cancellation_locked(self, stream, *, downstream_reconciled: bool) -> bool:
         """Reclaim a cancellation only after the caller confirms downstream cleanup."""
         if downstream_reconciled is not True or stream not in self._pending_cancellations:
             return False
         if stream not in self._accepted_cancellations:
-            status = self.router.cancel_stream_v2(self._pending_cancellations[stream])
+            pair = self._pending_reservations.get(stream)
+            try:
+                status = self.router.cancel_stream_v2(self._pending_cancellations[stream], _reservation=None if pair is None else pair[1])
+            except Exception:
+                status = ReceiptStatus.BACKPRESSURE
             if status not in {ReceiptStatus.ACCEPTED, ReceiptStatus.DUPLICATE}:
                 return False
             self._accepted_cancellations.add(stream)
-        status = self.router.acknowledge_cancellation_v2(stream)
+        pair = self._pending_reservations.get(stream)
+        try:
+            status = self.router.acknowledge_cancellation_v2(stream, _reservation=None if pair is None else pair[1])
+        except Exception:
+            status = ReceiptStatus.BACKPRESSURE
         if status not in {ReceiptStatus.ACCEPTED, ReceiptStatus.DUPLICATE}:
             return False
         self._pending_cancellations.pop(stream, None)
+        pair = self._pending_reservations.pop(stream, None)
+        if pair is not None:
+            self._release_reservations(pair[0], pair[1])
         self._accepted_cancellations.discard(stream)
         return True
 
-    def _cancel_after_admission(self, projection, router_status, reason: str) -> AdapterReceipt:
+    def _cancel_after_admission(self, projection, router_status, reason: str,
+                                 seat_reservation=None, router_reservation=None) -> AdapterReceipt:
         event = projection.envelope.event
         if event.stream is None:
+            self._release_reservations(seat_reservation, router_reservation)
             return self._receipt(AdapterStatus.REJECTED, projection, router_status,
                                  reason + "; non-stream event cannot use stream cancellation")
         existing = self._pending_cancellations.get(event.stream)
         if existing is None and len(self._pending_cancellations) >= self._pending_limit:
+            self._release_reservations(seat_reservation, router_reservation)
             return self._receipt(AdapterStatus.BACKPRESSURE, projection, router_status,
                                  reason + "; cancellation ledger full, cancellation not submitted")
         cancellation = existing or InputStreamCancellationV2(
             event.stream, projection.envelope.seat,
             InputCancellationReasonV2.EXPLICIT, event.sequence,
         )
-        status = self.router.cancel_stream_v2(cancellation)
+        try:
+            status = self.router.cancel_stream_v2(cancellation, _reservation=router_reservation)
+        except Exception:
+            status = ReceiptStatus.BACKPRESSURE
         if status in {ReceiptStatus.ACCEPTED, ReceiptStatus.DUPLICATE}:
             self._pending_cancellations[event.stream] = cancellation
+            self._pending_reservations[event.stream] = (seat_reservation, router_reservation)
             self._accepted_cancellations.add(event.stream)
             return self._receipt(AdapterStatus.CANCEL_PENDING, projection, status,
                                  reason + "; Router cancellation accepted; downstream reconciliation required",
@@ -287,6 +432,7 @@ class SyntheticInputAdapter:
             return self._receipt(AdapterStatus.BACKPRESSURE, projection, status,
                                  reason + "; cancellation ledger full, fence remains unacknowledged")
         self._pending_cancellations[event.stream] = cancellation
+        self._pending_reservations[event.stream] = (seat_reservation, router_reservation)
         return self._receipt(AdapterStatus.CANCEL_PENDING, projection, status,
                              reason + "; exact cancellation retained for retry", cancellation)
 

@@ -10,7 +10,7 @@ from runtime.input_adapter_contracts import (
 from runtime.input_contracts import (
     DeviceRef, InputEvent, InputEventEnvelopeV2, InputKind, InputPhase,
     InputRoutingDecisionV2, InputStreamRef, InputTrustClass, KeyPayload, MonotonicStamp,
-    OwnerRevisionStamp, PointerPayload, ProviderRef, RoutingOutcomeV2, TouchPayload,
+    OwnerIdentityStamp, OwnerRevisionStamp, PointerPayload, ProviderRef, RoutingOutcomeV2, TouchPayload,
     SeatRef, WheelPayload,
 )
 from runtime.input_router import DecisionOutcome, RouteClass
@@ -62,6 +62,7 @@ def bundle(kind=InputKind.POINTER, *, phase=InputPhase.BEGIN, outcome=RoutingOut
         OwnerRevisionStamp("scene", 2, 11), OwnerRevisionStamp("provider-owner", 1, 0),
         OwnerRevisionStamp("mouse", 2, 0), OwnerRevisionStamp("seat-owner", 5, 0),
         "provider", "mouse", "seat-0", 7, 1, 7,
+        OwnerIdentityStamp("seat-owner", 1, "seat-instance-test"),
     )
     envelope = InputEventEnvelopeV2(event, seat, provenance)
     target = InteractionTargetRef("shell", "region-1", 17, InteractionTargetKind.COMPOSER_REGION)
@@ -77,7 +78,8 @@ def bundle(kind=InputKind.POINTER, *, phase=InputPhase.BEGIN, outcome=RoutingOut
         provider, device, "seat-0", "pointer-event-6" if kind is InputKind.WHEEL else event.event_id,
         6 if kind is InputKind.WHEEL else 7,
         MonotonicStamp("clock", 950_000_000) if kind is InputKind.WHEEL else event.stamp,
-        mapping, "display_logical", 10.0, 20.0, OwnerRevisionStamp("seat-owner", 5, 12),
+        mapping, "display_logical", 10.0, 20.0, OwnerRevisionStamp("seat-owner", 1, 12),
+        "seat-instance-test",
     )
     return mapping, tx, scope, shell, event, seat, provenance, envelope, decision, target, hit, point
 
@@ -297,3 +299,25 @@ def test_shell_surface_projection_uses_shell_owner_generation_not_surface_genera
     assert projection.decision.target.generation == 23
     assert legacy.target.owner_generation == 2
     assert legacy.source_revision == shell.composition_revision
+
+
+def test_accepted_spatial_projection_requires_exact_state_owner_instance_binding():
+    values = bundle()
+    _, _, _, shell, _, _, _, envelope, decision, _, hit, point = values
+    good = InputRouterCompatibilityProjection(
+        envelope, decision, InputRouteSemantic.POINTER_HIT, shell,
+        OwnerRevisionStamp("shell", 2, 1), hit, point,
+    )
+    assert good.spatial_point.state_owner_instance_id == "seat-instance-test"
+    with pytest.raises(InputProjectionError):
+        InputRouterCompatibilityProjection(
+            envelope, decision, InputRouteSemantic.POINTER_HIT, shell,
+            OwnerRevisionStamp("shell", 2, 1), hit,
+            replace(point, state_owner_instance_id="foreign-instance"),
+        )
+    with pytest.raises(InputProjectionError):
+        InputRouterCompatibilityProjection(
+            envelope, decision, InputRouteSemantic.POINTER_HIT, shell,
+            OwnerRevisionStamp("shell", 2, 1), hit,
+            replace(point, state_owner_instance_id=None),
+        )

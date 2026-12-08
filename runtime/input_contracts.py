@@ -415,6 +415,19 @@ class SeatRef:
 
 
 @dataclass(frozen=True, slots=True)
+class OwnerIdentityStamp:
+    """Immutable lifecycle and instance identity for one in-process owner."""
+    owner_id: str
+    generation: int
+    instance_id: str
+
+    def __post_init__(self) -> None:
+        _text(self.owner_id, "state owner id")
+        _positive(self.generation, "state owner generation")
+        _text(self.instance_id, "state owner instance id")
+
+
+@dataclass(frozen=True, slots=True)
 class OwnerRevisionStamp:
     owner_id: str
     generation: int
@@ -450,6 +463,7 @@ class InputDecisionProvenance:
     source_sequence: int
     interaction_scene_transaction_sequence: int
     hit_test_policy_revision: int
+    seat_state_owner: OwnerIdentityStamp | None = None
 
     def __post_init__(self) -> None:
         from runtime.spatial_contracts import ShellCompositionTransactionRef
@@ -489,6 +503,8 @@ class InputDecisionProvenance:
         _positive(self.interaction_scene_transaction_sequence, "interaction scene Shell transaction sequence")
         if self.interaction_scene_transaction_sequence != tx.transaction_sequence:
             raise InputContractError("interaction scene was not built from the exact Shell transaction")
+        if self.seat_state_owner is not None and not isinstance(self.seat_state_owner, OwnerIdentityStamp):
+            raise InputContractError("seat_state_owner provenance must be OwnerIdentityStamp")
         _positive(self.hit_test_policy_revision, "hit-test policy revision")
         if self.interaction_scene.revision < 0:
             raise InputContractError("interaction scene revision must be non-negative")

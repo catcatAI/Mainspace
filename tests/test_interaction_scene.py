@@ -229,7 +229,7 @@ def scene_bundle(*, window=True, window_generation=1, window_owner_generation=1)
 def event_envelope(provider, device, seat, sequence, kind, phase, payload, *,
                    shell, mapping, scene, stream=None, event_id=None,
                    coordinate_space=CoordinateSpace.DISPLAY_LOGICAL,
-                   scene_revision=None):
+                   scene_revision=None, state_owner=None):
     tx = shell.latest_transaction
     wm = OwnerRevisionStamp(tx.window_owner, tx.window_owner_generation, tx.source_revision)
     focus = shell.focus_scope
@@ -257,6 +257,7 @@ def event_envelope(provider, device, seat, sequence, kind, phase, payload, *,
         sequence,
         tx.transaction_sequence,
         scene.policy_revision,
+        None if state_owner is None else state_owner.identity,
     )
     event = InputEvent(
         provider, device, sequence, event_id or f"event-{sequence}",
@@ -883,7 +884,7 @@ def test_touch_binding_rejects_contact_id_change_even_with_forged_receipt():
     from runtime.seat_input_state import SeatInputStateReceipt
     forged = SeatInputStateReceipt(
         StateStatus.APPLIED, device, changed.event.event_id, 3, 99, 0,
-        "synthetic-test", seat,
+        "synthetic-test", seat, state_owner.identity,
     )
     result = owner.resolve_touch_binding(changed, forged)
     assert result.outcome is HitTestOutcome.STALE

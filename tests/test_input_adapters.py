@@ -1,14 +1,19 @@
 from dataclasses import replace
 
+import pytest
+
 from test_input_adapter_contracts import bundle
 from runtime.input_adapters import AdapterStatus, SyntheticInputAdapter
 from runtime.input_adapter_contracts import InputRouteSemantic, InputRouterCompatibilityProjection
 from runtime.input_contracts import (
-    InputKind, OwnerRevisionStamp, RoutingOutcomeV2,
+    InputKind, InputPhase, OwnerIdentityStamp, OwnerRevisionStamp, RoutingOutcomeV2,
     InputRoutingDecisionV2,
 )
 from runtime.input_router import InputRouter
-from runtime.seat_input_state import SeatInputStateReceipt, StateStatus
+from runtime.seat_input_state import (
+    SeatInputStateReceipt, StateStatus, StreamGenerationInspection,
+    StreamGenerationStatus,
+)
 
 
 def key_projection():
@@ -28,6 +33,7 @@ def key_projection():
     receipt = SeatInputStateReceipt(
         StateStatus.APPLIED, envelope.event.device, envelope.event.event_id,
         envelope.event.sequence, 12, 0, "state contribution applied", seat,
+        envelope.provenance.seat_state_owner,
     )
     return projection, receipt
 
@@ -41,15 +47,32 @@ def configured_router(event):
 
 class ReceiptStore:
     owner_id = "seat-owner"
-    generation = 5
+    generation = 1
+    identity = OwnerIdentityStamp("seat-owner", 1, "seat-instance-test")
 
     def __init__(self, receipt):
         self._receipt = receipt
+
+    def reserve_admission(self, receipt, seat, stream=None, **kwargs):
+        from types import SimpleNamespace
+        return SimpleNamespace(status=StateStatus.APPLIED,
+                               reservation=(receipt.device, receipt.event_id, receipt.sequence))
+
+    def release_admission(self, reservation):
+        return True
 
     def receipt(self, device, event_id):
         if (device, event_id) == (self._receipt.device, self._receipt.event_id):
             return self._receipt
         return None
+
+    def inspect_stream_generation(self, device, stream_id, generation):
+        return StreamGenerationInspection(
+            self.identity, device, stream_id, generation, generation,
+            __import__("runtime.input_contracts", fromlist=["InputStreamRef"]).InputStreamRef(
+                device, stream_id, generation),
+            StreamGenerationStatus.CURRENT_ACTIVE, None, None, None, 12,
+        )
 
 
 def test_key_adapter_routes_exact_applied_projection_to_router():
@@ -119,6 +142,7 @@ def test_wheel_adapter_uses_exact_retained_prior_pointer_receipt():
     pointer_receipt = SeatInputStateReceipt(
         StateStatus.APPLIED, point.device, point.event_id,
         point.sequence, 12, 0, "prior pointer sample applied", seat,
+        envelope.provenance.seat_state_owner,
     )
     router = configured_router(event)
     adapter = SyntheticInputAdapter(
@@ -142,6 +166,7 @@ def test_pointer_begin_routes_without_capture_when_scene_marks_surface_ineligibl
     state_receipt = SeatInputStateReceipt(
         StateStatus.APPLIED, event.device, event.event_id, event.sequence,
         12, 0, "pointer applied", seat,
+        envelope.provenance.seat_state_owner,
     )
 
     class Scene:
@@ -174,6 +199,7 @@ def test_touch_begin_routes_only_after_exact_scene_binding_commit():
     state_receipt = SeatInputStateReceipt(
         StateStatus.APPLIED, event.device, event.event_id, event.sequence,
         12, 0, "touch applied", seat,
+        envelope.provenance.seat_state_owner,
     )
     binding = InteractionContactBinding(
         event.stream, seat, target, 2, 1, event.mapping,
@@ -215,6 +241,7 @@ def test_streamed_event_reserves_cancellation_capacity_before_router_admission()
     state_receipt = SeatInputStateReceipt(
         StateStatus.APPLIED, event.device, event.event_id, event.sequence,
         12, 0, "pointer applied", seat,
+        envelope.provenance.seat_state_owner,
     )
     router = configured_router(event)
     adapter = SyntheticInputAdapter(
@@ -229,3 +256,57 @@ def test_streamed_event_reserves_cancellation_capacity_before_router_admission()
     assert result.status is AdapterStatus.BACKPRESSURE
     assert router.stats().queued_deliveries == 0
     assert router.stats().live_streams == 0
+
+
+def test_adapter_rejects_receipt_from_equal_owner_generation_but_foreign_instance():
+    from runtime.input_contracts import OwnerIdentityStamp
+    projection, state_receipt = key_projection()
+    foreign = replace(
+        state_receipt,
+        state_owner=OwnerIdentityStamp("seat-owner", 1, "another-owner-instance"),
+    )
+    router = configured_router(projection.envelope.event)
+    adapter = SyntheticInputAdapter(
+        "adapter-test", 1, seat_state=ReceiptStore(state_receipt), scene=object(), router=router,
+    )
+    result = adapter.route(projection, foreign)
+    assert result.status is AdapterStatus.STALE
+    assert router.stats().queued_deliveries == 0
+
+
+@pytest.mark.parametrize(
+    "terminal_event_id,terminal_sequence",
+    [("different-event", 7), ("event-7", 6)],
+)
+def test_adapter_rejects_terminal_receipt_when_owner_retirement_identity_differs(
+    terminal_event_id, terminal_sequence,
+):
+    values = bundle(InputKind.TOUCH)
+    _, _, _, shell, event, seat, _, envelope, decision, _, hit, point = values
+    envelope = replace(envelope, event=replace(event, phase=InputPhase.END))
+    projection = InputRouterCompatibilityProjection(
+        envelope, decision, InputRouteSemantic.TOUCH_HIT, shell,
+        OwnerRevisionStamp("shell", 2, 1), hit, point,
+    )
+    state_receipt = SeatInputStateReceipt(
+        StateStatus.APPLIED, event.device, event.event_id, event.sequence,
+        12, 0, "touch terminal applied", seat,
+        envelope.provenance.seat_state_owner,
+    )
+
+    class TerminalStore(ReceiptStore):
+        def inspect_stream_generation(self, device, stream_id, generation):
+            return StreamGenerationInspection(
+                self.identity, device, stream_id, generation, generation, None,
+                StreamGenerationStatus.CURRENT_ENDED,
+                terminal_event_id, terminal_sequence, InputPhase.END, 12,
+            )
+
+    router = configured_router(event)
+    adapter = SyntheticInputAdapter(
+        "adapter-terminal-mismatch", 1,
+        seat_state=TerminalStore(state_receipt), scene=object(), router=router,
+    )
+    result = adapter.route(projection, state_receipt)
+    assert result.status is AdapterStatus.STALE
+    assert router.stats().queued_deliveries == 0

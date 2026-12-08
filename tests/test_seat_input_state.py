@@ -11,7 +11,7 @@ from runtime.input_contracts import (
 )
 from runtime.seat_input_state import (
     DeviceInputProfile, FenceReason, SeatInputStateOwner, StateModality,
-    StateStatus, StateValidity, StateOwnerError,
+    StateStatus, StateValidity, StateOwnerError, StreamGenerationStatus,
 )
 from runtime.spatial_contracts import DisplayMappingRef, ShellCompositionTransactionRef
 
@@ -633,6 +633,8 @@ def test_device_generation_replacement_fences_old_stream_and_requires_new_genera
         DeviceInputProfile(device2, frozenset({StateModality.TOUCH})), seat
     ).status is StateStatus.APPLIED
     assert len(owner.fences) == 1
+    (replacement_fence,) = owner.read_fences(limit=1)
+    assert owner.acknowledge_fences(replacement_fence.fence_generation).status is StateStatus.APPLIED
     assert owner.apply_event(envelope(
         provider, device1, seat, 3, InputKind.TOUCH, InputPhase.END,
         TouchPayload("contact", 3, 3), stream=old_stream,
@@ -714,6 +716,8 @@ def test_provider_generation_replacement_uses_a_distinct_exact_provider_key():
         TouchPayload("contact", 2, 2), stream=new_stream,
     )).status is StateStatus.APPLIED
 
+    (provider_replacement_fence,) = owner.read_fences(limit=1)
+    assert owner.acknowledge_fences(provider_replacement_fence.fence_generation).status is StateStatus.APPLIED
     old_provider_new_device = DeviceRef(provider1, device1.device_id, 2, device1.seat_id)
     assert owner.register_device(
         DeviceInputProfile(old_provider_new_device, frozenset({StateModality.TOUCH})), seat
@@ -769,6 +773,9 @@ def test_stream_generation_highwater_survives_end_cancel_and_resync():
         owner, provider, device, seat, 2, 7, 7,
         [ModalityBaseline(InputModality.TOUCH, BaselineValidity.COMPLETE)],
     ).status is StateStatus.APPLIED
+    (resync_fence,) = owner.read_fences(limit=1)
+    assert owner.apply_event(touch(8, InputPhase.BEGIN, 3, "stale-begin-after-resync")).status is StateStatus.BACKPRESSURE
+    assert owner.acknowledge_fences(resync_fence.fence_generation).status is StateStatus.APPLIED
     assert owner.apply_event(touch(8, InputPhase.BEGIN, 3, "stale-begin-after-resync")).status is StateStatus.STALE
     assert owner.apply_event(touch(8, InputPhase.BEGIN, 4, "begin-4")).status is StateStatus.APPLIED
 
@@ -876,6 +883,8 @@ def test_stream_generation_namespace_is_exact_device_ref_after_device_replacemen
         TouchPayload("contact", 2, 2), stream=stream1,
     )).status is StateStatus.APPLIED
     assert owner.disconnect_device(device1).status is StateStatus.APPLIED
+    (disconnect_fence,) = owner.read_fences(limit=1)
+    assert owner.acknowledge_fences(disconnect_fence.fence_generation).status is StateStatus.APPLIED
 
     device2 = DeviceRef(provider, device1.device_id, 2, device1.seat_id)
     assert owner.register_device(
@@ -898,3 +907,198 @@ def test_identity_highwater_limits_can_be_lowered_but_never_raised():
     with pytest.raises(StateOwnerError):
         SeatInputStateOwner(max_stream_identities=257)
     assert SeatInputStateOwner(max_device_identities=1, max_stream_identities=1)
+
+
+def test_owner_identity_is_stable_per_instance_and_bound_to_generated_event_receipts():
+    owner, provider, device, seat = owner_with_device(
+        frozenset({StateModality.KEYBOARD}), "keyboard"
+    )
+    first_identity = owner.identity
+    assert owner.identity is first_identity
+    peer = SeatInputStateOwner(owner_id=owner.owner_id, generation=owner.generation)
+    assert peer.identity.owner_id == first_identity.owner_id
+    assert peer.identity.generation == first_identity.generation
+    assert peer.identity.instance_id != first_identity.instance_id
+
+    assert resync(
+        owner, provider, device, seat, 1, 1, 1,
+        [ModalityBaseline(InputModality.KEYBOARD, BaselineValidity.COMPLETE)],
+    ).status is StateStatus.APPLIED
+    event = envelope(
+        provider, device, seat, 2, InputKind.KEY, InputPhase.BEGIN,
+        KeyPayload("KeyA", True),
+    )
+    applied = owner.apply_event(event)
+    assert applied.status is StateStatus.APPLIED
+    assert applied.state_owner == first_identity
+    duplicate = owner.apply_event(event)
+    assert duplicate.status is StateStatus.DUPLICATE
+    assert duplicate.state_owner == first_identity
+    assert peer.identity != applied.state_owner
+
+
+def test_stream_inspection_reports_active_and_exact_terminal_event_without_mutation():
+    owner, provider, device, seat = owner_with_device(
+        frozenset({StateModality.TOUCH}), "touch-inspect"
+    )
+    assert resync(owner, provider, device, seat, 1, 1, 1,
+                  [ModalityBaseline(InputModality.TOUCH, BaselineValidity.COMPLETE)]).status is StateStatus.APPLIED
+    stream = InputStreamRef(device, "finger", 1)
+    begin = envelope(provider, device, seat, 2, InputKind.TOUCH, InputPhase.BEGIN,
+                     TouchPayload("finger", 1, 2), stream=stream, event_id="inspect-begin")
+    assert owner.apply_event(begin).status is StateStatus.APPLIED
+    revision = owner.revision
+    active = owner.inspect_stream_generation(device, "finger", 1)
+    assert active.status is StreamGenerationStatus.CURRENT_ACTIVE
+    assert active.active_stream == stream
+    assert active.highwater == 1
+    assert active.state_owner == owner.identity
+    assert owner.revision == revision
+
+    terminal = envelope(provider, device, seat, 3, InputKind.TOUCH, InputPhase.END,
+                        TouchPayload("finger", 2, 3), stream=stream, event_id="inspect-end")
+    assert owner.apply_event(terminal).status is StateStatus.APPLIED
+    revision = owner.revision
+    ended = owner.inspect_stream_generation(device, "finger", 1)
+    assert ended.status is StreamGenerationStatus.CURRENT_ENDED
+    assert ended.active_stream is None
+    assert (ended.terminal_event_id, ended.terminal_sequence, ended.terminal_phase) == (
+        "inspect-end", 3, InputPhase.END)
+    assert owner.revision == revision
+
+
+def test_stream_inspection_distinguishes_unseen_newer_superseded_and_device_scope():
+    owner, provider, device, seat = owner_with_device(
+        frozenset({StateModality.TOUCH}), "touch-inspect-scope"
+    )
+    assert resync(owner, provider, device, seat, 1, 1, 1,
+                  [ModalityBaseline(InputModality.TOUCH, BaselineValidity.COMPLETE)]).status is StateStatus.APPLIED
+    assert owner.inspect_stream_generation(device, "unknown", 1).status is StreamGenerationStatus.STREAM_UNSEEN
+    stream1 = InputStreamRef(device, "scoped", 1)
+    assert owner.apply_event(envelope(provider, device, seat, 2, InputKind.TOUCH, InputPhase.BEGIN,
+        TouchPayload("scoped", 1, 1), stream=stream1)).status is StateStatus.APPLIED
+    assert owner.inspect_stream_generation(device, "scoped", 2).status is StreamGenerationStatus.NEWER_CANDIDATE
+    end = envelope(provider, device, seat, 3, InputKind.TOUCH, InputPhase.END,
+        TouchPayload("scoped", 2, 2), stream=stream1)
+    assert owner.apply_event(end).status is StateStatus.APPLIED
+    stream2 = InputStreamRef(device, "scoped", 2)
+    assert owner.apply_event(envelope(provider, device, seat, 4, InputKind.TOUCH, InputPhase.BEGIN,
+        TouchPayload("scoped", 3, 3), stream=stream2)).status is StateStatus.APPLIED
+    assert owner.inspect_stream_generation(device, "scoped", 1).status is StreamGenerationStatus.SUPERSEDED
+
+    other_provider, other_device, _ = refs("touch-inspect-other")
+    assert owner.register_device(DeviceInputProfile(other_device, frozenset({StateModality.TOUCH})), seat).status is StateStatus.APPLIED
+    assert owner.inspect_stream_generation(other_device, "scoped", 1).status is StreamGenerationStatus.STREAM_UNSEEN
+
+
+def test_stream_inspection_marks_resync_fence_device_inactive_and_owner_closed():
+    owner, provider, device, seat = owner_with_device(
+        frozenset({StateModality.TOUCH}), "touch-inspect-fence"
+    )
+    assert resync(owner, provider, device, seat, 1, 1, 1,
+                  [ModalityBaseline(InputModality.TOUCH, BaselineValidity.COMPLETE)]).status is StateStatus.APPLIED
+    stream = InputStreamRef(device, "fenced", 1)
+    assert owner.apply_event(envelope(provider, device, seat, 2, InputKind.TOUCH, InputPhase.BEGIN,
+        TouchPayload("fenced", 1, 1), stream=stream)).status is StateStatus.APPLIED
+    assert resync(owner, provider, device, seat, 2, 3, 3,
+                  [ModalityBaseline(InputModality.TOUCH, BaselineValidity.COMPLETE)]).status is StateStatus.APPLIED
+    assert owner.inspect_stream_generation(device, "fenced", 1).status is StreamGenerationStatus.CURRENT_FENCED
+    (resync_fence,) = owner.read_fences(limit=1)
+    assert owner.disconnect_device(device).status is StateStatus.BACKPRESSURE
+    assert owner.acknowledge_fences(resync_fence.fence_generation).status is StateStatus.APPLIED
+    assert owner.disconnect_device(device).status is StateStatus.APPLIED
+    assert owner.inspect_stream_generation(device, "fenced", 1).status is StreamGenerationStatus.DEVICE_INACTIVE
+    assert owner.shutdown() == owner.fences
+    assert owner.inspect_stream_generation(device, "fenced", 1).status is StreamGenerationStatus.OWNER_CLOSED
+
+
+def test_stream_retirement_metadata_uses_same_non_evictable_identity_capacity():
+    owner = SeatInputStateOwner(max_stream_identities=1)
+    provider, device, seat = refs("touch-retirement-capacity")
+    assert owner.register_device(DeviceInputProfile(device, frozenset({StateModality.TOUCH})), seat).status is StateStatus.APPLIED
+    assert resync(owner, provider, device, seat, 1, 1, 1,
+                  [ModalityBaseline(InputModality.TOUCH, BaselineValidity.COMPLETE)]).status is StateStatus.APPLIED
+    stream = InputStreamRef(device, "retained", 1)
+    assert owner.apply_event(envelope(provider, device, seat, 2, InputKind.TOUCH, InputPhase.BEGIN,
+        TouchPayload("retained", 1, 1), stream=stream)).status is StateStatus.APPLIED
+    assert owner.apply_event(envelope(provider, device, seat, 3, InputKind.TOUCH, InputPhase.END,
+        TouchPayload("retained", 2, 2), stream=stream)).status is StateStatus.APPLIED
+    assert owner.inspect_stream_generation(device, "retained", 1).status is StreamGenerationStatus.CURRENT_ENDED
+    blocked = owner.apply_event(envelope(provider, device, seat, 4, InputKind.TOUCH, InputPhase.BEGIN,
+        TouchPayload("second", 3, 3), stream=InputStreamRef(device, "second", 1),
+        event_id="retirement-capacity-blocked"))
+    assert blocked.status is StateStatus.BACKPRESSURE
+    assert owner.inspect_stream_generation(device, "retained", 1).status is StreamGenerationStatus.CURRENT_ENDED
+
+
+def test_admission_reservation_serializes_same_device_mutations_and_allows_sibling_device():
+    owner, provider, device, seat = owner_with_device(
+        frozenset({StateModality.POINTER}), "pointer", "pointer-0")
+    mapping = DisplayMappingRef("display", "d0", 1)
+    assert resync(owner, provider, device, seat, 1, 1, 1, [
+        ModalityBaseline(InputModality.POINTER, BaselineValidity.COMPLETE),
+    ]).status is StateStatus.APPLIED
+    stream = InputStreamRef(device, "pointer-stream", 1)
+    applied = owner.apply_event(envelope(
+        provider, device, seat, 2, InputKind.POINTER, InputPhase.BEGIN,
+        PointerPayload("pointer-0", 10, 10, ("primary",)), stream=stream, mapping=mapping))
+    assert applied.status is StateStatus.APPLIED
+    reserved = owner.reserve_admission(applied, seat, stream)
+    assert reserved.status is StateStatus.APPLIED
+    token = reserved.reservation
+    assert token is not None
+
+    later = envelope(
+        provider, device, seat, 3, InputKind.POINTER, InputPhase.UPDATE,
+        PointerPayload("pointer-0", 11, 11, ("primary",)), stream=stream, mapping=mapping)
+    assert owner.apply_event(later).status is StateStatus.BACKPRESSURE
+    assert owner.disconnect_device(device).status is StateStatus.BACKPRESSURE
+    assert owner.replace_seat(SeatRef(seat.owner_id, seat.seat_id, seat.generation + 1)).status is StateStatus.BACKPRESSURE
+    assert resync(owner, provider, device, seat, 2, 3, 3, [
+        ModalityBaseline(InputModality.POINTER, BaselineValidity.COMPLETE),
+    ]).status is StateStatus.BACKPRESSURE
+    with pytest.raises(StateOwnerError):
+        owner.invalidate_mapping(mapping)
+    with pytest.raises(StateOwnerError):
+        owner.shutdown()
+
+    sibling_provider, sibling, _ = refs("pointer-sibling")
+    assert owner.register_device(
+        DeviceInputProfile(sibling, frozenset({StateModality.POINTER}), "pointer-0"), seat,
+    ).status is StateStatus.APPLIED
+    assert owner.release_admission(token) is True
+    assert owner.release_admission(token) is False
+    foreign = SeatInputStateOwner()
+    assert foreign.release_admission(token) is False
+    assert owner.apply_event(later).status is StateStatus.APPLIED
+
+
+def test_wheel_prior_pointer_sample_can_be_reserved_after_unrelated_device_sequence_advance():
+    owner, provider, device, seat = owner_with_device(
+        frozenset({StateModality.POINTER, StateModality.KEYBOARD}), "wheel-device", "pointer-0")
+    mapping = DisplayMappingRef("display", "wheel-display", 1)
+    assert resync(owner, provider, device, seat, 1, 1, 1, [
+        ModalityBaseline(InputModality.POINTER, BaselineValidity.COMPLETE),
+        ModalityBaseline(InputModality.KEYBOARD, BaselineValidity.COMPLETE),
+    ]).status is StateStatus.APPLIED
+    pointer_receipt = owner.apply_event(envelope(
+        provider, device, seat, 2, InputKind.POINTER, InputPhase.UPDATE,
+        PointerPayload("pointer-0", 10, 10, ()), mapping=mapping))
+    assert pointer_receipt.status is StateStatus.APPLIED
+    assert owner.apply_event(envelope(
+        provider, device, seat, 3, InputKind.KEY, InputPhase.BEGIN,
+        KeyPayload("KeyA", True))).status is StateStatus.APPLIED
+
+    reserved = owner.reserve_admission(
+        pointer_receipt, seat, prior_pointer_sample=True, pointer_mapping=mapping)
+    assert reserved.status is StateStatus.APPLIED
+    assert reserved.reservation is not None
+    assert owner.apply_event(envelope(
+        provider, device, seat, 4, InputKind.KEY, InputPhase.END,
+        KeyPayload("KeyA", False))).status is StateStatus.BACKPRESSURE
+    with pytest.raises(StateOwnerError):
+        owner.invalidate_mapping(mapping)
+    assert owner.release_admission(reserved.reservation) is True
+    assert owner.apply_event(envelope(
+        provider, device, seat, 4, InputKind.KEY, InputPhase.END,
+        KeyPayload("KeyA", False))).status is StateStatus.APPLIED

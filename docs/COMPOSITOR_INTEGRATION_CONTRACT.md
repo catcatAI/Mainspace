@@ -1,10 +1,12 @@
-# Backend-neutral Compositor Integration Contract
+# Backend-neutral Compositor Integration Contrac
 
-**Work package:** W4.15-A1 revised by W4.15-A2.1 and W4.15-A2.3
-**Maturity:** SINGLE-WINDOW SCOPE-CORRECTED CONTRACT — documentation only; implementation blocked pending cross-owner freshness protocol
+**Work package:** W4.15-A1 revised by W4.15-A2.1, A2.3 and implemented within A2.6
+**Maturity:** SINGLE-WINDOW CPU SOFTWARE REFERENCE — A2.6 ACCEPTED; physical/backend and broader composition remain gated
 **Date:** 2026-12-08
 **Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`
-**Revision note:** A2.3 supersedes A2.1's multi-window ordering assumption. The first candidate is exactly one eligible application window per transaction. The coordinate chain and size policy are explicit. Existing owners still lack an enforceable capture-to-publish freshness barrier, so this document does not authorize implementation or claim race-free Software Output LKG publication.
+**Revision note:** A2.3 supersedes A2.1's multi-window ordering assumption. A2.6 implements the single eligible application window transaction behind a shared CompositionFreshnessGate. The accepted implementation is bounded to in-process CPU software output and the exact limits below; it does not authorize or claim physical/backend presentation.
+
+A3.12.1 defines the normative short-Gate migration contract in docs/COMPOSITOR_SHORT_GATE_TRANSACTION_CONTRACT.md; it does not change accepted A2.6 implementation or authorize Runtime/test edits.
 
 ## 1. Purpose and explicit scope
 
@@ -12,7 +14,7 @@ This contract defines a deliberately narrow **single-window CPU software-composi
 
 The one-window slice is valuable as a deterministic vertical integration test for scene-to-window placement, viewport translation, rational scale, orthogonal rotation, clipping, pixel-center coverage, working-space output and LKG failure behavior. It deliberately avoids inventing inter-window visual order.
 
-**Implementation remains blocked.** Current WindowManager, ShellCompositionCoordinator, DisplayMappingProvider and PresentationSupervisor APIs do not share an enforced serialization/reservation mechanism spanning snapshot capture through output publication. Re-reading immutable snapshots is not an atomic freshness barrier. A later owner-protocol design and readiness review are required before any Runtime/test implementation or authoritative Software Output LKG publication is authorized.
+**A2.6 implementation is accepted within the bounded software slice.** The four input owners share one exact Gate; the compositor holds it from before capture through publish/discard. Presentation callbacks and lease release occur outside Gate/owner locks with per-application reservations. The Gate protects these four owner states only and does not make upstream authorities globally atomic. Exact implementation and test evidence: records/W4_15_A2_6_COMPOSITION_FRESHNESS_AND_SOFTWARE_COMPOSITOR_ACCEPTANCE_2026-12-08.md.
 
 This is not a complete desktop compositor. It does not establish system-shell composition, multi-window stacking, physical display output, monitor dimensions, native backend support or production presentation timing.
 
@@ -87,23 +89,13 @@ For the sole eligible projection:
 
 ### 3.2 Cross-owner freshness is a blocking gate
 
-The current owners expose immutable snapshots but no shared transaction reservation:
-- ShellCompositionCoordinator snapshot/commit and policy mutation are serialized only by its own lock.
-- DisplayMappingProvider snapshot and mapping publication/invalidation are serialized only by its own lock.
-- PresentationSupervisor snapshot and state mutations are not protected by a shared lock or reservation.
-- WindowManager source state can advance independently of the already committed Shell projection.
+A2.4 has specified a proposed shared Composition Freshness Gate for WindowManagerService, ShellCompositionCoordinator, DisplayMappingProvider and PresentationSupervisor. The same injected gate must serialize every relevant public mutation against the compositor's capture→validate→rasterize→publish/discard interval. The gate is a synchronization primitive, not a canonical state owner or shared revision counter.
 
-Capturing snapshots sequentially and re-reading them before publication does **not** guarantee that all sources remain current until publication. A source may advance immediately after its re-read. Comparing unrelated owner revisions is invalid, and the compositor publication lock does not block upstream mutations.
+The design requires gate-before-owner lock order, no nested owner locks, no external callbacks under gate/owner locks, bounded acquisition with fail-closed backpressure, two-phase reservation/revalidation around Presentation Asset Preparer callbacks, and a separate AssetAsyncCoordinator lock because its current queue/job/lease state is not thread-safe. It guarantees stability only for the four captured target-owner states; it does not claim global atomicity across upstream source owners.
 
-Before authoritative Software Output LKG publication, a separately reviewed cross-owner protocol must provide an enforceable serialization/freshness gate. At minimum it must:
-1. Cover every mutation that can change captured WindowManager source, Shell composition/policy, DisplayMapping or PresentationSupervisor state.
-2. Be acquired before first source capture and remain held through candidate validation and atomic output publication or discard.
-3. Ensure all relevant mutation entrypoints participate; a caller promise or unconnected mutex is insufficient.
-4. Define one global lock order, avoid nested owner-lock acquisition and external callbacks under owner locks, and release on every success/failure/exception path.
-5. Provide bounded acquisition/backpressure and tests proving concurrent mutation cannot cross the capture-to-publish interval.
-6. Keep owner generations/revisions distinct while binding exact values in the transaction receipt.
+Current code does not implement this gate; PresentationSupervisor currently has no local lock. Snapshot re-reads are not a substitute. Detailed mutation inventory, locking protocol, failure behavior and future acceptance matrix: docs/COMPOSITOR_CROSS_OWNER_FRESHNESS_PROTOCOL.md.
 
-No such common gate exists in inspected sources. Plain snapshot re-reads are not an acceptable substitute. A weaker “best-effort snapshot artifact” would require a separately approved product/contract decision and must not be labelled current Software Output LKG or race-free presentation.
+**Historical A2.5 readiness disposition:** the exact Gate API, Presentation reservation protocol, CompositorDomain/SoftwareCompositor components, proposed Runtime/test allowlist and acceptance matrix were recorded in records/W4_15_A2_5_COMPOSITOR_FRESHNESS_IMPLEMENTATION_READINESS_REVIEW_2026-12-08.md. At that point implementation was not yet authorized; the user subsequently authorized A2.6, which is now accepted within the bounded scope documented below. A2.5 itself made no Runtime/test changes.
 
 ## 4. Single-window layer and scene command model
 
@@ -127,7 +119,7 @@ The future input envelope therefore requires a trusted explicit scene_extent wit
 
 No fit, stretch, letterbox, viewport-relative scale or device-pixel-ratio adjustment is inferred. A different app logical scene size requires a separately specified app-surface sizing contract.
 
-### 4.2 Eligible SceneFrame subset
+### 4.2 Eligible SceneFrame subse
 
 Accept only DrawCommand values with solid fill_color, no asset and no shaped_text. A command lacking solid fill or carrying asset/text content rejects the whole candidate as UNSUPPORTED_CONTENT; it is not silently dropped. SceneFrame command tuple order is the stable tie-breaker for equal z_index. Per-command clipping is intersected with window and display clips after conversion to raster space.
 
@@ -176,7 +168,7 @@ Exact DisplayMapping safe_area is clip authority. Do not apply safe insets twice
 
 **Source boundary:** SoftwareRasterizer._pixel_bounds() transforms all four corners and uses floor/ceil; _draw_command() inverse-maps pixel centers; RasterCommand.clip is raster-space. render_scene() does not apply this coordinate chain. A future compositor needs a separately tested adapter or equivalent explicit RasterCommand values.
 
-## 8. Working color and pixel contract
+## 8. Working color and pixel contrac
 
 The first slice publishes only the existing `PixelSurface` working representation:
 
@@ -263,7 +255,7 @@ A later owner-protocol design and implementation-readiness review must select th
 16. Visible SystemShell/SystemFallback/security/recovery overlay requirements reject rather than publish incomplete output.
 17. No asset lease accessor, backend, display server, physical device or hardware path is invoked.
 
-Potential focused regression sources only after a new allowlist: tests/test_scene.py, tests/test_rasterizer.py, tests/test_presentation.py, tests/test_presentation_supervisor.py, tests/test_shell_composition.py, tests/test_display_mapping.py and a new tests/test_compositor.py. This is not test authorization.
+The exact Runtime/test allowlist that governed A2.6 was defined by W4.15-A2.5 in records/W4_15_A2_5_COMPOSITOR_FRESHNESS_IMPLEMENTATION_READINESS_REVIEW_2026-12-08.md and was explicitly authorized before implementation. tests/test_scene.py, tests/test_rasterizer.py and tests/test_presentation.py remained outside the allowlist.
 
 ## 14. A2.3 scope correction and readiness status
 
@@ -278,3 +270,68 @@ The one-window CPU slice is a useful, testable vertical milestone for geometry, 
 Remaining non-claims: exact AppInstanceRef-to-frame identity; system/recovery pixels; asset/glyph leases; multi-window visual order; output color encoding; Accessibility/InteractionScene same-revision binding; backend completion; multi-display; persistence/crash recovery; physical display/hardware.
 
 **Next candidate:** W4.15-A2.4 — cross-owner compositor freshness/serialization protocol design (documentation/static owner review only). Inventory every relevant mutation path, define enforceable gate owner and lock order, prove all writers participate, specify bounded acquisition/failure behavior, and establish deadlock/exception-release tests. Only after A2.4 and a fresh readiness review may separate implementation authorization be considered.
+
+
+## W4.15-A2.6 implementation disposition
+
+A2.6 adds runtime/composition_freshness.py, runtime/compositor_domain.py and runtime/software_compositor.py; injects the shared Gate into WindowManagerService, ShellCompositionCoordinator, DisplayMappingProvider and PresentationSupervisor; adds Presentation callback reservations and AssetAsyncCoordinator serialization. The SoftwareCompositor accepts exactly one eligible app window, solid-color rectangle commands, exact mapping/shell/presentation snapshots, explicit scene extent and mapping-derived raster dimensions. It publishes one CPU PixelSurface LKG only after successful validation/rasterization while holding the Gate.
+
+Validation: 190 selected tests passed across eight explicitly enumerated test files; exact eight Runtime and eight test files passed py_compile; git diff --check passed. No broad pytest, tests/l5, hardware, VM, display backend or physical device operation.
+
+The following remain outside A2.6: exact AppInstanceRef-to-frame binding, multi-window visual order, SystemShellSurface/SystemFallbackSurface pixel composition, asset/text frames, same-revision Accessibility/InteractionScene capture, physical display/backend completion, persistence and cross-process recovery. The exact limitations and defect disposition are in the A2.6 acceptance record.
+
+
+## W4.15-A3.0 — broader composition static review disposition
+
+A3.0 inspected exact application/frame identity, multi-window visual order, system/recovery surfaces, prepared asset/glyph lifetime and Accessibility/InteractionScene revision coherence. The review is accepted as static-only; it does not authorize Runtime/test changes.
+
+- **App identity:** WindowProjection carries exact AppInstanceRef, but PresentationSupervisor maps by application_id and SceneFrame carries no app/instance/window identity. Concurrent instances of one application are valid, so application_id equality is insufficient.
+- **Visual order:** Shell projection tuples are WindowRef identity-sorted. Scene z_index is local to one frame. InteractionSurfaceDescriptor.stack_order and SurfaceBand are currently hit-test inputs; InteractionSceneOwner does not render, and the Shell transaction contract leaves numeric z-order/geometry open. No production Shell surface-catalog producer is present.
+- **System surfaces:** SystemShellSurface has visibility/message/mode only. SystemFallbackSurface has application_id/message and app-frame-derived Rect only. Neither carries a stable surface identity, DisplayMapping-bound geometry, render content, clipping or visual order. Shell-owned interaction descriptors are not linked to these presentation surfaces and contain no pixels.
+- **Assets/glyphs:** PreparedFrameAssets is immutable and READY image pixels are copied into immutable ColorBuffer bytes. However, PresentationSnapshot and prepared-frame accessors are separate, with no named compositor bundle API; glyph masks have a bounded service/output type but no frame-scoped owner or exact frame/resource binding.
+- **Accessibility/InteractionScene:** InteractionSceneSnapshot binds Shell transaction and DisplayMapping; SemanticTreeSnapshot has its own tree/source revisions. SemanticBoundsRef carries only an independent bounds identity and mapping_revision. There is no common composition revision vector or exact semantic-to-rendered-frame binding. Semantic order_key is not visual stack order.
+
+**Decision:** broader multi-window/system-surface/asset-text composition is NOT READY for Runtime implementation. No Runtime/test allowlist is issued. The next candidate is W4.15-A3.1 documentation-only cross-domain source-binding and canonical surface-catalog contract design; a separate A3.2 readiness review must precede any implementation proposal. Full source inventory and dependency order: records/W4_15_A3_0_MULTI_WINDOW_SYSTEM_SURFACE_STATIC_SCOPE_REVIEW_2026-12-08.md.
+
+
+## W4.15-A3.1 — cross-domain binding design
+
+The documentation-only design is now recorded in `docs/COMPOSITOR_CROSS_DOMAIN_BINDING_CONTRACT.md`. It defines exact AppInstanceRef/frame identity, optional exact WindowRef binding, Shell-owned canonical visual surface catalog and total order, first-class system/recovery/security surfaces, frame-bound prepared image/glyph resources, reservation/prepare/revalidation, and a shared CompositionBundle revision vector consumed by separate InteractionScene and SemanticTree projections.
+
+This does not alter A2.6 acceptance or authorize broader Runtime/test work. The proposed Shell catalog producer and cross-domain bundle are not claimed to exist in Runtime. Dynamic/user-derived accessibility disclosure remains blocked by the independent Privacy/Consent authority gap. W4.15-A3.2 must review implementation readiness before any exact Runtime/test allowlist is proposed.
+
+## W4.15-A3.3 — normative cross-domain authority closure
+
+A3.3 closes the A3.1 conceptual contract with normative rules in docs/COMPOSITOR_CROSS_DOMAIN_BINDING_CONTRACT.md §§12–19:
+
+- canonical immutable frame identity is exact (AppInstanceRef, frame_source_revision); lifecycle and frame revisions remain distinct, and application_id is legacy-only;
+- visual-bands-v1 fixes back-to-front band ranks and Shell-issued non-reused stack sequence;
+- system/recovery/security surfaces are Shell-owned immutable visual models with required-surface manifests and critical LKG invalidation/failsafe behavior;
+- prepared image/glyph resources bind exact frame/manifest/font identities and use explicit reservation, copy, retirement and late-result release;
+- CompositionBundle uses an owner-specific revision vector, one shared short freshness Gate, acyclic lock order and callbacks outside locks;
+- InteractionScene and SemanticTree bind to the same catalog/bundle; semantic order remains separate from visual order; Privacy/Consent remains a live independent authorization authority;
+- aggregate admission accounts simultaneous actual allocations, prior LKG and pending retirement; concrete aggregate caps require an evidenced platform profile and are not guessed.
+
+A3.3 is documentation-only and ACCEPTED. It does not make the repository ready for multi-surface Runtime implementation and issues no Runtime/test allowlist. A3.2's NOT READY conclusion remains in force. The sole proposed next step is W4.15-A3.4 AppInstance/Frame Identity Foundation Static Scope Review, pending separate authorization. A2.6 remains accepted and unchanged.
+
+
+## W4.15-A3.4 — AppInstance / Frame identity static review
+
+A3.4 confirms that GraphApplicationSupervisor already produces exact AppInstanceRef lifecycle records/events and AppLifecycleAdapter preserves those references. However, this identity does not reach the frame publication or Presentation boundary:
+
+- SceneFrame remains (scene_id, generation, commands); SceneGraph generation is a local mutation counter, not the per-AppInstance frame_source_revision.
+- PresentationSupervisor state, LKG, pending queue, reservations, polling and close are application_id-keyed.
+- SpatialIntegrationHarness handoff accepts any eligible projection with the matching application_id and submits by application_id; it does not bind the supplied frame to the exact selected AppInstanceRef.
+- PreparedFrameAssets and AssetAsync scene namespaces omit AppInstanceRef/frame_source_revision; same application_id + scene_id + SceneGraph generation can collide across instances.
+- Lifecycle terminal states reach WindowManager but do not revoke exact-instance Presentation state/resources.
+
+**Decision:** lifecycle identity source PARTIALLY READY; frame publication authority NOT PRESENT; Presentation/asset identity integration NOT READY. No Runtime/test allowlist is issued. A3.4 findings remain prerequisites for later integration. Evidence: records/W4_15_A3_4_APP_INSTANCE_FRAME_IDENTITY_STATIC_SCOPE_REVIEW_2026-12-08.md. The next proposed stage is W4.15-A3.5 Shell Visual Catalog & System Visual Authority Static Scope Review, pending separate authorization.
+
+
+## W4.15-A3.5 — Shell visual catalog and system visual authority static review
+
+A3.5 confirms that ShellCompositionSnapshot contains WindowProjection tuples and focus scope, not a visual surface catalog payload. The surface_catalog_revision is a scalar policy binding. InteractionSurfaceCatalogSnapshot is an input/hit-test projection; repository construction currently exists only in tests. Its stack_order is caller-supplied 31-bit data, not a Shell-issued unique/non-reused stack_sequence, and its SurfaceBand vocabulary is not the frozen A3.3 visual-bands-v1 registry.
+
+SystemRail/SystemTray/SystemRecovery/security remain semantic contracts without Runtime surface models, producers or a critical-surface manifest. PresentationSupervisor.SystemShellSurface is status metadata only. SystemFallbackSurface is application_id-keyed and derives bounds from App command bounds, conflicting with the A3.3 requirement for Shell-owned fallback geometry/content and exact failed AppInstance/frame provenance. A2.6 rejects visible fallback and remains a bounded single-window CPU reference.
+
+**Decision:** canonical Shell visual catalog/order authority NOT PRESENT; system/recovery/security visual models NOT PRESENT; existing app fallback model NOT COMPLIANT. No Runtime/test allowlist is issued. Evidence: records/W4_15_A3_5_SHELL_VISUAL_CATALOG_SYSTEM_VISUAL_AUTHORITY_STATIC_SCOPE_REVIEW_2026-12-08.md. Next proposed stage: W4.15-A3.6 Frame-Bound Asset/Glyph Resource Readiness Static Review, pending separate authorization; A3.4 frame identity remains unresolved.

@@ -1,7 +1,7 @@
 # Mainspace 比例原生繪圖系統計畫
 **Ratio-Native Drawing & Geometry Workbench**
 
-- 文件版本：0.4
+- 文件版本：0.7
 - 日期：2026-12-07
 - 狀態：DESIGN PROPOSAL / NOT IMPLEMENTED
 - 全域工作包：W4.19（已登錄主計畫；不改變目前唯一 NEXT）
@@ -303,6 +303,103 @@ Zoom/pan 只改變 view transform，不改文件座標。可同時開啟多個�
 
 保存原生比例與有理數，不保存「當前螢幕上的像素座標」作為文件主資料。匯出 PNG/JPEG/PDF/SVG 等時，明確選擇 render target 與輸出設定；若格式自身有向量能力，保留能無損映射的向量語意，否則按要求 rasterize。
 
+### 7.1 雙軌保存：傳統交換格式與原生資源包
+
+繪圖系統除了傳統單一文件／交換格式（例如 SVG、PDF、PNG、JPEG 等）外，必須提供**原生資源包（Native Resource Package）**作為正式保存／交付形式。資源包用於把一個完整的設計單位封裝起來，例如一套 System UI、Theme、圖示集、元件外觀、狀態 variants、字體與其必要依賴；使用者不應為了保存或安裝一套 UI 而被迫手動管理大量互相分離的圖片檔。
+
+資源包是邏輯上的單一資源入口與交付單位，不代表內部所有資料都必須物理合併成單一 blob，也不取消內部資產的獨立 identity。其最低結構應包括：
+
+- **Package Manifest**：package identity、package version、schema version、名稱／用途／作者／授權、相容性範圍、入口點、預設 variants、依賴與衝突宣告。
+- **Resource/Asset Index**：包內繪圖文件、向量／點陣素材、字體、Theme tokens、元件外觀、狀態 variants 等的穩定 ID、revision、content hash、媒體型別與語意標籤。
+- **Dependency Graph**：包內引用與外部依賴的明確版本／hash 約束；可選資源與必要資源需區分，避免載入一個圖示就意外啟動整個不相關子系統。
+- **Entry/Composition**：例如 System UI package 可提供 Theme entry、System Shell component set、Icon set 等具名入口；系統選用的是包／入口／版本，而不是一長串手工路徑。
+- **Provenance & Integrity**：來源、授權、簽章或信任狀態、雜湊驗證、建立工具版本與發布紀錄。
+
+Mainspace 系統與應用必須能**直接引用及載入資源包**，例如透過穩定的 PackageRef（package identity + pinned version/hash + entry selector）取得指定入口，再由包內索引解析所需資產。API 不應要求呼叫者先把包解開成一堆普通路徑，再逐一傳入圖片檔。包內資產仍能單獨被編輯、重用、追蹤與快取；包版本固定後，其解析結果必須可重現。
+
+### 7.3 資源包版本、設計版本與可調參數
+
+**版本號描述一套可辨識的設計方案及其系統相容性，不描述每一次視覺微調。** 不應因為改了一個顏色、圓角、線寬、圖示尺寸或透明度，就複製並發布一個新的整包版本。這些屬於資源包內可調參數、Theme tokens、使用者偏好或單一資產修訂。
+
+建議把以下層次分開：
+
+1. **Package Design Version（資源包設計版本）**：代表一套完整的美術設計語言、物件組合、版面／元件規則與預設配置。當整體設計方向、主要視覺語言或資源組織發生有意義的改版時才升版。
+2. **System Compatibility Range（系統相容範圍）**：描述可搭配的 Mainspace UI component/schema、Theme token schema、renderer/asset feature 等版本。系統介面或資產契約改變時，應明確更新相容性資訊；不必把每次 OS patch 都當作美術設計大版本。
+3. **Package Release / Build Revision（發布修訂）**：用於修正封裝、manifest、依賴、授權資料、資產錯誤或相容性宣告等發布層變更。具體採 SemVer、release channel 或其他編碼，待版本政策工作包決定；不得把數字規則誤解成所有像素級修改都要發版。
+4. **Asset Revision（單一資產修訂）**：某個圖示、面板、按鈕外觀或向量文件被重新繪製時，該資產 identity 保持穩定、revision/hash 更新，並記錄 ChangeSet、來源與差異。只有當此變更構成整套設計方案的正式更新，或影響相容性／依賴契約時，才需要連動發布新 package version。
+5. **Parameters / User Overrides（參數與使用者覆寫）**：顏色、強調色、尺寸、間距、圓角、線寬、透明度、陰影、模糊、字級、圖示比例、面板高度等，若屬可安全調整的設計自由度，應以有型別、有範圍、有單位／比例基準的參數表示。使用者覆寫獨立保存，不修改原始資源包，也不產生新的 package version。
+
+參數不能只是任意字串或無限制數值。每個參數需定義 stable key、型別、預設值、合法範圍／枚舉、單位或 ratio basis、適用的元件／資產／狀態、相依條件、是否可被使用者覆寫，以及不支援時的 fallback。參數組合必須經過可讀性、對比度、最小命中區、無障礙與版面溢位驗證；不得因為使用者把顏色調成背景同色或把控制項縮到不可操作，而讓系統 UI 失效。AI 可提出參數調整 ChangeSet，但不能越過核准與驗證。
+
+### 7.4 一個資源包涵蓋整套桌面外觀與多個入口
+
+一個資源包可以通包提供一套完整桌面／System UI 體驗，而不是限定為單一圖片、單一 UI 元件或單一 Theme selector。其內可同時包含多個具名子集與入口，例如：
+
+- Desktop Shell：桌面面板、開始選單、工作區總覽、通知與 shell surface 外觀；
+- Application Controls：視窗內按鈕、選單、輸入框、清單等應用程式控制項外觀；
+- Window Decoration：標題列、視窗邊框與控制按鈕；
+- Icon Set：系統、應用程式、資料夾與狀態圖示；
+- Pointer Set：滑鼠／觸控指標；
+- Typography：字體引用、字級階層與排版 tokens；
+- Backgrounds / Surface Materials：桌布、背景、面板材質與裝飾；
+- Component States：normal、hover、pressed、focused、disabled、selected、warning 等視覺狀態；
+- Theme Parameters：色彩角色、尺寸、間距、圓角、陰影、透明度、縮放與密度等參數；
+- Presets / Profiles：例如 Light、Dark、High Contrast、Compact、Touch-friendly 等經驗證的整套參數組合。
+
+因此使用者可在「系統設定 → 佈景主題」選擇一個資源包，套用其預設完整外觀；也可以進入細項，只替換 Icons、Pointer、Desktop Shell 或 Application Controls，或修改參數。整包是完整的供應與版本邊界，不代表所有子項目必須鎖死為不可拆換。每個入口要宣告是否 required、optional、independently selectable、可否被其他包覆寫，以及缺失時採何種 fallback。
+
+**Linux Mint Cinnamon 作為參考案例時需精確理解其邊界：** Themes 設定將 Applications（舊稱 Controls）、Icons、Mouse Pointer、Desktop 等部分分開選擇；其中 Desktop 是 Cinnamon shell 的面板、選單等外觀，不等同於所有桌面設定或桌布。現有主題來源也不保證每個套件都包含全部組件，有些只提供 Desktop theme。Mainspace 可以在一個 Native Resource Package 中把這些原本分開的主題組件、字體、桌布與狀態資產整合成一套完整方案，同時保留各入口獨立選用的能力。這是 Mainspace 的整合能力，不應誤稱 Linux Mint 現有每個 Desktop theme 本身就已包含全部資產。
+
+資源包套用應有兩種層次：
+- **Apply Package Profile**：套用包所宣告且通過驗證的完整預設組合，並記錄 package identity/version/hash、profile identity 與參數快照。
+- **Customize Components**：在不修改來源包的前提下，建立使用者層 override／組合設定；每個覆寫都指向原始 package/asset revision，並可 reset、compare、export、rollback。
+
+同一個 package 可以提供多個 profile；profile 是參數與入口選擇的具名組合，不是另一份複製的資產包。不同資源包亦可在使用者明確選擇時混搭組件，但必須顯示依賴、衝突、缺少資產與 fallback，不得暗中拼出不可重現的組合。
+
+### 7.3 雙階段資源啟動：Traditional Bootstrap → Native Resource Package
+
+System UI 的資源載入採雙階段路徑，避免繪圖系統或資源包管理器依賴自己尚未啟動的資產形成循環依賴。
+
+**Stage 0 — Hardware / Firmware / Bootloader / Early OS（Traditional Bootstrap）**
+- 韌體、Bootloader、核心與早期使用者空間，只使用可由傳統檔案／目錄路徑或編譯期內建 primitive 取得的必要資源。
+- 顯示初始化、早期診斷、解鎖／修復所需的最小 UI，不得依賴 Native Resource Package resolver、完整 Theme service 或繪圖編輯器。
+- 傳統資源與程式定義的 primitive 必須能獨立完成最小可操作、可診斷的啟動介面。
+
+**Stage 1 — Software Service Bring-up（Package Runtime Ready）**
+- 核心服務、儲存、檔案系統、資源索引與必要的渲染／字體／主題基礎服務就緒後，才啟動 Native Resource Package resolver。
+- Resolver 載入 package manifest/index，驗證 package identity、pinned version/hash、schema、System Compatibility Range、dependency graph、entry selectors、資產完整性與信任／授權政策。
+- 解析 profile 與 Theme Parameters，預先載入必要的 critical assets；非必要資產可 lazy-load，但不得讓首屏或基本操作依賴未驗證資產。
+
+**Stage 2 — Candidate UI Package Preparation**
+- 從明確設定的 PackageRef 取得 System UI resource package，建立完整 candidate resource view。
+- 驗證必需 entry、字體與圖示 fallback、元件 state variants、參數範圍、對比／可讀性、最小命中區與版面邊界。
+- Candidate 必須在背景準備，不可覆寫目前正在使用的 Bootstrap UI 或部分替換已發布資源。
+
+**Stage 3 — Post-Boot Atomic Resource Switch**
+- 僅在 resolver、renderer、required assets 與 candidate profile 全部就緒後，於明確 reload/transaction boundary 原子切換 System UI 的 visual resource provider。
+- 切換只改變視覺資源解析來源；視窗管理、焦點、輸入、無障礙語意、命中區域、權限與元件行為仍由程式及其 canonical owners 控制，不得把互動語意烘焙進單張圖片。
+- 記錄實際生效 PackageRef、package version/hash、profile、resolved parameter snapshot 與 fallback 狀態，確保可診斷及可重現。
+
+**Stage 4 — Runtime Fallback / Recovery**
+- 傳統路徑與程式定義 primitive 持續保留為 bootstrap、recovery、safe mode、package corruption、resolver failure 與相容性失敗時的可用路徑，不因正常 UI 已切換至資源包而卸載到無法救援。
+- 驗證或切換失敗時，保留上一個有效 PackageRef/Profile；若無有效版本，原子回退至 Traditional Bootstrap UI。不得停留在新舊資產混合的半切換狀態。
+- Package service 不可成為啟動自身所需的循環依賴；修復 UI 不得要求完整繪圖系統已正常運作。
+
+**載入路徑摘要：** Hardware/Firmware Boot → Traditional Bootstrap UI → Core Software Services → Package Resolver/Validation → Candidate System UI Package → Atomic Post-Boot Switch → Package-backed normal UI；Traditional Bootstrap path remains available for recovery and rollback.
+
+### 7.2 傳統路徑與 PackageRef 的分工
+
+兩套資源入口並存，但不是兩套互相競爭的權威：
+
+- **Traditional Path（傳統路徑）**：保留檔案／目錄與既有路徑解析，服務開機 bootstrap、救援／安全模式、舊資源相容、外部匯入匯出與最小 fallback。它確保資源包服務或新 resolver 尚未可用時，系統仍能啟動、診斷及修復。傳統路徑不得被突然移除，也不得因新包格式未成熟而阻斷系統啟動。
+- **Package Path（原生包路徑）**：新功能與正式系統 UI／Theme／資產集合優先採 PackageRef，解決零散路徑、重複檔案、版本漂移、依賴不透明與安裝／更新繁瑣問題。系統可以把整個資源包作為一級資源調用。
+- **Deterministic Resolution（確定性解析）**：呼叫端明確指定 PackageRef 時，resolver 必須依固定 package version/hash 與 entry selector 解析，不得靜默退回同名但不同版本的路徑資源。僅在明確宣告的 legacy/fallback policy 下，才可依傳統路徑查找；解析結果需揭露實際來源與 fallback 原因，避免隱性 shadowing。
+- **No forced extraction（不強迫解包）**：資源包可由系統直接讀取；實作可以按需讀取、快取或在受控暫存區展開，但物理解包不是呼叫者的前置責任，也不改變 PackageRef 的穩定身份。
+- **Atomic publication（原子發布）**：新包先完成 manifest/schema/依賴/hash/授權/信任驗證，再以原子方式發布新版本；更新不得讓正在使用的 UI 遇到半套資源。運行中的 UI 固定 PackageRef 版本，切換版本需明確 transaction／reload boundary，並保留 rollback。
+- **Safe fallback（安全降級）**：資源包缺失、損毀、不相容或 resolver 不可用時，系統 UI 回退至程式定義的最小傳統路徑資源；不得將包內未驗證資產當成 OS trust marker、權限狀態或安全政策的權威。
+
+本計畫不預先指定檔案副檔名、壓縮演算法、單檔容器布局或實體儲存位置。這些須在 W4.19.0／W4.19.7 與 W4.17 Asset Pipeline、W4.9 Graph/CAS/Registry 及 Storage Fabric 的既有契約完成格式／生命週期／授權盤點後再定；避免另造一套與 Graph/CAS、Registry、CAS lease／GC 或既有 Theme Pack 概念互相衝突的平行資源資料庫。
+
 ## 8. 驗證與品質門檻
 
 ### 8.1 幾何正確性
@@ -345,10 +442,10 @@ Zoom/pan 只改變 view transform，不改文件座標。可同時開啟多個�
 | W4.19.4 | 編輯器互動與比例 inspector | 直接拖畫 + 精確比例輸入；物件/筆劃選取編輯；undo/redo；mapping generation 一致 |
 | W4.19.5 | Object-centric Group/Composition Scope/Asset/Text/Brush/Modifier | per-stroke/per-group/per-composition-scope modifier；獨立 visibility、display order、collections 與 isolated compositing；擴散/鋒銳 typed operators；資產版本與授權 |
 | W4.19.6 | AI semantic introspection and visual verification | object/group/ownership/order/effect relationship queries + revision-bound raster observations；AI ChangeSet proposal、結構/渲染雙重驗證 |
-| W4.19.7 | Native document persistence、ChangeSet、history/provenance | 原子保存、衝突、回復、版本差異、AI review 與完整 stroke/modifier provenance |
+| W4.19.7 | Native document persistence、ChangeSet、history/provenance、Native Resource Package | 原子保存、衝突、回復、版本差異、AI review、完整 stroke/modifier provenance、Package Manifest/Index/Dependency Graph、PackageRef、原子發布與回滾 |
 | W4.19.8 | Import/Export 與相容性驗證 | SVG/PDF/PNG 等映射、精度揭露、round-trip 與 raster fallback |
 | W4.19.9 | Mainspace App/Window/Input/Accessibility 整合 | OS owners 正規整合；不直連硬體；多顯示映射與無障礙驗收 |
-| W4.19.9a | System UI 比例視覺資產管線與 round-trip 整合 | 程式 bootstrap/fallback、原生資產引用、UI 語意與外觀分離、revision pinning、編輯回流與核准驗證 |
+| W4.19.9a | System UI 比例視覺資產管線與 round-trip 整合 | 程式 bootstrap/fallback、PackageRef 直接調用完整 UI resource package、原生資產引用、UI 語意與外觀分離、revision pinning、編輯回流與核准驗證 |
 | W4.19.10 | 最終整合與成熟度審查 | 端到端矩陣、效能／記憶體／安全界線、已知限制與版本化文件 |
 
 ## 10. 明確不做的事
@@ -368,7 +465,7 @@ Zoom/pan 只改變 view transform，不改文件座標。可同時開啟多個�
 3. 線寬、筆刷尺寸、文字大小應預設相對短邊、長邊、面積等效尺度，還是提供多種 basis？
 4. 畫布是否支援多 artboard、非矩形邊界、出血區與安全區？
 5. 手繪路徑的壓力／速度資料保留多少原始訊號，簡化後如何追溯？
-6. 原生文件格式如何在可讀性、Graph identity、CAS 資產與緊湊儲存間取得平衡？
+6. 原生文件／資源包格式如何在可讀性、Graph identity、CAS 資產與緊湊儲存間取得平衡？PackageRef 的 schema、manifest canonicalization、簽章／信任模型、依賴鎖定、lazy loading、原子發布與 rollback 如何對齊既有 Graph/CAS/Registry／Theme Pack？實體容器與副檔名待盤點後決定。
 10. Display Order 採穩定 order token、fractional indexing 還是先後約束圖？如何處理大量重排、併發插入、衝突與 deterministic tie-break？
 11. 哪些 Group 需要 isolated compositing？opacity/blend/mask/clip 的預設語意如何避免與普通邏輯群組混淆？
 12. Collections/Tags 是靜態引用清單還是可版本化查詢？刪除、複製、跨文件引用與 AI selector 如何保持安全？

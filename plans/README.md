@@ -14,7 +14,7 @@
 - [MAINSPACE_SPATIAL_DESKTOP_PLAN.md](MAINSPACE_SPATIAL_DESKTOP_PLAN.md) — 空間式 OS 桌面組件 owner、體驗狀態、W4.10a 交付切片與驗收標準（主計畫 W4）。
 - [MAINSPACE_GRAPH_TEXT_PLAN.md](MAINSPACE_GRAPH_TEXT_PLAN.md) — Graph Text schema/runtime、bounded AI 讀寫，以及人類閱讀與編輯 Workbench（主計畫 W3.12/W4.18/W5.11）。
 - [MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md](MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md) — W4.17 Art Direction、UI 組件狀態美術、Motion/Sound、Asset Pipeline、Theme Packs 與 Localization。
-- [MAINSPACE_RATIO_NATIVE_DRAWING_PLAN.md](MAINSPACE_RATIO_NATIVE_DRAWING_PLAN.md) — W4.19 比例原生繪圖／幾何工作台：有理數比例與語意錨點、每筆 StrokeObject、Object-Centric Composition（Group/Display Order/Visibility/Collections 分離，Layer 為可選 Composition Scope）、非破壞性 modifier、AI 語意物件圖＋revision-bound raster 雙重檢視、向量/點陣混合、System UI 語意元件與比例視覺資產分離，以及 code→asset→editor→UI→editor round-trip。
+- [MAINSPACE_RATIO_NATIVE_DRAWING_PLAN.md](MAINSPACE_RATIO_NATIVE_DRAWING_PLAN.md) — W4.19 比例原生繪圖／幾何工作台：有理數比例與語意錨點、每筆 StrokeObject、Object-Centric Composition（Group/Display Order/Visibility/Collections 分離，Layer 為可選 Composition Scope）、非破壞性 modifier、AI 語意物件圖＋revision-bound raster 雙重檢視、向量/點陣混合、System UI 語意元件與比例視覺資產分離、code→asset→editor→UI→editor round-trip，以及可由系統直接調用的 Native Resource Package（PackageRef；傳統路徑保留為 bootstrap／相容／fallback），並將資源包設計版本／系統相容性、單資產 revision、可調參數與完整桌面外觀 profiles 分離。
 - [MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md](MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md) — Object/Handle/Gate 契約細節（主計畫 W1）。
 - [MAINSPACE_B2_REGRESSION_MATRIX.md](MAINSPACE_B2_REGRESSION_MATRIX.md) — B2 測試案例與 release gate（主計畫 W1）。
 - [MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md](MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md) — FS-C0–C5 技術細節（主計畫 W2）。

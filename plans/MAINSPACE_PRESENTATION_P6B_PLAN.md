@@ -4,6 +4,14 @@
 **Status:** P6b.0–P6b.6.5 ACCEPTED; W4.9 P6b CPU/in-memory integration closed
 **Safety:** CPU-only reference implementation; fake/in-memory providers; no display/GPU/device/kernel/hardware access.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-UX-006；R-AI-004；R-UX-007（條件式：資產與創作語意）**。
+- **階段對應：** P6b.0–P6b.6.5：asset/text/color/glyph 每個切片檢查 provenance、bounded resources 與 accessibility；Creative/Drawing 僅在資產 domain 有關時參考。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## Objective
 
 Extend the existing P6a CPU reference presentation pipeline without weakening its bounded-work, deterministic-output and failure-visible contracts. P6b adds inherited scene clipping, a bounded decoder boundary, asynchronous asset lifecycle/fallback, text shaping contracts and color management interfaces.

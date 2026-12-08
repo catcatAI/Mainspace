@@ -6,6 +6,14 @@
 **Date:** 2026-12-05  
 **Status:** FS-C0 contract plan; FS-C1 pure in-memory backend implemented. No kernel integration or real dirfd/openat2 experiment performed.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001；R-APP-001（條件式：CAS artifact provenance）**。
+- **階段對應：** FS-C0–C5：先核對 capability/lock/finalizer 與 host safety；Graph/CAS 僅用於 artifact identity/pinning 整合。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. Why B2.12 is not the final FS boundary
 
 B2.12 bounds memory and individual operations, but the current service still stores an absolute path in Mainspace object data and reopens that path on each READ/WRITE/STAT-like operation. The global FsService RLock serializes calls only inside one process. It does not pin the target inode, prevent another process from replacing a path component, or establish a stable file description.

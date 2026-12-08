@@ -10,6 +10,14 @@
 - 目標識別：unified-ai-mainspace
 - 最高限制：A 級硬體保護
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-AI-001；R-AI-002；R-AI-003；R-AI-004；R-UX-001；R-UX-003；R-APP-001**。
+- **階段對應：** M0–M5：M0 除錯原專案；M1 定義 Mainspace 契約；M2–M3 查 State/Memory；M4 查 Graph Application；M5 依領域比較 IDE/Office/Creative Agent。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 0. 決策
 
 **採用 clean-room / specification-first 重建，不 fork、不複製整倉、不把原專案目錄直接掛進 Mainspace。**
@@ -17,6 +25,22 @@
 原版 Unified-AI-Project 保留為唯讀研究來源。Mainspace 版本是一個新的、獨立的 graph-native application。只有經審查的規格、演算法概念、資料格式說明與可重現實驗結論可以建立追溯關係；不繼承原版目錄結構、依賴樹、啟動器、全域狀態、隱含副作用或未證實的功能宣稱。
 
 這不是否定原版成果，而是把「研究資產」與「可維護產品實作」分離。任何原版功能都必須重新回答：它解決什麼問題、依賴什麼狀態、輸入輸出是什麼、可否測量、失敗如何隔離、是否值得成為 Mainspace 節點。
+
+**參考來源導航：** Unified-AI-Project、應用內 AI/IDE/Office/Creative Agent，以及 Mainspace 的 Graph Text、Spatial Desktop、Conversation Timeline、InteractionScene、Presentation 與 Drawing 設計統一登錄於 [docs/MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)（R-AI-001 等）。本計畫只保留 AI 原生重建的專項契約與遷移決策；不另維護一份平行參考目錄。
+
+## 0.1 個人 AI 一對一配對與上下文連續性（W5.0 基礎契約）
+
+Mainspace 個人使用的基礎關係固定為 **一個 UserProfile ↔ 一個穩定的 PersonalAI 身分**。這不是一個 conversation 對一個模型 process；多個對話、任務與暫時代理都隸屬同一 PersonalPair。模型/provider/runtime 可切換，但不能因此更換 PersonalAI 身分或重置 canonical context。
+
+- PersonalAIRef 是穩定個人 AI 關係身分；ModelExecutionRef 是可替換的模型/provider 執行身分，兩者不可混用。
+- ConversationRef 是對話分支，不是個人記憶唯一容器。對話視窗/token context 是暫態推理投影，不是唯一真實來源。
+- PersonalContextAuthority 保存有來源、revision、範圍、授權與生命週期的 canonical context；推理時建立有 provenance、freshness、consent 與 omission report 的 bounded ContextSnapshot。
+- AgentExecutionRef 是任務範圍的臨時委派工作者，不是第二個 Personal AI；代理輸出回到權威 Owner 審核，不能直接改寫個人記憶。
+- 多用戶各自有獨立 PersonalPair 與私有 context namespace；共享協作另有 CollaborationContextRef，不默認合併個人記憶。
+- AI/model 切換保留 PersonalPairRef，透過明確 ContextSnapshot 交接；替換 PersonalAI 身分則是獨立、需使用者同意的 handover。
+- 若上下文來源遺失、過期或無權讀取，必須明示連續性缺口，不可用猜測填補。
+
+完整規範與驗收 oracle：docs/AI_PERSONAL_PAIRING_AND_CONTEXT_CONTINUITY_CONTRACT.md。W5.0 是設計基礎，沒有授權 Runtime 實作；W5.1 U0 source audit 可獨立進行，但 U1 State Container 與 U2/U5 等整合必須遵守 W5.0。
 
 ## 1. 為什麼不直接搬
 

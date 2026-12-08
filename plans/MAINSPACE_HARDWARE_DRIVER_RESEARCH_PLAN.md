@@ -6,6 +6,14 @@
 **定位：** W0/W6 的跨領域技術情報與來源證據工作線；為 W4 契約、W6 adapter/device backend、W8 專用硬體 bring-up 提供可追溯依據。  
 **基準：** 2026-12-07
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-HW-001；R-GOV-001**。
+- **階段對應：** W6.1-R1–R8：每一裝置階段查 primary-source dossier、版本/hash/license/依賴；研究階段不授權 build/install/load/run 或硬體操作。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. 先把兩件事分開
 
 ### A. 硬體與驅動資料研究（本計畫）

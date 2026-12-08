@@ -6,6 +6,14 @@
 **架構依據：** `docs/PRESENTATION_SYSTEM_ARCHITECTURE.md`  
 **空間桌面設計依據：** `docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md`
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-AI-004；R-UX-002；R-UX-003；R-UX-006；R-UX-007**。
+- **階段對應：** A–G：A/C/D 查 Spatial/Conversation/Motion；B/F 查 Theme/Accessibility；E/G 查 Creative Agent、資源包、比例繪圖與 provenance。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. 目標與範圍
 
 建立 Mainspace OS 一級 Presentation 的正式美術與資產工作流。它不是「替現有 UI 畫幾張圖」，而是把 OS 視覺語言、元件狀態、動態、聲音、字體、圖示、插畫、角色、桌面環境與本地化，轉成可版本化、可授權審核、可替換、可降級的資產系統。

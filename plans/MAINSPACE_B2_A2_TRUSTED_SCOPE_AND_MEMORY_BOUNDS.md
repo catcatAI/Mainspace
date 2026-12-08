@@ -5,6 +5,14 @@
 **Scope:** Pure in-process Mainspace namespace ownership and MemService buffer index validation only.  
 **Explicitly excluded:** filesystem, sockets, subprocesses, namespace/mount/Landlock, `tests/l5/`, KVM/VM, devices, hardware, module moves, Gate ABI changes.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001；R-AI-001（條件式：個人／session state ownership）**。
+- **階段對應：** A2 namespace/tenant/memory bounds：涉及 AI/user memory 時，檢查 session-key collision 與 multi-user isolation 反例。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. Findings being closed
 
 1. `_ownership_key()` currently falls back to caller-provided `tenant_id` / `persona_id` when a job has no trusted binding. `_job_can_access()` later prevents that unbound job from receiving a handle, but `create_object()` still publishes an object/name-index entry under a caller-selected tenant/persona namespace. This creates an object-namespace squatting / orphan-publication path and makes `find_object()` caller-assertable for unbound jobs.

@@ -4,6 +4,14 @@
 **Audit source:** `records/B2_A0_MAINSPACE_GATE_OWNERSHIP_AUDIT_2026-12-06.md`  
 **Scope:** real in-process lifecycle coordination only; no kernel, Guest or hardware work.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001；R-APP-001**。
+- **階段對應：** A1 lifecycle/drain/restart：對照 Graph Application identity 與 supervisor lifecycle；不可把 in-process supervisor 當 OS process manager。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. Objective
 
 Replace the current simulated Supervisor D2 drain with an actual bounded Mainspace job drain, prevent new Gate work before clean shutdown, and make restart create a fresh coherent Mainspace/service lifecycle. A Supervisor must never report STOPPED/clean while the boot job, HandleLeases, WireHost workers or service finalizers remain active.

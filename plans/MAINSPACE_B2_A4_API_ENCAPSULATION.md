@@ -5,6 +5,14 @@
 **Predecessors:** B2-A0 audit, B2-A1 lifecycle, B2-A2 trusted namespace/memory bounds, B2-A3 Wire ingress — all scoped ACCEPTED
 **Safety:** daily host may run only pure/fake in-memory tests; no tests/l5, namespace, mount, Landlock, seccomp, real Guest, device, or hardware tests.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001；R-APP-001（條件式：Graph API/identity）**。
+- **階段對應：** A4.0–A4.6：逐階段對照 owner identity、immutable view、lifecycle 與 capability boundary。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. Purpose
 
 Reduce accidental mutation and cross-owner coupling in the in-process Mainspace API while preserving the frozen Gate ABI and inventoried public/import compatibility. This is software API/ownership encapsulation, not an OS process boundary, plugin sandbox, kernel isolation mechanism, or authorization boundary against arbitrary trusted Python code.

@@ -69,6 +69,14 @@
 | B2-K04 | Compatibility | existing MsError numeric values | unchanged | P0 |
 | B2-K05 | Compatibility | legacy Mainspace API callers | compatibility adapter passes existing tests or fails closed on ambiguity | P0 |
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001**。
+- **階段對應：** B2-A0–A4 regression：用六類依賴與明確測試邊界整理失敗矩陣。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## Existing observations / tests
 
 - Existing mainspace and contract suite: 25 passed before B2 changes.

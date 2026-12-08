@@ -7,6 +7,14 @@
 
 本表記錄「誰依賴誰」，不以目錄相鄰或名稱相似推斷依賴。實際依賴分成 Python import、runtime call、資料/schema、生命週期、資源、安全六類。
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001；R-APP-001（Graph/CAS）；R-UX-005（Input）；R-AI-001（Memory/Context）**。
+- **階段對應：** 所有依賴更新與 owner boundary review；特定 domain 參考只在對應 owner 觸發時使用。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. 已確認的主要依賴鏈
 
 | 子系統/元件 | 上游依賴 | 下游消費者 | 邊界/注意事項 |

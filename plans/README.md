@@ -2,6 +2,10 @@
 
 本目錄中的計畫文件不再各自構成平行路線。
 
+## 參考來源唯一入口
+
+- [../docs/MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md) — 外部 AI/IDE/Office/Creative Agent、Mainspace Graph Text/Spatial/Interaction/Drawing、治理與硬體研究來源；每個主計畫工作包及專項子階段都必須標註對應 ID。
+
 ## 唯一權威執行順序
 
 - [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) — **唯一跨子系統主執行計畫**：全域波次 W0–W8、所有工作包 ID、依賴、成熟度、唯一 NEXT、專項文件登錄表與跨系統驗收清單。所有工作排序以此為準。
@@ -30,3 +34,4 @@
 3. 專項文件的狀態若與主計畫不同，先核對 records/research 證據，再更新主計畫；不得讓兩套狀態並存。
 4. 已完成工作以 records 為證據；研究觀察以 research 為證據；正式規格以 docs/design 為準。
 5. 主計畫未登錄的文件不得自行成為執行任務。
+6. 每個工作包／子階段必須標記 Catalog 參考 ID（必讀／條件式／無直接對應）；開始前查閱，收尾 record 記錄實際取捨。

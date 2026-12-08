@@ -4,6 +4,14 @@
 **排序權威：** plans/MAINSPACE_MASTER_EXECUTION_PLAN.md
 **正式設計：** docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-UX-002；R-UX-003；R-UX-004；R-UX-005；R-UX-006；R-AI-001（Conversation continuity）**。
+- **階段對應：** W4.10a-A–I 與 remediation：A/B/C 查 Workspace/Conversation/Start；D/E 查 Focus/Input；F/G 查 App lifecycle/fallback；H/I 查 Accessibility/privacy/help；AI context continuity 以 W5.0 contract 為準。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. 目標
 
 把使用者提出的「背景、對話紀錄／輸入、透明度漸變、應用最小化、開始入口、系統資訊」收斂成 Mainspace OS 的空間式桌面 shell。桌面是持續存在的工作空間；應用是可召喚、移動、收納與恢復的工作節點；系統狀態與恢復入口始終由 OS 持有。

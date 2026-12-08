@@ -7,6 +7,14 @@
 **Architecture:** `docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md`  
 **Safety:** A-class daily-host boundary applies; initial work is pure in-memory only.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001；R-APP-001；R-AI-001（條件式：Memory persistence）**。
+- **階段對應：** SF0–SF8：SF1–SF5 查 CAS/Graph/Registry；Memory persistence integration 才查 R-AI-001 owner/atomicity/retention 缺口；SF6/SF8 另受 R-HW-001 與核准限制。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## Goals
 
 Build an OS-managed virtual storage namespace and explainable placement planner, reusing CAS/Graph/ResMgr concepts without prematurely integrating physical disks. Separate logical placement from physical migration and device claiming.

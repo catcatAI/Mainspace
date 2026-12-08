@@ -5,6 +5,14 @@
 
 **Status:** W1.13-B1 Graph package extraction ACCEPTED; W1.13-B2-A0–A3 ACCEPTED; B2-A4 API encapsulation/compatibility ACCEPTED and CLOSED (100 selected pure/in-memory final tests). B3.0 ResMgr decomposition source audit is ACCEPTED; B3.1 accounting domain contracts and ownership freeze is NEXT. See `research/RESMGR_DECOMPOSITION_SOURCE_AUDIT_2026-12-06.md` and `plans/MAINSPACE_B3_RESMGR_DECOMPOSITION.md`. B2-A4 closure does not itself authorize broad module movement; each extraction batch still requires source-grounded importer/ownership audit and compatibility gates. No commit/push.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001；R-APP-001（Graph package）；R-AI-001（B7 Unified AI）**。
+- **階段對應：** G0-B、B0–B7：按實際拆分領域參考；先做 source/import/lock/identity review，再允許最小 extraction。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. Target package boundaries
 
 ```text

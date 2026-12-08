@@ -5,6 +5,14 @@
 **Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`  
 **Prerequisites:** W4.10a-E accessibility/privacy semantics; W4.11 WindowManager/Workspace/Focus/Shell bounded software owners; W4.13 Input and W4.14 Audio remain separate owners.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-UX-005；R-UX-006；R-UX-002（Spatial Shell）**。
+- **階段對應：** W4.12-A0–A7：A0/A3/A5 查 InteractionScene target 與 visual/input 分界；A1/A2/A4 查 semantic/accessibility；A6/A7 查 announcement、privacy 與 presentation feedback。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. Goal
 
 建立獨立、版本化、可回放且具資源上限的 Accessibility semantic tree/navigation owner。它將各 canonical component owner 提供的已授權語意投影組成穩定的語意樹，維護獨立的 accessibility navigation cursor，並把 assistive activation 轉成目標 Owner 可重新驗證的 typed request。

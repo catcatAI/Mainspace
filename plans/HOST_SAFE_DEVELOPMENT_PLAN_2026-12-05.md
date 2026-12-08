@@ -9,6 +9,14 @@
 - 核心決策：主機不得承擔實體硬體實驗風險；允許受控虛擬機與經審核的唯讀觀測。
 - 原則：主機安全優先於功能進度；不以「可回復」作為執行高風險操作的理由。
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001**。
+- **階段對應：** Phase 0–5：每階段必讀主機風險分級、依賴循環與測試邊界；E1/硬體章節另查 R-HW-001。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. 決策與承諾邊界
 
 使用者選定 A：

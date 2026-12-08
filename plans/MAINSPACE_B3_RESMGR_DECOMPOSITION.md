@@ -6,6 +6,14 @@
 
 **Source baseline:** `research/RESMGR_DECOMPOSITION_SOURCE_AUDIT_2026-12-06.md`.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001；R-APP-001（條件式：CAS/Registry lease）**。
+- **階段對應：** B3.0–B3.6：每個 child owner/lease/callback slice 檢查 lock、lifecycle、resource retirement；Graph/CAS 只在實際整合時參考。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. Goal
 
 Decompose the current `runtime/resmgr.py` composition root into explicit ownership domains while preserving `runtime.resmgr.ResMgr` as the stable compatibility facade. The purpose is not merely to split a 1,332-line file: it is to make capacity authority, child accounting, lifecycle callbacks, diagnostics and persistence boundaries explicit without breaking conservation, idempotency or lock ownership.

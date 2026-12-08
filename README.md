@@ -45,6 +45,7 @@ README 只負責介紹與導覽；詳細內容由各自的權威文件維護。
 | 專案最新狀態、已完成與缺口 | [PROJECT_STATUS.md](PROJECT_STATUS.md) |
 | 原始整體架構與設計不變式 | [DESIGN.md](DESIGN.md)、[design/README.md](design/README.md) |
 | 已選定的子系統規格 | [docs/README.md](docs/README.md) |
+| 外部 AI、產品與 Mainspace 交互／應用設計參考總目錄 | [MAINSPACE_REFERENCE_CATALOG.md](docs/MAINSPACE_REFERENCE_CATALOG.md) |
 | 工程主線、依賴與階段閘門 | [plans/README.md](plans/README.md) |
 | 原始碼觀察、稽核與缺口證據 | [research/README.md](research/README.md) |
 | 已完成變更、測試與事故紀錄 | [records/README.md](records/README.md) |

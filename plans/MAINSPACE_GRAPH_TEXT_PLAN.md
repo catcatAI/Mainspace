@@ -4,6 +4,14 @@
 **排序權威：** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`  
 **正式設計：** `docs/GRAPH_TEXT_ARCHITECTURE.md`
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-UX-001；R-AI-001；R-APP-001**。
+- **階段對應：** W3.12 schema/runtime、W4.18 Workbench、W5.11 AI adapter：區分 Graph Text、Application Graph 與 model State Container；對照 Reading-first/五視圖/ChangeSet 與 AI identity/provenance。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. 目標
 
 建立 AI 原生、可漸進讀取與可追溯的 Graph Text 資料型態，並提供人類閱讀與編輯的 Workbench。核心分工是「AI 讀、寫；人類讀、改」，雙方操作同一份有版本的圖資料，不維護兩份同步文件。

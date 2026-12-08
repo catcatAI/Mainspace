@@ -8,6 +8,14 @@
 **基準日期：** 2026-12-05  
 **上位文件：** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`、`design/07-adapter.md`、`design/13-roadmap.md`
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-HW-001；R-GOV-001；R-APP-001（條件式：application packaging）**。
+- **階段對應：** T0–T5 依各 ABI/driver/device dossier；T6/T7 必須先完成硬體來源與安全核准；Graph application 只在 compatibility corpus/packaging 觸發時參考。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. 工程定位
 
 轉譯與硬體 Bring-up 是 Mainspace 從軟體架構原型走向可管理真實機器的重要長期工程，但不是單一「轉碼器」工作包。

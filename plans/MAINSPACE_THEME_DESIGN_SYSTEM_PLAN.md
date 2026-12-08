@@ -6,6 +6,14 @@
 **Dependencies:** W4.9 P6b CPU/in-memory presentation contracts; AssetManifest/CAS; Scene/DrawCommand; text shaping and glyph-mask interfaces; color management; PresentationSupervisor continuity policy.
 **Safety:** Static inspection, immutable data contracts, pure/in-memory tests and CPU reference previews only. No display/GPU/device/kernel/VM/hardware access.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-UX-006；R-UX-002；R-UX-003**。
+- **階段對應：** W4.10-A0–A5：token/state/motion/preview 對照 Presentation/Accessibility 與 Spatial/Conversation 語意。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## Objective
 
 Define a semantic, versioned Theme and Design Token system for Mainspace OS before WindowManager implementation and before bulk formal art production. Theme data describes visual roles and presentation intent; it must not own application lifecycle, OS trust, permissions, hit-testing authority, focus ownership or resource priority.

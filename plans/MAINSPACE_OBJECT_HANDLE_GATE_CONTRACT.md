@@ -7,6 +7,14 @@
 **Date:** 2026-12-05  
 **Compatibility:** Preserve Gate IDs, Method IDs, rights bit values, GateCall/GateResult wire layout and existing MsError numeric values.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-GOV-001；R-APP-001（條件式：Graph Handle/Capability）**。
+- **階段對應：** B2.1–B2.12：每個 owner/handle/gate slice 對照 capability identity、generation、revocation 與六類依賴。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. Core separation
 
 Mainspace must represent three independent lifecycles:

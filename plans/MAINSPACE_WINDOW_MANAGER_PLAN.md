@@ -6,6 +6,14 @@
 **Prerequisites:** W4.10a A1/B/C/D/E/F/G/H/I semantic contracts and accepted integrated gate
 **Safety:** A-grade daily-host protection remains absolute; no device/kernel/VM/Guest/hardware work in this plan.
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-UX-002；R-UX-004；R-UX-005；R-UX-006；R-GOV-001**。
+- **階段對應：** W4.11-A–E：Workspace/Spatial Start、input/focus、accessibility/privacy 各切片依對應參考；不可從 hit-test 順序推導 compositor visual order。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. Goal
 
 Define and then implement one canonical WindowManager authority for window identity, geometry, visibility/lifecycle, window-to-workspace membership, activation requests and state restoration. Workspace service retains workspace identity/lifecycle/order/active selection. It must integrate with the accepted Spatial Desktop contracts without taking over Shell composition, source-service records, global input normalization, keyboard-focus policy, accessibility navigation or Presentation frame/LKG ownership.

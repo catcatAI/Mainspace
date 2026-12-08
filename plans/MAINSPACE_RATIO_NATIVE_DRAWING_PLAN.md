@@ -10,6 +10,14 @@
 
 ---
 
+
+## 參考來源與階段使用標記
+
+- **Catalog 入口：** [MAINSPACE_REFERENCE_CATALOG.md](../docs/MAINSPACE_REFERENCE_CATALOG.md)；本計畫階段參考：**R-UX-007；R-AI-004；R-UX-006；R-UX-001（條件式：Graph Text metadata）**。
+- **階段對應：** W4.19.0–W4.19.10：比例座標/StrokeObject/Group/Modifier 以 Mainspace 契約為準；比較 Creative Agent、Theme/Accessibility 與 Graph Text provenance，不直接搬入像素畫布模型。
+- **收尾要求：** 各子階段 record 記錄實際查閱項、版本／commit（若適用）、採納／改造／拒絕與未查閱原因；不直接複製外部程式碼。
+- **權威：** 本段只指定參考來源；工作順序、狀態與唯一 NEXT 仍以 [MAINSPACE_MASTER_EXECUTION_PLAN.md](MAINSPACE_MASTER_EXECUTION_PLAN.md) 為準。
+
 ## 1. 核心定位
 
 Mainspace 不應只是再做一個以像素為中心的 Paint/小畫家複製品。這項工具的核心差異是：

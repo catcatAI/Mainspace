@@ -5,7 +5,7 @@
 
 > **排序權威提醒：** 本文件較早段落包含各工作包完成當時的歷史性「下一步」描述；目前全專案唯一 NEXT 只以 plans/MAINSPACE_MASTER_EXECUTION_PLAN.md 第 4 節為準。
 >
-> **目前唯一 NEXT 候選：W4.15-A2.4 — cross-owner compositor freshness/serialization protocol design（PROPOSED，待授權；文件／靜態 Owner 審查）。** A2.3 已完成第一階段範圍修正：每筆交易必須恰有一個 eligible app window，零個回報 unavailable、多於一個拒絕；明確定義 scene-local→window-logical→display viewport→rational scale→rotation→raster 的座標與裁切鏈，要求可信 scene extent 與視窗尺寸完全相同且不隱式縮放。單視窗 CPU 路徑保留為有價值的幾何／Raster／LKG 垂直切片，但權威 Software Output LKG 發布仍被跨 Owner freshness 阻擋：WindowManager、ShellCompositionCoordinator、DisplayMappingProvider、PresentationSupervisor 尚無共同且可強制執行的 capture-to-publish 序列化屏障。A2.3 不提出 Runtime/test 白名單。A2.4 將盤點所有相關 mutation path、定義 gate owner／全域鎖順序、確認所有寫入者參與，並規格化 bounded acquisition、backpressure、併發／死鎖／例外釋放測試。證據見 records/W4_15_A2_3_COMPOSITOR_FIRST_SLICE_SCOPE_CORRECTION_2026-12-08.md。無測試、硬體或程式實作。**
+> **目前唯一 NEXT 候選：W4.15-A3.12.3 — Documentation-only Short-Gate Contract Correction（PROPOSED，docs-only，待獨立授權）。** A3.12.2 靜態 readiness review 已 ACCEPTED，但實作 NOT READY。主要缺口：A3.12.1 Phase 1 鎖序文字互相矛盾；Shell current policy 尚無原子 freshness snapshot；Presentation 的 set_policy/set_system_message 不推進 generation；SoftwareOutput/PixelSurface 可被外部保留，沒有 bounded lease/retirement；缺 aggregate compositor budget profile；沒有 typed Shell critical security/recovery authority/failsafe。A3.12.3 只修正契約，不改 Runtime/test；之後需重新靜態審查，READY 且另行授權前不得實作。證據：records/W4_15_A3_12_2_SHORT_GATE_COMPOSITOR_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md。參考：R-GOV-001 必讀；R-UX-002／005／006 沿用既有約束；R-APP-001 不觸發。
 
 ## 已完成（軟體範圍）
 
@@ -87,13 +87,13 @@
 
 ## 2026-12-08 外部架構評析 disposition
 
-已完成外部評析的本機核對與誤報排除。核心方向為「可追溯的狀態權威」與人類／Agent 共用同一份 canonical state；產品採用上另保留「設計共用、實際入口可能由 AI 主導」的待驗證假設；跨域 state-contract inventory、miss／wrong-hit／保守退化率、Guest 資源治理矩陣、觀測契約及安全 CI 均列為後續研究候選，尚未排程或授權實作。W4.13 bounded synthetic Input/Scene/Router 已接受，不因外部評論降級；W4.14-A1 已接受；W4.15-A0 靜態審查已完成；全域 NEXT 候選為 W4.15-A1（待授權的靜態文件契約設計）。詳見 records/EXTERNAL_MAINSPACE_ARCHITECTURE_REVIEW_DISPOSITION_2026-12-08.md。
+歷史紀錄：已完成外部評析的本機核對與誤報排除。核心方向為「可追溯的狀態權威」與人類／Agent 共用同一份 canonical state；產品採用上另保留「設計共用、實際入口可能由 AI 主導」的待驗證假設；跨域 state-contract inventory、miss／wrong-hit／保守退化率、Guest 資源治理矩陣、觀測契約及安全 CI 均列為後續研究候選，尚未排程或授權實作。當時 W4.13 bounded synthetic Input/Scene/Router 與 W4.14-A1 已接受；W4.15-A0 靜態審查已完成。此段 NEXT 為歷史快照，現行唯一 NEXT 以本文件頂端與主計畫第 4 節為準。詳見 records/EXTERNAL_MAINSPACE_ARCHITECTURE_REVIEW_DISPOSITION_2026-12-08.md。
 
 ## 產品競爭策略與 W4.15 狀態
 
 - 已新增 `docs/PRODUCT_COMPETITIVENESS_AND_ECOSYSTEM_SURVIVAL_MODEL.md`：以「外部 AI + 虛擬電腦操作」作為直接競爭基準，比較應用內 AI Agent（IDE／Office／創意工具）、外部 AI + VM 與 Mainspace 原生路徑，整理領域語意保真、跨應用增量價值、遷移／相容成本、生存與生態正回饋及可證偽指標。這是待驗證策略模型，不宣稱已具備完整 Graph Text runtime 或獨立 OS。
 - W4.15-A0 Compositor／Display Backend 靜態審查已完成；確認 ShellComposition、SceneGraph、PresentationSupervisor、CPU Rasterizer 與 DisplayMapping 仍缺少 canonical compositor owner、raster output/LKG handoff、output buffer completion 與 backend recovery 等整合契約。無 Runtime/test 修改、無顯示裝置或硬體操作。詳見 `records/W4_15_A0_COMPOSITOR_DISPLAY_BACKEND_STATIC_SCOPE_REVIEW_2026-12-08.md`。
-- W4.15-A2.1 契約修訂、A2.2 實作就緒靜態審查及 A2.3 單視窗範圍修正均已完成；A2.2/A2.3 均未提出 Runtime/test 白名單。現行唯一 NEXT 以本文件頂端及主計畫第 4 節為準。A2.3 契約見 docs/COMPOSITOR_INTEGRATION_CONTRACT.md；完整證據見 records/W4_15_A2_3_COMPOSITOR_FIRST_SLICE_SCOPE_CORRECTION_2026-12-08.md。
+- W4.15-A2.1 契約修訂、A2.2 實作就緒靜態審查、A2.3 單視窗範圍修正、A2.4 freshness protocol design、A2.5 implementation readiness 與 A2.6 implementation 均已完成。A2.6 僅接受 bounded in-process CPU single-window SoftwareCompositor：四 Owner shared Gate、Presentation reservation/callback/lease lifecycle、AssetAsync serialization、explicit scene/display transform、safe/window/command clipping 與 Software Output LKG；190 selected tests 跨八個明確檔案通過。AppInstanceRef/frame exact binding、多視窗 visual order、system surfaces、asset/text、Accessibility/InteractionScene same-revision 與 physical backend 均 deferred。完整證據見 records/W4_15_A2_6_COMPOSITION_FRESHNESS_AND_SOFTWARE_COMPOSITOR_ACCEPTANCE_2026-12-08.md；此段為 A2.6 完成時的歷史快照，A3.0 已完成；現行唯一 NEXT 以文件頂端及主計畫第 4 節為準。
 
 ## 權威入口
 
@@ -648,3 +648,138 @@ Tests 65–67 extend three-DeviceRef mixed-modality SeatRef replacement (POINTER
 - W4.13-A3.3.3.7 F-04 fence coordinator implementation：**ACCEPTED（bounded in-process synthetic Input/Scene/Router boundary）**。依授權 3 Runtime + 4 test 白名單完成 one-head coordinator、typed Router fence reservation result、exact Router-instance token、same-DeviceRef pending-fence barrier、Scene → Router submit → Router ack → Seat prefix ack → token release。168 F-04 tests + 76 explicit F-01/F-02/F-03 adapter/contract/scene regressions = **244 selected tests passed**；七檔 py_compile、git diff --check passed。完整紀錄 `records/W4_13_A3_3_3_7_F04_FENCE_COORDINATOR_IMPLEMENTATION_ACCEPTANCE_2026-12-08.md`。W4.13 A3.3 synthetic interface matrix accepted; production OS/device/driver/kernel/hardware remains gated.
 - W4.14-A0 Audio engine static scope review：**COMPLETE（static only；A1 implementation NOT AUTHORIZED）**。盤點 `AudioCue`/`AudioPolicy`、`AudioMixer`/`MockAudioSink`、Presentation/Accessibility/Continuity 與硬體研究邊界；確認缺少 typed stream/device generations、format negotiation、deterministic clock、bounded buffer/latency、device-loss/recovery。提出 2 Runtime + 2 test 白名單；W6.1-R3 Audio research remains PLANNED。詳見 `records/W4_14_A0_AUDIO_ENGINE_STATIC_SCOPE_REVIEW_2026-12-08.md`。
 - Test-boundary deviation 2026-12-08：F-02 驗證期間誤執行 repository-wide `pytest -q`，觸及禁止的 `tests/l5`；2377 passed / 1 failed（namespace uid/gid map setup）。非 F-02 acceptance evidence；已記錄與 containment action，未再執行 L5。詳見 `records/TEST_BOUNDARY_DEVIATION_2026-12-08_F02_FULL_PYTEST.md`。
+
+
+## W4.15-A2.6 — bounded SoftwareCompositor acceptance
+
+- A2.6 已接受：CompositionFreshnessGate、四 Owner exact Gate injection、Presentation callback/lease reservation lifecycle、AssetAsyncCoordinator serialization、CompositorDomain 與單視窗 CPU SoftwareCompositor。
+- 明確驗證：190 tests / 8 explicit test files；py_compile exact 8 Runtime + 8 tests；git diff --check。
+- 範圍僅為 in-process CPU reference；不代表多視窗、system surfaces、asset/text、cross-process recovery、physical display 或 backend completion。
+- 完整記錄：records/W4_15_A2_6_COMPOSITION_FRESHNESS_AND_SOFTWARE_COMPOSITOR_ACCEPTANCE_2026-12-08.md。
+- 歷史下一候選 A3.0 已於 2026-12-08 完成；A3.1 文件契約設計亦已完成，現行唯一 NEXT 以本檔頂端為準。
+
+
+## W4.15-A3.0 — multi-window / system-surface static review
+
+- A3.0 已接受，僅為靜態來源與契約審查；未修改 Runtime/tests，未執行測試或 py_compile。
+- 確認五類跨域缺口：AppInstanceRef/frame 身分、可信視覺堆疊順序、system/recovery surface render contract、asset/glyph frame resource lifetime、Accessibility/InteractionScene 同版綁定。
+- 不發布 Runtime/test allowlist；多視窗、system surface、asset/text 合成仍 NOT READY。
+- 完整紀錄：records/W4_15_A3_0_MULTI_WINDOW_SYSTEM_SURFACE_STATIC_SCOPE_REVIEW_2026-12-08.md。
+- 當時下一候選 A3.1 已完成；此段為 A3.0 階段歷史紀錄，現行唯一 NEXT 以檔案頂端為準。
+
+
+## W4.15-A3.1 — cross-domain source-binding contract design
+
+- A3.1 已接受，純文件設計；沒有 Runtime/test 修改，沒有執行 tests 或 py_compile。
+- 凍結 AppInstanceRef + per-instance frame revision，WindowRef optional association，Shell-owned visual catalog/total order，system/recovery/security surface model，prepared image/glyph resource bundle 與獨立資源／輸出 lease lifecycle。
+- 定義 CompositionBundle revision vector；InteractionScene 和 SemanticTree 以同一 bundle/catalog 作投影，不共享或混用各自 revision 數字；Privacy/Consent 仍獨立。
+- 不發布 Runtime/test allowlist；A2.6 bounded single-window CPU reference 保持原狀。
+- 契約：docs/COMPOSITOR_CROSS_DOMAIN_BINDING_CONTRACT.md；驗收：records/W4_15_A3_1_CROSS_DOMAIN_BINDING_CONTRACT_DESIGN_2026-12-08.md。
+- 當時下一候選 A3.2 已完成；此段為 A3.1 階段歷史紀錄，現行唯一 NEXT 以檔案頂端為準。
+
+
+## W4.15-A3.4 — AppInstance / Frame identity static scope review
+
+- A3.4 已 ACCEPTED，純靜態來源／範圍審查；未修改 Runtime/tests，未執行 tests 或 py_compile。
+- GraphApplicationSupervisor 已提供可信 AppInstanceRef 與 revisioned lifecycle events；AppLifecycleAdapter 保留精確 AppInstanceRef，並驗證 owner/generation/revision continuity。
+- 身分鏈尚未抵達 Frame/Presentation：SceneFrame 只有 scene_id/generation/commands；SceneGraph generation 是 mutation counter，不是 per-AppInstance frame_source_revision。
+- PresentationSupervisor 的 pending/LKG/reservation/polling/close 仍以 application_id 為 key；SpatialIntegrationHarness handoff 以 application_id 匹配 any eligible projection 並按 application_id 提交，無法辨識同 application_id 的多個實例。
+- PreparedFrameAssets/AssetAsync scene namespace 缺少 AppInstanceRef/frame_source_revision；相同 application_id、scene_id、SceneGraph generation 可形成相同 scene key。Lifecycle terminal state 目前只傳播至 WindowManager，未觸發 exact-instance Presentation revocation。
+- 判定：lifecycle identity source PARTIALLY READY；frame publication authority NOT PRESENT；Presentation/asset identity integration NOT READY。無 Runtime/test allowlist。
+- 完整證據：records/W4_15_A3_4_APP_INSTANCE_FRAME_IDENTITY_STATIC_SCOPE_REVIEW_2026-12-08.md。
+- 下一候選 A3.5：Shell Visual Catalog & System Visual Authority Static Scope Review，待獨立授權；A3.4 findings 保留為後續整合前置條件。
+
+
+## W4.15-A3.5 — Shell Visual Catalog / System Visual Authority static review
+
+- A3.5 已 ACCEPTED，純靜態審查；未修改 Runtime/tests，未執行 tests 或 py_compile。
+- ShellCompositionSnapshot 只有 WindowProjection tuple/focus scope；surface_catalog_revision 是 scalar policy binding，不代表已存在 VisualSurfaceCatalogSnapshot。
+- InteractionSurfaceCatalogSnapshot 是 input/hit-test projection，目前 repository 只有 tests/test_interaction_scene.py 建立；stack_order 是 caller-supplied 31-bit integer，並非 Shell-issued unique/non-reused stack_sequence。SurfaceBand 也不是 A3.3 visual-bands-v1。
+- SystemRail/SystemTray/SystemRecovery/security 只有語意契約，沒有 Runtime visual model、producer 或 required critical-surface manifest。
+- Presentation SystemShellSurface 是狀態 metadata；SystemFallbackSurface 以 application_id 綁定，bounds 由 App command bounds union 推導，違反 Shell-owned fallback geometry/provenance 要求。A2.6 仍拒絕 visible fallback，保持單視窗 CPU reference 範圍。
+- 判定：canonical Shell visual catalog/order NOT PRESENT；system visual models NOT PRESENT；existing app fallback NOT COMPLIANT。無 Runtime/test allowlist。
+- 完整證據：records/W4_15_A3_5_SHELL_VISUAL_CATALOG_SYSTEM_VISUAL_AUTHORITY_STATIC_SCOPE_REVIEW_2026-12-08.md。
+- 下一候選 A3.6：Frame-Bound Asset/Glyph Resource Readiness Static Review，待獨立授權；A3.4 frame identity remains unresolved prerequisite。
+
+## W4.15-A3.6 — Frame-Bound Asset/Glyph Resource Readiness static review
+
+- A3.6 已 ACCEPTED，純靜態審查；未修改 Runtime/tests，未執行 tests、py_compile 或硬件操作。
+- 圖片資源路徑具備 AssetManifest hash/license 驗證、AssetAsync exact request-handle lease、不可變 DecodedImage/ColorBuffer，以及 per-frame byte/count caps；但 scene namespace 以 application_id、scene_id、generation 組成，不能區分同一 App 的不同 AppInstanceRef。
+- PreparedFrameAssets 雖保留 SceneFrame 與 immutable mapping，仍缺少 exact AppInstanceRef/frame_source_revision、frame fingerprint/extent、catalog revision 與 PreparedPresentationResources bundle identity。
+- GlyphMaskService 是獨立同步 provider；PreparedGlyphMasks 未保留完整 font version/hash、shaper identity、shaped-run fingerprint、font-size/frame/node identity，Rasterizer 僅按 node_id 檢查型別。沒有 provider reservation/cancel/retirement。
+- Asset decode、prepared image、glyph、raster 各有局部上限，但沒有涵蓋 source pins、prepared copies、glyphs、candidate、prior LKG、pending retirement 的 aggregate peak admission。
+- F-01–F-07 與 dependency-aware disposition 見 records/W4_15_A3_6_FRAME_BOUND_ASSET_GLYPH_RESOURCE_READINESS_STATIC_REVIEW_2026-12-08.md。下一候選 A3.7 為 AppInstance-bound Frame Publication Authority Design；A3.5 Shell visual authority 仍是獨立前置條件。
+
+## W4.15-A3.7 — AppInstance-bound Frame Publication Authority design
+
+- A3.7 已 ACCEPTED，純文件／設計；未修改 Runtime/tests，未執行 tests、py_compile 或硬件操作。
+- 根因不是缺少幾個 AppInstanceRef 欄位，而是沒有可信權威把 lifecycle-issued AppInstanceRef 綁定到不可變 SceneFrame 發布與 per-instance frame_source_revision。application_id/scene_id/SceneGraph generation 不能替代此權威。
+- 最小構造：GraphApplicationSupervisor 唯一 mint/activate/revoke AppInstanceFrameSource capability；FramePublicationAuthority 唯一分配 frame_source_revision 並產生 immutable FramePublicationEnvelope；Presentation、asset/glyph、Shell、compositor 僅單向消費。CompositionFreshnessGate 只作共同序列化基礎設施，不是第三個領域 Owner。
+- FramePublicationAuthority 不回呼 Supervisor 或 Shell；Shell 後續供應 neutral immutable FrameCoordinateSpaceSnapshot。A3.5 Shell visual catalog 是獨立工作線，可在穩定中立契約上前進，不是 standalone frame identity authority 的實作前置條件。
+- A3.3 §12.1 已規定 frame_content_revision 不需另立第二計數器；維持單一 frame_source_revision + content fingerprint。
+- 新增通用依賴循環根因最小切割規則：docs/DEPENDENCY_CYCLE_MINIMAL_CUT_POLICY.md；Frame authority 契約：docs/FRAME_PUBLICATION_AUTHORITY_CONTRACT.md；階段紀錄：records/W4_15_A3_7_APP_INSTANCE_FRAME_PUBLICATION_AUTHORITY_DESIGN_2026-12-08.md。
+- 下一候選 A3.8 只做靜態實作就緒審查，確認六維依賴方向、Gate／鎖序、能力與 high-water bounded retention；尚無 Runtime/test 白名單。
+
+## W4.15-A3.8 — Frame Publication Authority implementation readiness static review
+
+- A3.8 靜態審查 ACCEPTED；A3.7 Runtime 實作就緒度 NOT READY；沒有 Runtime/test 白名單。
+- GraphApplicationSupervisor 真正實作位於 runtime/graph/application_supervisor.py，runtime/graph_supervisor.py 是相容 facade。AppInstanceRef 存在，但 Supervisor 無 Gate 注入或 frame-source capability。
+- lifecycle 轉換分散於 start/ factory failure / invoke failure / stop / close failure / close_all。Gate 必須涵蓋每條權威轉換，但不得跨 factory/dispatcher/close callback 或 condition wait。
+- 現有 CompositionFreshnessGate 位於 compositor 專屬模組，有限 FIFO、非重入、timeout/waiter cap 可回 BUSY；mandatory STOPPING/FAILED/close_all 撤銷遇 BUSY 時的保證未定義。直接讓 Graph import compositor Gate 會形成反向依賴。
+- 下一步 A3.9 文件設計收斂 neutral Gate 與不可丟棄撤銷協定，再 A3.10 靜態 readiness；不得先加第二計數器、callback 或每個 consumer 的補丁。
+- 證據：records/W4_15_A3_8_FRAME_PUBLICATION_AUTHORITY_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md。
+
+## W5.0 — Personal AI Pairing & Context Continuity
+
+- 新增 docs/AI_PERSONAL_PAIRING_AND_CONTEXT_CONTINUITY_CONTRACT.md，並更新 plans/UNIFIED_AI_MAINSPACE_MIGRATION.md。
+- 基礎關係是一個 UserProfile ↔ 一個穩定 PersonalAI 身分；ConversationRef 不是 canonical memory root，ModelExecutionRef 不等於 PersonalAIRef，AgentExecutionRef 是受限委派工作者。
+- Context 需由 canonical pair/context state 重建，包含來源、revision、權限、freshness、omission report；不能只依賴當前對話視窗/token context 或模型 hidden state。
+- 多用戶各自隔離 pair；共享協作另有 CollaborationContext；模型/provider 切換保留 pair identity；替換 PersonalAI 身分需明確 handover。
+- W5.1 U0 source audit 可獨立前進；W5.2 U1 State Container、U2 lifecycle、W5.6 model adapters 與後續代理／多用戶整合必須遵循 W5.0。僅 SPECIFIED，沒有 Runtime/test 授權。
+
+## W4.15-A3.9 — Neutral OwnerMutationGate protocol closure
+
+- A3.9 文件設計 ACCEPTED；沒有 Runtime/test allowlist。
+- Canonical neutral module 設計為 runtime/owner_mutation.py，避免 GraphApplicationSupervisor 反向依賴 compositor。
+- 同一 Gate 具有 bounded ordinary lane 與 mandatory lifecycle lane。普通工作 timeout/capacity 可 BUSY，但必須在 mutation 前；mandatory lifecycle activation/terminalization/revocation 不得被 ordinary BUSY/timeout 丟棄，保留 bounded ticket capacity，超額 caller 等待而不分配額外 ticket。
+- Gate 狀態 OPEN→DRAINING→CLOSED；DRAINING 阻擋普通工作但仍接受撤銷；CLOSED 只由 composition root 在所有 owner quiescent、所有 capability revoked 後執行。
+- Lifecycle 狀態與 capability 在 Gate→Supervisor condition 下原子更新；factory/dispatcher/close callback、in-flight wait、hash/copy/asset/compose/rasterize 均在 Gate 外。
+- close_all 必須在單一 mandatory critical section 關閉 admission 並撤銷全部 ACTIVE capability，再於 Gate 外逐一 drain。
+- A2.6 SoftwareCompositor 的既有長 Gate hold 不變；未來正式共享前需在獨立授權實作切片把 rasterization 移出 Gate，只保留 capture/reservation 與 final validation/LKG publish。
+- 契約：docs/OWNER_MUTATION_GATE_PROTOCOL.md；收尾：records/W4_15_A3_9_NEUTRAL_OWNER_MUTATION_GATE_PROTOCOL_CLOSURE_2026-12-08.md。
+
+## W5.0 — Unified-AI-Project 初步來源審查
+
+- 新增 records/W5_0_UNIFIED_AI_PROJECT_REFERENCE_REVIEW_2026-12-08.md，來源包括 identity-and-workshop-persona、stateful_runtime、core_state、MemoryContextManager、limitations 與 chat route。
+- 可取模式：ContextVar request identity、狀態物件脫離 prompt、schema/weights hash/checksum/size cap、corrupt state fail-closed、per-session writer locks + optimistic version checks、明確 maturity/status evidence。
+- 不可照搬：參考專案明示 multi-user isolation unsupported，且部分 state/memory/session 為 global singleton；stateful_runtime path 只 hash session_id，不同 user 同 ID 會碰撞，且載入/attach 後才檢查 owner；MemoryContextManager 雖有 save_session/load_session JSON，但每個 session dump 整個 manager 字典、直接使用 session_id 作檔名、缺 owner binding/atomicity/lock/checksum/size cap，不能當 canonical durable personal context。
+- W5.0 契約新增 external reference policy；所有候選均需獨立 source audit、failure/leakage probes 與 accept/adapt/reject 決策，不直接複製程式碼。
+
+## Mainspace 統一參考目錄
+
+- 新增唯一參考導航入口：[docs/MAINSPACE_REFERENCE_CATALOG.md](docs/MAINSPACE_REFERENCE_CATALOG.md)。
+- 集中列出 R-AI-001 Unified-AI-Project（本機 /home/cxuo/文件/GitHub/Unified-AI-Project）、應用內 AI/IDE、Office/Creative Agent，以及 Mainspace 內部交互／應用設計基線：Graph Text、Spatial Desktop、Conversation Timeline、Spatial Start/Folder Handoff、InteractionScene/Input、Presentation/Accessibility、Ratio-native Drawing。
+- 每個來源集中列出原始位置、可研究項、Mainspace 對應、採納／改造／拒絕狀態、詳細證據連結與未完成研究佇列。新增來源先登錄 catalog，不再分散維護多份參考清單。
+- docs/MAINSPACE_REFERENCE_CATALOG.md 是研究發現入口；plans/MAINSPACE_MASTER_EXECUTION_PLAN.md 仍是唯一工作排序權威；PROJECT_STATUS.md 是狀態快照；records/ 保存詳細證據。
+
+## 階段參考標記規則
+
+- Master Plan W0–W8 所有工作包表格新增「參考入口（必讀／條件式）」欄；每個工作包開始前依 Catalog ID 查閱，不相關來源明確標無，不為填表而硬套。
+- docs/MAINSPACE_REFERENCE_CATALOG.md 新增 R-GOV-001、R-HW-001 與全域階段參考對照；AI、IDE/Office/Creative、Graph Text、Spatial Desktop、Conversation、InteractionScene、Accessibility、Ratio Drawing 依各工作包標記。
+- 主要專項計畫已加入內部分期的參考 ID 與階段對應；收尾 record 必須記錄已查閱／未查閱／採納／改造／拒絕／待驗證。
+- 參考來源只提供待檢驗模式；Mainspace 契約、source evidence、測試與實驗仍是採納依據。Catalog 是來源詳情唯一入口；Master Plan 是唯一排序權威。已完成歷史階段新增的標記只供後續重查／整合，不追溯宣稱當時已參考。
+
+
+## W4.15-A3.12.1 — Short-Gate compositor transaction contract
+
+- **ACCEPTED（docs-only）**：新增 docs/COMPOSITOR_SHORT_GATE_TRANSACTION_CONTRACT.md 與 records/W4_15_A3_12_1_SHORT_GATE_COMPOSITOR_TRANSACTION_CONTRACT_DESIGN_2026-12-08.md。
+- 定義 capture/reserve → Gate 外計算 → final revalidate/publish；單一候選、完整 owner vector、Shell policy token、Presentation generation、exact-once cleanup、aggregate pre-allocation admission。
+- 無 Runtime/test 變更、無 tests/py_compile；A2.6 實作維持原狀。唯一 NEXT 為 A3.12.2 靜態 readiness review，實作需另行授權。
+
+
+## W4.15-A3.12.2 — Short-Gate compositor implementation readiness static review
+
+- **ACCEPTED static review；implementation NOT READY。** 沒有 Runtime/test allowlist、沒有程式碼修改、沒有 tests/py_compile 或硬體操作。
+- 已確認四個 Owner 的一般 mutation 路徑使用共同 Gate，但 A3.12.1 Phase 1 存在 compositor lock 與 owner snapshot 讀取重疊的矛盾。
+- Shell policy freshness snapshot 缺失；Presentation set_policy/set_system_message 未推進 generation；輸出 PixelSurface 缺 bounded lease/retirement；沒有 aggregate compositor budget profile；critical security/recovery authority/failsafe 不存在。
+- 詳見 records/W4_15_A3_12_2_SHORT_GATE_COMPOSITOR_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md。唯一 NEXT：A3.12.3 docs-only 契約修正。A2.6 保持原接受狀態。

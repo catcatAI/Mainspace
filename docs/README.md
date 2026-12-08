@@ -1,10 +1,16 @@
 # 架構規格（Architecture Specifications）
 
+> **參考資料統一入口：** [MAINSPACE_REFERENCE_CATALOG.md](MAINSPACE_REFERENCE_CATALOG.md) 集中列出外部 AI 專案、產品／平台、Mainspace 內部交互與應用設計基線、可參考項目、取捨與研究狀態。新增參考來源先登錄該目錄；不要在多份 MD 重複維護參考清單。
+
 本目錄保存已選定或正在收斂的子系統架構、邊界與設計契約。規格描述「系統應如何工作」，不代表所有內容都已實作。
 
 - `SPATIAL_ACCESSIBILITY_AND_PRIVACY_CONTRACT.md` — W4.10a-E semantic tree/navigation parity、privacy classification、consent stages、redaction 與 revocation contract。
 - `SPATIAL_DESKTOP_CROSS_CONTRACT_GATE_REVIEW.md` — W4.10a A1–I normalized owner matrix、cross-contract traceability、gate findings、maturity 與 W4.11 release decision（BLOCKED）。
 - `SPATIAL_VISIBILITY_AND_MOTION_POLICY.md` — W4.10a-D visibility/opacity/contrast、attention、motion、Reduced Motion/Transparency、pinning 與 resource-pressure degradation policy。
+
+## 參考來源總目錄
+
+- [MAINSPACE_REFERENCE_CATALOG.md](MAINSPACE_REFERENCE_CATALOG.md) — 外部 AI 專案、IDE/Office/Creative Agent 產品基線，以及 Graph Text、Spatial Desktop、Conversation Timeline、InteractionScene、Presentation、Drawing 等 Mainspace 內部交互／應用設計參考。
 
 ## 子系統規格
 
@@ -12,6 +18,7 @@
 - [GRAPH_TEXT_ARCHITECTURE.md](GRAPH_TEXT_ARCHITECTURE.md) — AI 原生 Graph Text、bounded read/write、來源／版本追溯，以及人類 Reading/Outline/Graph/Compare/Provenance 閱讀與編輯介面。
 - [THEME_DESIGN_TOKEN_CONTRACT.md](THEME_DESIGN_TOKEN_CONTRACT.md) — Theme manifest、semantic token identity/type/role、bounded values、fallback、asset provenance 與 authority boundaries（W4.10-A1 SPECIFIED；A0–A5 schema/adapters/CPU preview ACCEPTED）。
 - [PRESENTATION_SYSTEM_ARCHITECTURE.md](PRESENTATION_SYSTEM_ARCHITECTURE.md) — Display、Window、Workspace、Scene Graph、Compositor、Art/Asset、Theme、Animation、Audio、Input、Accessibility 與 Presentation Supervisor。
+- `OWNER_MUTATION_GATE_PROTOCOL.md` — W4.15-A3.9 neutral OwnerMutationGate、mandatory lifecycle revocation、lock order 與 frame publication currentness 協定；A3.11 standalone implementation accepted，domain integration remains gated。
 - [MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md](MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md) — 空間式 OS 桌面與互動語意。
 - [SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md](SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md) — W4.10a-A1 SystemRail/SystemTray、通知 ownership、logical coordinate、responsive profile 與 component owner 契約。
 - [SPATIAL_STATE_AND_FOCUS_CONTRACT.md](SPATIAL_STATE_AND_FOCUS_CONTRACT.md) — W4.10a-B 正交 workspace/overlay/focus/attention/lifecycle state、focus arbitration/restoration 與失效回退語意契約。
@@ -79,12 +86,10 @@
 - `ACCESSIBILITY_SEMANTIC_TREE_CONTRACT.md` — W4.12-A1 semantic-tree/1 identity, immutable snapshot, cursor/action/event, privacy-filtered publication and quota contract.
 
 - `ACCESSIBILITY_SEMANTIC_TREE_MODEL.md` — W4.12-A2 immutable in-memory semantic tree model, validation/replay semantics, quotas and explicit privacy/navigation/action non-goals.
-- `ACCESSIBILITY_SEMANTIC_TREE_MODEL.md` — W4.12-A2 pure immutable tree model, validation/replay/quota guarantees and privacy boundary.
 
 - `ACCESSIBILITY_TREE_OWNER_SCOPE.md` — W4.12-A3.0 source-owner API audit, privacy publication gate, A3.1 exact allowlist and acceptance matrix.
 
 - `ACCESSIBILITY_TREE_OWNER_ARCHITECTURE.md` — W4.12-A3.1 bounded in-process semantic tree owner, typed provider registry, privacy gate, freshness and atomic promotion.
-- `ACCESSIBILITY_TREE_OWNER_ARCHITECTURE.md` — W4.12-A3.1 typed provider registry, bounded semantic-tree owner, freshness and fail-closed publication.
 - `ACCESSIBILITY_NAVIGATION_CURSOR_SCOPE.md` — W4.12-A4.0 cursor/focus/input/action/audio owner boundaries and exact A4.1 allowlist.
 - `ACCESSIBILITY_NAVIGATION_ARCHITECTURE.md` — W4.12-A4.1 bounded in-process cursor owner, deterministic traversal, snapshot rebase, replay and authority boundaries.
 - `ACCESSIBILITY_ASSISTIVE_ACTION_SCOPE.md` — W4.12-A5.0 target-owner action API inventory, revalidation boundaries and exact A5.1 allowlist.
@@ -116,4 +121,10 @@
 - `APP_COMPATIBILITY_VALIDATION_PLAN.md` — W3/W4/W6/W7/W8 staged application compatibility validation: Mainspace native, Linux/Win32 adaptation, syscall translation, DBT, Wine-like, VM guest and hardware paths; specified, not yet executed.
 - `STATE_CONTRACT_EXTRACTION_SCOPE.md` — proposed read-only inventory of cross-domain owner/identity/generation/revision/sequence/fence/provenance semantics; static review only, not scheduled or authorized.
 - `PRODUCT_COMPETITIVENESS_AND_ECOSYSTEM_SURVIVAL_MODEL.md` — 比較應用內 AI Agent（IDE／Office／創意工具）、外部 AI + VM 與 Mainspace 原生路徑；整理領域語意、跨應用增量價值、生存／生態假設及可證偽指標；策略模型，非已驗證市場結論。
-- `COMPOSITOR_INTEGRATION_CONTRACT.md` — W4.15-A1 backend-neutral compositor transaction、owner snapshot binding、frame/output-buffer lifecycle、LKG、mapping、color、backend completion 與 recovery 靜態契約；不代表 Runtime 已實作。
+- `COMPOSITOR_INTEGRATION_CONTRACT.md` — W4.15-A1–A2.4 compositor 契約；A2.3 收斂為單視窗 CPU 座標／Raster 切片，A2.4 定義跨 Owner freshness gate 提案，A2.6 bounded single-window CPU reference 已接受，A3.0/A3.1 記錄多視窗與 system surface disposition；backend completion/recovery 與硬體仍 deferred。
+- `COMPOSITOR_CROSS_OWNER_FRESHNESS_PROTOCOL.md` — W4.15-A2.4–A2.5 shared gate 協定、四個 Owner mutation inventory、FIFO lease、Presentation reservation/callback 邊界與實作驗收矩陣；A2.6 已接受 bounded in-process CPU single-window implementation。
+- `COMPOSITOR_CROSS_DOMAIN_BINDING_CONTRACT.md` — W4.15-A3.1–A3.7 cross-domain source identity、Shell visual catalog/order、system surfaces、asset/glyph lifetime 與 CompositionBundle revision vector；§§12–19 為 A3.3 normative closure，§12.2 補 A3.7 frame-source capability。
+- `COMPOSITOR_SHORT_GATE_TRANSACTION_CONTRACT.md` — W4.15-A3.12.1 short-gate compositor transaction contract design：capture/reserve、Gate 外計算、final revalidate/publish。
+- `FRAME_PUBLICATION_AUTHORITY_CONTRACT.md` — W4.15-A3.7 AppInstance-issued frame source capability、per-instance frame_source_revision、immutable envelope 與單向依賴設計。
+- `DEPENDENCY_CYCLE_MINIMAL_CUT_POLICY.md` — 通用依賴循環根因分析、最小 cycle core／cut、六維依賴驗證與階段收尾規則。
+- `AI_PERSONAL_PAIRING_AND_CONTEXT_CONTINUITY_CONTRACT.md` — W5.0 個人使用的一對一 Personal AI 配對、跨對話 canonical context、模型切換、代理委派與多用戶隔離基礎契約。

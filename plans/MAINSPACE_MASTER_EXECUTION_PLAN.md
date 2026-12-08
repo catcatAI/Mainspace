@@ -46,6 +46,28 @@
 
 未達此要求不得標記 ACCEPTED。不得以 mock 測試宣稱 kernel isolation、硬體、效能或真實裝置能力已驗證。
 
+### 0.3 依賴循環與根因最小切割
+
+- 當問題、Owner、契約或階段互相依賴形成閉環時，先找出最小 cycle core（最少節點與有向依賴邊），追查共同因果根因；不得為每個症狀各加一層 adapter、callback、revision、Gate 或工作階段。
+- 依賴必須按 import/call/data/lifecycle/resource/security 六個維度標出方向與具體契約。只拆 import 不代表已拆除跨域生命週期或資源循環。
+- 優先以單一 canonical owner、neutral immutable contract、authority-issued capability/receipt、單向 event/command、staged reserve→work outside locks→revalidate→publish 打破循環。Shared Gate 是序列化基礎設施，不是用來掩蓋雙向 Owner 依賴。
+- 設計收斂後必須重畫六維依賴圖，證明沒有把循環搬到另一層、重複建立權威／計數器，或把獨立依賴線不必要地串成長鏈。
+- 階段收尾時將症狀按共同根因合併，找出最小切割與依賴順序；獨立工作線可在穩定中立契約上分別前進，僅在真正需要共同資料／權威時匯合。
+- 詳細診斷與驗收程序：docs/DEPENDENCY_CYCLE_MINIMAL_CUT_POLICY.md。
+
+
+### 0.4 階段參考來源使用規則
+
+- 每個 W0–W8 工作包表格都必須有「參考入口（必讀／條件式）」欄；它是階段執行要求，不是裝飾性連結。
+- 開始工作包前，先按該列 ID 開啟 docs/MAINSPACE_REFERENCE_CATALOG.md 對應項；「必讀」者在 source review/acceptance record 記錄實際檢視的檔案、模組、版本與結論。
+- 「條件式」要同時寫明觸發條件；未觸發時記錄未使用原因，不可假稱已參考。
+- 無直接參考時明確標記無，不為填表而硬套不相關來源。
+- 階段收尾 record 必須記錄已查閱／未查閱／採納／改造／拒絕／待驗證；新來源先登錄 Catalog。
+- 參考只提供待檢驗模式；Mainspace 契約、source evidence、測試與實驗才決定採納。嚴禁直接搬運未除錯的外部程式碼。
+- 專項計畫內部分期亦須標註參考 ID；本表是全域入口，專項文件不得另建平行參考清單。
+- **歷史階段聲明：** 已完成階段現在新增的參考欄只作後續回歸、重開、跨階段整合與設計修訂的導航；不追溯宣稱當時已查閱這些來源，也不改寫既有 acceptance evidence。
+
+
 ---
 
 ## 1. 全域不可變限制
@@ -87,17 +109,17 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 
 下列順序是跨子系統的主序列。相同波次內可在依賴已滿足時平行工作；不得跨越波次偷跑下游整合。
 
-| 波次 | 全域階段 | 必要成果 | 放行條件 |
-|---|---|---|---|
-| W0 | 治理、安全與事實基線 | A 級限制、硬體入口清單、模組/資料/生命週期依賴圖、成熟度清冊 | 風險入口已分類；測試命令有明確白名單 |
-| W1 | 核心契約與所有權正確性 | Gate、Handle、Object、Job、Policy、Finalizer、ResMgr accounting/lock 契約 | P0 權限/生命週期/相容性測試與未解鎖序問題有明確結論 |
-| W2 | FS 與 Storage 底層抽象 | FS backend、aggregate quota、CAS/Graph storage adapters、Storage Fabric placement/migration contracts | 不再以不穩定 path reopen 當安全邊界；容量/lease/GC 一致 |
-| W3 | Graph-native 執行與應用生命週期 | Graph/CAS/Registry/Supervisor 整合、loader、版本切換、隔離邊界設計 | immutable plan、rollback、資源/權限/關閉行為可驗收 |
-| W4 | Presentation 完整軟體鏈 | Scene/Asset/CPU render、Window/Theme/Text/Accessibility/Input/Audio、資源仲裁 | 完整 fake/replay 資料流與降級/恢復行為可驗收 |
-| W5 | Unified AI clean-room 建置 | U0–U8 逐包完成，成為 graph-native app | 神經、學習、記憶、模型適配、生命週期與 UI 均有獨立契約 |
-| W6 | 轉譯與相容層軟體工程 | Guest/Host ABI、HLE/syscall、DBT、GPU/Audio/Input/Storage adapters、Device Backend | 各層語意、權限、資源、失敗回退及 conformance 通過 |
-| W7 | 虛擬整合與系統驗收 | E0/E1 可重現整合、故障注入、回滾、效能基線、release audit | 獨立 VM 核准與完整驗收報告；不依賴日用主機硬體 |
-| W8 | 專用設備 Bring-up / Early OS | 真實 boot、device lifecycle、核心/顯示/輸入/音訊/儲存最小閉環 | 新設備、新核准、分階段硬體安全驗收；最後才可宣稱 Early OS |
+| 波次 | 全域階段 | 必要成果 | 放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W0 | 治理、安全與事實基線 | A 級限制、硬體入口清單、模組/資料/生命週期依賴圖、成熟度清冊 | 風險入口已分類；測試命令有明確白名單 | R-GOV-001（必讀） |
+| W1 | 核心契約與所有權正確性 | Gate、Handle、Object、Job、Policy、Finalizer、ResMgr accounting/lock 契約 | P0 權限/生命週期/相容性測試與未解鎖序問題有明確結論 | R-GOV-001（必讀）；R-APP-001、R-UX-005（條件式：Graph/Input owner） |
+| W2 | FS 與 Storage 底層抽象 | FS backend、aggregate quota、CAS/Graph storage adapters、Storage Fabric placement/migration contracts | 不再以不穩定 path reopen 當安全邊界；容量/lease/GC 一致 | R-GOV-001（必讀）；R-APP-001、R-AI-001（條件式：CAS/Memory） |
+| W3 | Graph-native 執行與應用生命週期 | Graph/CAS/Registry/Supervisor 整合、loader、版本切換、隔離邊界設計 | immutable plan、rollback、資源/權限/關閉行為可驗收 | R-GOV-001、R-APP-001（必讀） |
+| W4 | Presentation 完整軟體鏈 | Scene/Asset/CPU render、Window/Theme/Text/Accessibility/Input/Audio、資源仲裁 | 完整 fake/replay 資料流與降級/恢復行為可驗收 | R-GOV-001、R-UX-002–007、R-AI-004（依工作包必讀） |
+| W5 | Unified AI clean-room 建置 | U0–U8 逐包完成，成為 graph-native app | 神經、學習、記憶、模型適配、生命週期與 UI 均有獨立契約 | R-GOV-001、R-AI-001–004、R-UX-001/003、R-APP-001（依工作包必讀） |
+| W6 | 轉譯與相容層軟體工程 | Guest/Host ABI、HLE/syscall、DBT、GPU/Audio/Input/Storage adapters、Device Backend | 各層語意、權限、資源、失敗回退及 conformance 通過 | R-GOV-001、R-HW-001（必讀） |
+| W7 | 虛擬整合與系統驗收 | E0/E1 可重現整合、故障注入、回滾、效能基線、release audit | 獨立 VM 核准與完整驗收報告；不依賴日用主機硬體 | R-GOV-001（必讀）；依整合域回指 R-* |
+| W8 | 專用設備 Bring-up / Early OS | 真實 boot、device lifecycle、核心/顯示/輸入/音訊/儲存最小閉環 | 新設備、新核准、分階段硬體安全驗收；最後才可宣稱 Early OS | R-GOV-001、R-HW-001（必讀） |
 
 **依賴關係：** W0 → W1 → W2 → W3；W3 與 W4 的軟體契約可在部分依賴滿足後交錯，但 W5 依賴 W3/W4；W6 依賴 W1 並消費 W2/W3/W4 的契約；W7 依賴 W0–W6；W8 依賴 W7 與獨立核准。W4 的 OS 優先權與 Presentation 基礎模型已提前完成，不代表 W4 全部完成。
 
@@ -107,121 +129,122 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 
 ### W0 — 治理、安全與事實基線
 
-| ID | 工作包 | 狀態 | 後續/放行條件 |
-|---|---|---|---|
-| W0.1 | A 級主機安全政策與禁止清單 | ACCEPTED（政策決策）；M0 入口盤點仍 PARTIAL | 完成全 repo shell/test/subprocess/indirect entry audit |
-| W0.2 | 測試風險分級與安全命令白名單 | PARTIAL | 固定 E0/E1/E2/E3 測試清單；tests/l5 永不列入日用主機 |
-| W0.3 | import/call/data/lifecycle/resource/security 六類依賴圖 | PARTIAL | 補齊動態呼叫、callback、持久化、資源與安全邊 |
-| W0.4 | 文件治理與唯一主計畫 | IN PROGRESS（本版建立） | 子計畫降級為技術細節，所有工作包納入本表 |
-| W0.5 | 公開版本準備 | BLOCKED | 第三方授權盤點、完整 secret scan、工作目錄審查、release gate |
+| ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W0.1 | A 級主機安全政策與禁止清單 | ACCEPTED（政策決策）；M0 入口盤點仍 PARTIAL | 完成全 repo shell/test/subprocess/indirect entry audit | R-GOV-001（必讀） |
+| W0.2 | 測試風險分級與安全命令白名單 | PARTIAL | 固定 E0/E1/E2/E3 測試清單；tests/l5 永不列入日用主機 | R-GOV-001（必讀） |
+| W0.3 | import/call/data/lifecycle/resource/security 六類依賴圖 | PARTIAL | 補齊動態呼叫、callback、持久化、資源與安全邊 | R-GOV-001（必讀） |
+| W0.4 | 文件治理與唯一主計畫 | IN PROGRESS（本版建立） | 子計畫降級為技術細節，所有工作包納入本表 | R-GOV-001（必讀） |
+| W0.5 | 公開版本準備 | BLOCKED | 第三方授權盤點、完整 secret scan、工作目錄審查、release gate | R-GOV-001（必讀） |
 
 ### W1 — 核心契約、所有權、同步與模組邊界
 
-| ID | 工作包 | 狀態 | 後續/放行條件 |
-|---|---|---|---|
-| W1.1 | G0 Supervisor/GraphSupervisor 模組邊界 | ACCEPTED（既有入口保留） | 後續相容性持續回歸 |
-| W1.2 | B2.1 HandleTable state/generation/lease | IMPLEMENTED + TESTED | 補齊 golden ABI 與所有 P0 覆蓋證據 |
-| W1.3 | B2.2 namespace/tenant/persona ownership | IMPLEMENTED + TESTED | 持續負向權限回歸 |
-| W1.4 | B2.3 object reference ledger/finalizer ownership | IMPLEMENTED + TESTED | finalizer failure/retry 與 cross-owner regression |
-| W1.5 | B2.4 Gate operation leases | IMPLEMENTED + TESTED | ABI compatibility gate |
-| W1.6 | B2.5 bounded Job drain/revocation | IMPLEMENTED + TESTED | shutdown/race regression |
-| W1.7 | B2.6 fail-closed Policy/Gate enforcement | IMPLEMENTED + TESTED | 未知 policy/exception 持續 fail closed |
-| W1.8 | B2.7 service finalizer/MemService accounting | IMPLEMENTED + TESTED | accounting reconciliation |
-| W1.9 | B2.8 synchronization/race/fault tests | PARTIAL（in-process G1 ACCEPTED；durable G2 DEFERRED） | Mainspace/Handle/Policy/Mem concurrency first pass and ResMgr G1 facade audit accepted; production cross-process authority moved to W2.16 G2 gate |
-| W1.10 | B2.9 OPEN rollback / B2.10 least privilege / B2.11 callback lock boundary / B2.12 bounded FS I/O | IMPLEMENTED + TESTED（指定軟體測試） | 不代表 FS path boundary 安全 |
-| W1.11 | ResMgr child-manager ownership、callback 外移、lock order、跨程序協定 | PARTIAL（G1 ACCEPTED；G2 DEFERRED 至 W2 durable backend） | **G1 in-process ownership/lock/finalizer gate 已接受**：8 個 child views allowlist/read-only、AST lock coverage audit、Migration/Scrubber/Update callback boundary、shared lifecycle、四個 child history adapters、optional transaction journal read-only adapter；合併指定純記憶體驗收 109 passed。**G2 production durable authority 未實作**：durable lease/epoch、storage-side fencing、WAL/fsync、跨程序共享、torn-write/uncertain-commit recovery、durable checkpoint 與 participant atomic projection；其實作依賴 W2 FS/Storage backend，移至 W2.16 durable integration gate，不再反向阻塞 W2.3 mock/backend interface。D0/D1 contract/reference model 已 ACCEPTED，非 production durability。
-| W1.12 | B2 ABI golden compatibility K01–K05 | ACCEPTED（74 selected pure-memory tests） | Literal GateCall/GateResult bytes, Gate/Method IDs, all rights bits, all MsError codes and legacy public caller forms frozen; see W1_12 record |
-| W1.13 | Module extraction B0–B7 | PARTIAL / NOT GLOBAL NEXT（B0 ACCEPTED；B1 Graph package extraction ACCEPTED；B2-A0 ownership audit ACCEPTED；B2-A1 Supervisor/Mainspace drain-restart ACCEPTED；B2-A2 trusted namespace/memory bounds ACCEPTED；B2-A3 Wire ingress ACCEPTED；B2-A4.0 API consumer/compatibility audit ACCEPTED（static inventory）；B2-A4.1 immutable object views ACCEPTED（44 selected pure/in-memory tests）；B2-A4.2 HandleTable mutable-entry containment ACCEPTED（52 selected pure/in-memory tests）；B2-A4.3 scoped service context/observation facade ACCEPTED（73 selected pure/in-memory tests）；B2-A4.4 job-scoped StickyCache identity/argument indexing ACCEPTED（80 selected pure/in-memory tests）；B2-A4.5 bounded job tombstones/event lifecycle ACCEPTED（89 selected pure/in-memory tests）；B2-A4.6 final compatibility review/closure ACCEPTED（100 selected pure/in-memory tests）；B2-A4 CLOSED；B3.0–B3.3 ResMgr decomposition ACCEPTED; B3.4-A0/A1/A2 child lifecycle audit and detached observations ACCEPTED; B3.4-A3.1/A3.2/A3.3 typed transfer, reversible U↔R and reference-aware fake GC handoff ACCEPTED (75 selected pure/in-memory tests); B3.4-A3 CLOSED; B3.5-A1 typed Decision/Event ports ACCEPTED (36 selected pure/in-memory tests); B3.5-A2.1 child DecisionSink migration ACCEPTED (45 selected pure/in-memory tests); B3.5-A2.2.1 evidence export/pinning and A2.2.2 pre-effect evidence capacity/backpressure ACCEPTED (79 selected pure/in-memory tests); B3.5 CLOSED; B3.6-A0 extraction boundary/API compatibility audit ACCEPTED (static); B3.6-A1 compatibility baseline fixtures ACCEPTED (87 selected pure/in-memory tests); B3.6-A2 Decision query service extraction ACCEPTED (19 pure-only rerun; one tmp_path boundary deviation separately recorded); B3.6-A3 KeyRotation boundary audit ACCEPTED (static); B3.6-A3.1 KeyRotation compatibility fixtures ACCEPTED (27 selected pure/in-memory tests); B3.6-A3.2 bounded admission/retention + ResMgrKeyRotationCoordinator ACCEPTED (33 selected pure/in-memory tests); B3.6-A4.0 Migration extraction boundary audit ACCEPTED (static only); B3.6-A4.1 Migration compatibility baseline fixtures ACCEPTED (47 selected pure/in-memory tests); B3.6-A4.2 admission/retention + detached callback snapshot contract ACCEPTED (design only); B3.6-A4.3 bounded admission/payload lifecycle/snapshot implementation ACCEPTED (57 selected pure/in-memory tests); B3.6-A4.4 ResMgrMigrationCoordinator extraction ACCEPTED (60 selected pure/in-memory tests); B3.6-A5.0 Quarantine extraction boundary audit ACCEPTED (static only); B3.6-A5.1 Quarantine compatibility baseline fixtures ACCEPTED (68 selected pure/in-memory tests); B3.6-A5.2 Quarantine capacity/retention contract ACCEPTED (design only); B3.6-A5.3 bounded admission/metadata retention/acknowledgement implementation ACCEPTED (81 selected pure/in-memory tests); B3.6-A5.4 ResMgrQuarantineCoordinator extraction ACCEPTED (132 selected pure/in-memory tests); B3.6 CLOSED (scoped ResMgr decomposition/extraction; original final 134 selected tests; expanded cross-domain revalidation 230 selected pure/in-memory tests); B4 Presentation W4.9 P6b.0 audit ACCEPTED; P6b.1 inherited scene clipping ACCEPTED (79 selected presentation tests); P6b.2 bounded asset decoder contract ACCEPTED (original 27 tests; expanded 47 selected asset/decode tests); P6b.3 async asset lifecycle/fallback REMAINDER（not global NEXT；須依唯一主計畫重新排序）；B5 L5；B6 CLI/Web UI；B7 Unified AI） | B0 15-test VM PASS; B1 scoped F2/F3-C6/F6 VM evidence PASS; Graph package facades ACCEPTED; B2-A0 audit 100 PASS; B2-A1 66 baseline pure/fake cases PASS plus 112-case supplemental Gate/finalizer drain hardening; B2-A2 four exact new pure tests PASS; A3.1/A3.2 pure/fake acceptance and A3.3 eight-node disposable-VM matrix 8 PASS |
-| W1.14 | G0 Mainspace ownership audit / FS Object / lock-order follow-up | PARTIAL | 完成跨程序 ownership、callback、path-level lock 與 lifecycle owner 清單 |
+| ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W1.1 | G0 Supervisor/GraphSupervisor 模組邊界 | ACCEPTED（既有入口保留） | 後續相容性持續回歸 | R-GOV-001（必讀）；R-APP-001（條件式：Graph/Registry owner） |
+| W1.2 | B2.1 HandleTable state/generation/lease | IMPLEMENTED + TESTED | 補齊 golden ABI 與所有 P0 覆蓋證據 | R-GOV-001（必讀） |
+| W1.3 | B2.2 namespace/tenant/persona ownership | IMPLEMENTED + TESTED | 持續負向權限回歸 | R-GOV-001（必讀） |
+| W1.4 | B2.3 object reference ledger/finalizer ownership | IMPLEMENTED + TESTED | finalizer failure/retry 與 cross-owner regression | R-GOV-001（必讀） |
+| W1.5 | B2.4 Gate operation leases | IMPLEMENTED + TESTED | ABI compatibility gate | R-GOV-001（必讀） |
+| W1.6 | B2.5 bounded Job drain/revocation | IMPLEMENTED + TESTED | shutdown/race regression | R-GOV-001（必讀） |
+| W1.7 | B2.6 fail-closed Policy/Gate enforcement | IMPLEMENTED + TESTED | 未知 policy/exception 持續 fail closed | R-GOV-001（必讀） |
+| W1.8 | B2.7 service finalizer/MemService accounting | IMPLEMENTED + TESTED | accounting reconciliation | R-GOV-001（必讀） |
+| W1.9 | B2.8 synchronization/race/fault tests | PARTIAL（in-process G1 ACCEPTED；durable G2 DEFERRED） | Mainspace/Handle/Policy/Mem concurrency first pass and ResMgr G1 facade audit accepted; production cross-process authority moved to W2.16 G2 gate | R-GOV-001（必讀） |
+| W1.10 | B2.9 OPEN rollback / B2.10 least privilege / B2.11 callback lock boundary / B2.12 bounded FS I/O | IMPLEMENTED + TESTED（指定軟體測試） | 不代表 FS path boundary 安全 | R-GOV-001（必讀） |
+| W1.11 | ResMgr child-manager ownership、callback 外移、lock order、跨程序協定 | PARTIAL（G1 ACCEPTED；G2 DEFERRED 至 W2 durable backend） | **G1 in-process ownership/lock/finalizer gate 已接受**：8 個 child views allowlist/read-only、AST lock coverage audit、Migration/Scrubber/Update callback boundary、shared lifecycle、四個 child history adapters、optional transaction journal read-only adapter；合併指定純記憶體驗收 109 passed。**G2 production durable authority 未實作**：durable lease/epoch、storage-side fencing、WAL/fsync、跨程序共享、torn-write/uncertain-commit recovery、durable checkpoint 與 participant atomic projection；其實作依賴 W2 FS/Storage backend，移至 W2.16 durable integration gate，不再反向阻塞 W2.3 mock/backend interface。D0/D1 contract/reference model 已 ACCEPTED，非 production durability | R-GOV-001（必讀） |
+| W1.12 | B2 ABI golden compatibility K01–K05 | ACCEPTED（74 selected pure-memory tests） | Literal GateCall/GateResult bytes, Gate/Method IDs, all rights bits, all MsError codes and legacy public caller forms frozen; see W1_12 record | R-GOV-001（必讀） |
+| W1.13 | Module extraction B0–B7 | PARTIAL / NOT GLOBAL NEXT（B0 ACCEPTED；B1 Graph package extraction ACCEPTED；B2-A0 ownership audit ACCEPTED；B2-A1 Supervisor/Mainspace drain-restart ACCEPTED；B2-A2 trusted namespace/memory bounds ACCEPTED；B2-A3 Wire ingress ACCEPTED；B2-A4.0 API consumer/compatibility audit ACCEPTED（static inventory）；B2-A4.1 immutable object views ACCEPTED（44 selected pure/in-memory tests）；B2-A4.2 HandleTable mutable-entry containment ACCEPTED（52 selected pure/in-memory tests）；B2-A4.3 scoped service context/observation facade ACCEPTED（73 selected pure/in-memory tests）；B2-A4.4 job-scoped StickyCache identity/argument indexing ACCEPTED（80 selected pure/in-memory tests）；B2-A4.5 bounded job tombstones/event lifecycle ACCEPTED（89 selected pure/in-memory tests）；B2-A4.6 final compatibility review/closure ACCEPTED（100 selected pure/in-memory tests）；B2-A4 CLOSED；B3.0–B3.3 ResMgr decomposition ACCEPTED; B3.4-A0/A1/A2 child lifecycle audit and detached observations ACCEPTED; B3.4-A3.1/A3.2/A3.3 typed transfer, reversible U↔R and reference-aware fake GC handoff ACCEPTED (75 selected pure/in-memory tests); B3.4-A3 CLOSED; B3.5-A1 typed Decision/Event ports ACCEPTED (36 selected pure/in-memory tests); B3.5-A2.1 child DecisionSink migration ACCEPTED (45 selected pure/in-memory tests); B3.5-A2.2.1 evidence export/pinning and A2.2.2 pre-effect evidence capacity/backpressure ACCEPTED (79 selected pure/in-memory tests); B3.5 CLOSED; B3.6-A0 extraction boundary/API compatibility audit ACCEPTED (static); B3.6-A1 compatibility baseline fixtures ACCEPTED (87 selected pure/in-memory tests); B3.6-A2 Decision query service extraction ACCEPTED (19 pure-only rerun; one tmp_path boundary deviation separately recorded); B3.6-A3 KeyRotation boundary audit ACCEPTED (static); B3.6-A3.1 KeyRotation compatibility fixtures ACCEPTED (27 selected pure/in-memory tests); B3.6-A3.2 bounded admission/retention + ResMgrKeyRotationCoordinator ACCEPTED (33 selected pure/in-memory tests); B3.6-A4.0 Migration extraction boundary audit ACCEPTED (static only); B3.6-A4.1 Migration compatibility baseline fixtures ACCEPTED (47 selected pure/in-memory tests); B3.6-A4.2 admission/retention + detached callback snapshot contract ACCEPTED (design only); B3.6-A4.3 bounded admission/payload lifecycle/snapshot implementation ACCEPTED (57 selected pure/in-memory tests); B3.6-A4.4 ResMgrMigrationCoordinator extraction ACCEPTED (60 selected pure/in-memory tests); B3.6-A5.0 Quarantine extraction boundary audit ACCEPTED (static only); B3.6-A5.1 Quarantine compatibility baseline fixtures ACCEPTED (68 selected pure/in-memory tests); B3.6-A5.2 Quarantine capacity/retention contract ACCEPTED (design only); B3.6-A5.3 bounded admission/metadata retention/acknowledgement implementation ACCEPTED (81 selected pure/in-memory tests); B3.6-A5.4 ResMgrQuarantineCoordinator extraction ACCEPTED (132 selected pure/in-memory tests); B3.6 CLOSED (scoped ResMgr decomposition/extraction; original final 134 selected tests; expanded cross-domain revalidation 230 selected pure/in-memory tests); B4 Presentation W4.9 P6b.0 audit ACCEPTED; P6b.1 inherited scene clipping ACCEPTED (79 selected presentation tests); P6b.2 bounded asset decoder contract ACCEPTED (original 27 tests; expanded 47 selected asset/decode tests); P6b.3 async asset lifecycle/fallback REMAINDER（not global NEXT；須依唯一主計畫重新排序）；B5 L5；B6 CLI/Web UI；B7 Unified AI） | B0 15-test VM PASS; B1 scoped F2/F3-C6/F6 VM evidence PASS; Graph package facades ACCEPTED; B2-A0 audit 100 PASS; B2-A1 66 baseline pure/fake cases PASS plus 112-case supplemental Gate/finalizer drain hardening; B2-A2 four exact new pure tests PASS; A3.1/A3.2 pure/fake acceptance and A3.3 eight-node disposable-VM matrix 8 PASS | R-GOV-001（必讀）；R-APP-001（條件式：Graph/Registry owner） |
+| W1.14 | G0 Mainspace ownership audit / FS Object / lock-order follow-up | PARTIAL | 完成跨程序 ownership、callback、path-level lock 與 lifecycle owner 清單 | R-GOV-001（必讀） |
 
 > **既有實作先於契約凍結的注意事項：** SF2–SF4 的純記憶體 planner/reservation/migration simulator 已存在，但 SF1 domain schema 仍標為 SPECIFIED。這些程式先視為可用原型；W2.8 必須核對 schema/version/UNKNOWN provenance，W2.9–W2.11 才能完成正式契約對齊與 ACCEPTED，不可因程式已存在而跳過 SF1。
 
 ### W2 — FS、Storage、Memory 與 Resource Fabric
 
-| ID | 工作包 | 狀態 | 後續/放行條件 |
-|---|---|---|---|
-| W2.1 | FS-C0 RootCapability/FileDescription/backend contract | SPECIFIED | finalizer owner、錯誤表、鎖序與 injection API 審查 |
-| W2.2 | FS-C1 pure in-memory MockFsBackend | IMPLEMENTED + TESTED（9 focused tests） | 僅 mock；不得宣稱 OS FS 安全 |
-| W2.3 | FS-C2 FsService backend injection | READY AFTER W1.13-B0 FS boundary review | W1.11-G1 ownership/finalizer/lock gate and W1.12 ABI gate accepted; start with MockFsBackend, PathBased backend remains compatibility-only; no durable cross-process claim |
-| W2.4 | FS-C3 aggregate quota reservation ledger | NOT STARTED | concurrent reserve/commit/release、rollback、idempotency |
-| W2.5 | FS-C4 LinuxOpenAt2Backend code + mock syscall contract | DEFERRED | 僅在安全審查後寫程式；日用主機不做真實 syscall/kernel test |
-| W2.6 | FS-C5 disposable VM kernel validation | BLOCKED / approval required | 新核准、一次性 VM、無 passthrough |
-| W2.7 | SF0 Storage Fabric static audit | ACCEPTED（限定範圍） | 新發現更新研究紀錄 |
-| W2.8 | SF1 Storage domain contracts | SPECIFIED | schema/version/UNKNOWN provenance review |
-| W2.9 | SF2 inventory/placement planner | IMPLEMENTED + TESTED（in-memory） | 加入更多 stale snapshot/failure property tests |
-| W2.10 | SF3 capacity reservation/accounting | IMPLEMENTED + TESTED（in-memory） | 與 ResMgr accounting contract 對齊 |
-| W2.11 | SF4 migration transaction simulator | IMPLEMENTED + TESTED（in-memory） | 補足 fault matrix/lease-drain evidence |
-| W2.12 | SF5 CAS/Graph integration design | SPECIFIED | 依 CAS roots/pins/leases/GC/Registry snapshots 審查 |
-| W2.13 | SF6 read-only device observation contract | SPECIFIED / GATED | 僅 fixture；真實觀測需逐來源核准 |
-| W2.14 | SF7 ordinary/expert storage UI model | SPECIFIED | 等 Presentation Window/Accessibility contracts |
-| W2.15 | SF8 disposable VM storage validation | BLOCKED / approval required | 禁止接近日用主機實體磁碟 |
-| W2.16 | 多裝置 CAS、durability、flush/barrier、snapshot/COW/replica integration | NOT STARTED / G2 GATE | 依 W2.3、W2.12、W3 CAS/Registry contract，並完成 W1.11-G2 durable lease/WAL/storage-side fencing/recovery；先虛擬後端，再獨立核准 disposable target |
-| W2.17 | Memory Manager software contracts（六個 memory pools、reserve/commit、overcommit、reclaim ladder、zram/swap projection、OOM/freeze、latency-critical） | IMPLEMENTED + TESTED（軟體模型） | 對照 design/06-memory；不得宣稱 cgroup/kernel reclaim、真實 swap/zram 裝置或 VM balloon 已整合 |
-| W2.18 | Memory/Resource Fabric integration（ResMgr accounting、CPU/RAM/IO budget、memory pressure/PSI、reclaim decision trace） | PARTIAL | 依 W1.11 ResMgr ownership 與 W4 resource decision pipeline；host metrics 只可走核准來源 |
-| W2.19 | Hardware health/telemetry source policy（PSI、hwmon、EDAC、SMART/NVMe、DAMON、provenance/freshness/confidence） | PARTIAL / GATED | fixture-first；live sysfs/SMART/DAMON 來源逐項核准，未知值保持 UNKNOWN |
-| W2.20 | VM memory/balloon/huge pages/GPU VRAM physical accounting | NOT STARTED / GATED | 依 W6 Device Backend 與 W7 VM approval；日用主機不做實驗 |
+| ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W2.1 | FS-C0 RootCapability/FileDescription/backend contract | SPECIFIED | finalizer owner、錯誤表、鎖序與 injection API 審查 | R-GOV-001（必讀） |
+| W2.2 | FS-C1 pure in-memory MockFsBackend | IMPLEMENTED + TESTED（9 focused tests） | 僅 mock；不得宣稱 OS FS 安全 | R-GOV-001（必讀） |
+| W2.3 | FS-C2 FsService backend injection | READY AFTER W1.13-B0 FS boundary review | W1.11-G1 ownership/finalizer/lock gate and W1.12 ABI gate accepted; start with MockFsBackend, PathBased backend remains compatibility-only; no durable cross-process claim | R-GOV-001（必讀） |
+| W2.4 | FS-C3 aggregate quota reservation ledger | NOT STARTED | concurrent reserve/commit/release、rollback、idempotency | R-GOV-001（必讀） |
+| W2.5 | FS-C4 LinuxOpenAt2Backend code + mock syscall contract | DEFERRED | 僅在安全審查後寫程式；日用主機不做真實 syscall/kernel test | R-GOV-001（必讀） |
+| W2.6 | FS-C5 disposable VM kernel validation | BLOCKED / approval required | 新核准、一次性 VM、無 passthrough | R-GOV-001（必讀） |
+| W2.7 | SF0 Storage Fabric static audit | ACCEPTED（限定範圍） | 新發現更新研究紀錄 | R-GOV-001（必讀） |
+| W2.8 | SF1 Storage domain contracts | SPECIFIED | schema/version/UNKNOWN provenance review | R-GOV-001（必讀） |
+| W2.9 | SF2 inventory/placement planner | IMPLEMENTED + TESTED（in-memory） | 加入更多 stale snapshot/failure property tests | R-GOV-001（必讀） |
+| W2.10 | SF3 capacity reservation/accounting | IMPLEMENTED + TESTED（in-memory） | 與 ResMgr accounting contract 對齊 | R-GOV-001（必讀） |
+| W2.11 | SF4 migration transaction simulator | IMPLEMENTED + TESTED（in-memory） | 補足 fault matrix/lease-drain evidence | R-GOV-001（必讀） |
+| W2.12 | SF5 CAS/Graph integration design | SPECIFIED | 依 CAS roots/pins/leases/GC/Registry snapshots 審查 | R-GOV-001（必讀）；R-APP-001（必讀：CAS/Graph） |
+| W2.13 | SF6 read-only device observation contract | SPECIFIED / GATED | 僅 fixture；真實觀測需逐來源核准 | R-GOV-001（必讀） |
+| W2.14 | SF7 ordinary/expert storage UI model | SPECIFIED | 等 Presentation Window/Accessibility contracts | R-GOV-001（必讀） |
+| W2.15 | SF8 disposable VM storage validation | BLOCKED / approval required | 禁止接近日用主機實體磁碟 | R-GOV-001（必讀） |
+| W2.16 | 多裝置 CAS、durability、flush/barrier、snapshot/COW/replica integration | NOT STARTED / G2 GATE | 依 W2.3、W2.12、W3 CAS/Registry contract，並完成 W1.11-G2 durable lease/WAL/storage-side fencing/recovery；先虛擬後端，再獨立核准 disposable target | R-GOV-001（必讀） |
+| W2.17 | Memory Manager software contracts（六個 memory pools、reserve/commit、overcommit、reclaim ladder、zram/swap projection、OOM/freeze、latency-critical） | IMPLEMENTED + TESTED（軟體模型） | 對照 design/06-memory；不得宣稱 cgroup/kernel reclaim、真實 swap/zram 裝置或 VM balloon 已整合 | R-GOV-001（必讀）；R-AI-001（條件式：Memory/Context ownership 反例） |
+| W2.18 | Memory/Resource Fabric integration（ResMgr accounting、CPU/RAM/IO budget、memory pressure/PSI、reclaim decision trace） | PARTIAL | 依 W1.11 ResMgr ownership 與 W4 resource decision pipeline；host metrics 只可走核准來源 | R-GOV-001（必讀）；R-AI-001（條件式：Memory/Context ownership 反例） |
+| W2.19 | Hardware health/telemetry source policy（PSI、hwmon、EDAC、SMART/NVMe、DAMON、provenance/freshness/confidence） | PARTIAL / GATED | fixture-first；live sysfs/SMART/DAMON 來源逐項核准，未知值保持 UNKNOWN | R-GOV-001（必讀） |
+| W2.20 | VM memory/balloon/huge pages/GPU VRAM physical accounting | NOT STARTED / GATED | 依 W6 Device Backend 與 W7 VM approval；日用主機不做實驗 | R-GOV-001（必讀） |
 
 ### W3 — Graph-native Runtime 與應用生命週期
 
-| ID | 工作包 | 狀態 | 後續/放行條件 |
-|---|---|---|---|
-| W3.1 | Typed Graph / immutable ExecutionPlan / lazy expansion | IMPLEMENTED + TESTED | 擴大 ABI/range/loader conformance |
-| W3.2 | CAS catalog/pinning/GC/runtime lease/durable metadata | IMPLEMENTED + TESTED（軟體層） | 跨程序與 crash consistency 持續驗收 |
-| W3.3 | Application Registry/version/active pointer/rollback | IMPLEMENTED + TESTED | 多程序與 atomic publication review |
-| W3.4 | Graph Application Supervisor | IMPLEMENTED + TESTED（in-process） | 不可稱 OS process manager |
-| W3.5 | Graph/CAS/Registry/Handle/Capability trust binding | PARTIAL | 把 Handle/Rights/Policy/ExecutionPlan/Artifact hash 串成完整授權鏈 |
-| W3.6 | 通用語言/二進位 loader 與 artifact verification | NOT STARTED | 依 W3.5；先純軟體與簽章/manifest contract |
-| W3.7 | 真正 OS process isolation/resource enforcement | NOT STARTED / GATED | 不在日用主機整合；先定義 VM/process boundary |
-| W3.8 | legacy filesystem/path projection compatibility | NOT STARTED | 依 Graph identity/registry 與 FS backend |
-| W3.9 | Graph/Registry/CAS multi-process recovery、index/cache eviction、schema migration | PARTIAL | 補 crash/fault matrix 與版本回復 |
-| W3.10 | Legacy OS Runtime lifecycle：boot/shutdown、session、suspend/resume、wire service ownership、CLI/Web UI adapters | IMPLEMENTED + TESTED（多數軟體模組）；整體整合 PARTIAL | 保留 runtime.supervisor.Supervisor；GraphApplicationSupervisor 不可取代；端到端 recovery/side-effect audit 進 W7 |
-| W3.11 | Observability：events/metrics/diagnostics/journal/decision trace/health state | IMPLEMENTED + TESTED（軟體層） | 跨子系統 schema、容量上限、敏感資料遮罩與 crash recovery 仍需整合驗收 |
-| W3.12 | Graph Text schema/runtime/read-write contracts（與 Application Graph 分離） | SPECIFIED / PROPOSAL | 依 W2 CAS/schema 與 W3.5 trust binding；先定義 TextNode/Route/Relation/Source/Revision/ChangeSet、bounded read、provenance、conflict 與 atomic publication |
+| ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W3.1 | Typed Graph / immutable ExecutionPlan / lazy expansion | IMPLEMENTED + TESTED | 擴大 ABI/range/loader conformance | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.2 | CAS catalog/pinning/GC/runtime lease/durable metadata | IMPLEMENTED + TESTED（軟體層） | 跨程序與 crash consistency 持續驗收 | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.3 | Application Registry/version/active pointer/rollback | IMPLEMENTED + TESTED | 多程序與 atomic publication review | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.4 | Graph Application Supervisor | IMPLEMENTED + TESTED（in-process） | 不可稱 OS process manager | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.5 | Graph/CAS/Registry/Handle/Capability trust binding | PARTIAL | 把 Handle/Rights/Policy/ExecutionPlan/Artifact hash 串成完整授權鏈 | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.6 | 通用語言/二進位 loader 與 artifact verification | NOT STARTED | 依 W3.5；先純軟體與簽章/manifest contract | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.7 | 真正 OS process isolation/resource enforcement | NOT STARTED / GATED | 不在日用主機整合；先定義 VM/process boundary | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.8 | legacy filesystem/path projection compatibility | NOT STARTED | 依 Graph identity/registry 與 FS backend | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.9 | Graph/Registry/CAS multi-process recovery、index/cache eviction、schema migration | PARTIAL | 補 crash/fault matrix 與版本回復 | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.10 | Legacy OS Runtime lifecycle：boot/shutdown、session、suspend/resume、wire service ownership、CLI/Web UI adapters | IMPLEMENTED + TESTED（多數軟體模組）；整體整合 PARTIAL | 保留 runtime.supervisor.Supervisor；GraphApplicationSupervisor 不可取代；端到端 recovery/side-effect audit 進 W7 | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.11 | Observability：events/metrics/diagnostics/journal/decision trace/health state | IMPLEMENTED + TESTED（軟體層） | 跨子系統 schema、容量上限、敏感資料遮罩與 crash recovery 仍需整合驗收 | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor） |
+| W3.12 | Graph Text schema/runtime/read-write contracts（與 Application Graph 分離） | SPECIFIED / PROPOSAL | 依 W2 CAS/schema 與 W3.5 trust binding；先定義 TextNode/Route/Relation/Source/Revision/ChangeSet、bounded read、provenance、conflict 與 atomic publication | R-GOV-001（必讀）；R-APP-001（必讀：Graph application identity/Registry/Supervisor）；R-UX-001、R-AI-001（必讀：Graph Text 與 AI context 分界） |
 
 ### W4 — Presentation / Audio / Input / Accessibility
 
-| ID | 工作包 | 狀態 | 後續/放行條件 |
-|---|---|---|---|
-| W4.1 | P0 contracts/Graph vocabulary/Scene/Audio policy | IMPLEMENTED + TESTED（資料契約） | 持續版本相容 |
-| W4.2 | P1 Resource Priority Arbiter | IMPLEMENTED + TESTED（synthetic） | 接入 unified decision pipeline 前保持純模型 |
-| W4.3 | P2 Presentation Supervisor/last-known-good | IMPLEMENTED + TESTED（in-memory） | 非 compositor；保留故障模型 |
-| W4.4 | P3 Frame deadline/priority inversion | IMPLEMENTED + TESTED（synthetic） | 真實 scheduler 未驗證 |
-| W4.5 | P4a multi-resource budget | IMPLEMENTED + TESTED（synthetic） | host metrics/cgroups/block IO 未接 |
-| W4.6 | P4b replayable decision pipeline | IMPLEMENTED + TESTED（synthetic/replay） | bounded trace/decision schema 持續版本化 |
-| W4.7 | P5 Asset manifest/CAS loader/license provenance | IMPLEMENTED + TESTED（bounded software path） | decoder/cache/pin lifecycle 未完成 |
-| W4.8 | P6a CPU geometry rasterizer | IMPLEMENTED + TESTED（CPU/in-memory） | 不代表 GPU/display output |
-| W4.9 | P6b clipping/decoder/async assets/text/color and bounded raster integration | ACCEPTED（P6b.0–P6b.6.5；CPU/in-memory reference only） | compositor/display/GPU/device integration remains separately gated |
-| W4.10 | Theme/design tokens/typography/motion/visual style | ACCEPTED（A0–A5 schema/adapters/CPU preview；software reference only） | 依 W4.9 Asset/Scene/Text/Color/Presentation contracts；專項計畫 `plans/MAINSPACE_THEME_DESIGN_SYSTEM_PLAN.md` |
-| W4.10a | Spatial Desktop Shell Contract：workspace canvas、OS system rail、context dock、Conversation Timeline/Composer、Spatial Start（X 雙斜筆劃導覽軸）、Start Folder、Folder → Conversation pending-attachment handoff、AppCapsule、focus/opacity、accessibility/privacy/continuity | ACCEPTED — A1/B/C/D/E/F/G/H/I individual contracts and integrated semantic/specification gate; remediation GR-01/02/03 PASS; no Spatial runtime | Gate/re-review `docs/SPATIAL_DESKTOP_CROSS_CONTRACT_GATE_REVIEW.md`; acceptance `records/W4_10A_GATE_REMEDIATION_ACCEPTANCE_2026-12-06.md`; W4.11-A contract/design only; G1/G2 before runtime; no device access |
-| W4.10b | Layered Experience & Documentation Entry Contract：普通用戶／專家／工程師 progressive-disclosure 入口、對應文件入口（User Guide／Expert Operations Guide／Engineering Manual & Reference）、contextual help（含對話自然語言檢索說明書）、canonical source/version/section/maturity、按需文件檢索、引用／版本錯配揭露、privacy/redaction、accessibility/localization；層級不授權、不改 capability/trust/priority | PROPOSAL（A0 已識別缺口；I 已補入 Conversational System Help requirement seed；完整規格仍待後續 W4.10b slice 排程；W4.10a integrated semantic gate 已 ACCEPTED） | 一套 OS／權限模型；三層資訊密度與文件導覽；OS-critical/recovery 各層可達；層級切換保留工作狀態；實際入口 runtime 依 W4.11/W4.12；專項需求見 `plans/MAINSPACE_THEME_DESIGN_SYSTEM_PLAN.md` 與 `research/THEME_DESIGN_SYSTEM_BOUNDARY_AUDIT_2026-12-06.md` |
-| W4.11 | Window Manager/workspace/focus/state restore | ACCEPTED（bounded in-process software reference; excludes semantic/privacy/platform runtime）— W4.11-A contract ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (12 tests); W4.11-D3B0 Workspace service owner scope review ACCEPTED; W4.11-D3B1 Workspace service pure owner ACCEPTED (36 tests); W4.11-D3C0 DisplayMapping provider scope review ACCEPTED; W4.11-D3C1 DisplayMapping provider pure software owner ACCEPTED (53 tests); W4.11-D3D0 Capability Policy owner scope review ACCEPTED; W4.11-D3D1 Capability Policy adapter/rules ACCEPTED (30 tests); W4.11-D3E0 FocusPolicy owner scope review ACCEPTED (shared target gap found); W4.11-D3E0A FocusTarget/FocusScope shared contract scope review ACCEPTED; W4.11-D3E0B FocusTarget/FocusScope shared contract extension ACCEPTED (29 spatial tests); W4.11-D3E1 FocusPolicy pure software owner ACCEPTED (29 focused tests); W4.11-D3F0 Shell Composition Coordinator scope review ACCEPTED (static); W4.11-D3F0A ShellComposition transaction contract scope review ACCEPTED; W4.11-D3F0B neutral shared contract extension ACCEPTED (51 spatial tests); W4.11-D3F1 Shell Composition Coordinator pure software owner ACCEPTED (30 focused tests; 229 expanded owner regression); W4.11-D3G1 App lifecycle owner export and WindowManager adapter ACCEPTED (381 selected owner regression tests); W4.11-D3H0 cross-owner integration scope review ACCEPTED (static only); W4.11-D3H1 bounded cross-owner integration replay ACCEPTED (20 focused; 425 selected regression); W4.11-E0 integrated acceptance readiness review ACCEPTED (static only); W4.11-E1 bounded software integrated acceptance ACCEPTED（579 explicit tests passed） | 依 W4.10a canonical owner matrix、B/C focus/input contracts、A1 DisplayMapping transaction、F resource/continuity；A-grade host boundary unchanged |
-| W4.12 | Accessibility semantic tree/navigation/assistive API | ACCEPTED — bounded in-process software reference (A0–A7.2); A3.2 and platform integrations remain BLOCKED/GATED | A2–A7.1 explicit acceptance evidence; no production OS accessibility, Privacy/Consent, dynamic content, Audio/Input/platform/WCAG or hardware claim; see `docs/ACCESSIBILITY_READINESS_AND_GAPS.md` |
-| W4.13 | Input normalized events/device identity/replay | ACCEPTED — A3.3.1 matrix complete; F-01–F-04 ACCEPTED within bounded in-process synthetic Input/Scene/Router boundary; 244 selected re-integration tests across eight explicit files passed; production OS/device/driver/kernel/hardware remains gated | SeatInputStateOwner/InteractionSceneOwner/Adapter/Router bounded software references; no hardware access |
-| W4.14 | Audio engine/format/clock/buffer/mixer/device-loss | ACCEPTED — A1 bounded in-process deterministic mock stream/format/clock/buffer/device-loss engine; 29 selected Audio/Presentation tests passed | 完成 bounded fake stream/clock/latency/recovery contract；不代表真實音訊裝置或 driver 支援 |
-| W4.15 | compositor/display backend integration | A0 STATIC REVIEW ACCEPTED; A1 CONTRACT REVISED BY A2.1; A2.2 READINESS REVIEW COMPLETE; A2.3 SINGLE-WINDOW SCOPE CORRECTION COMPLETE — IMPLEMENTATION BLOCKED BY CROSS-OWNER FRESHNESS; A2.4 PROPOSED / PENDING AUTHORIZATION | A2.3 rejects zero/multiple eligible windows, defines scene extent and scene→window→display→raster transform/clipping, and confirms no shared capture-to-publish freshness gate exists. No Runtime/test allowlist. See records/W4_15_A2_3_COMPOSITOR_FIRST_SLICE_SCOPE_CORRECTION_2026-12-08.md. Preserve no backend/physical display claim |
-| W4.16 | Audio/Input real device backend | NOT STARTED / GATED | 真實裝置存取不在日用主機 |
-| W4.17 | Art Direction / UI component-state art / Motion & Sound Direction / Asset Pipeline / Theme Packs / Localization | SPECIFIED / NOT STARTED | 依 W4.9–W4.14 契約；專項計畫 `plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md`；概念圖僅 CONCEPT_ONLY，不得直接成為正式資產 |
-| W4.18 | Human Graph Text Workbench：Reading/Outline/Graph/Compare/Provenance、文字編輯、分支與 AI ChangeSet review | SPECIFIED / PROPOSAL | 依 W4.9 text shaping、W4.10 Theme、W4.12 Accessibility；可先以固定 fixtures 設計／原型，不改變全域 NEXT |
-| W4.19 | Ratio-Native Drawing & Geometry Workbench：比例原生畫布、精確有理數座標、點線面／多邊形／圓橢圓／路徑／約束、每筆可編輯 StrokeObject、物件中心式構成（唯一 ownership、Group、跨群組 Display Order、Visibility/Isolation、Effect Association、Collections；Layer 為可選 Composition Scope）、per-stroke/per-group/per-scope 非破壞性 modifier、AI 結構＋像素雙重檢視、RenderTarget 映射、向量與點陣混合文件、系統 UI 語意元件與比例視覺資產分離及 code→asset→editor→UI→editor round-trip、Native Resource Package／PackageRef 直接調用與傳統路徑 bootstrap／相容 fallback | DESIGN PROPOSAL v0.7（W4.19.0–W4.19.10 專項計畫已建立；未實作；新增 W4.19.9a 系統 UI 比例視覺資產閉環與 Native Resource Package／PackageRef 雙軌資源入口、設計版本與相容性分軸、單資產 revision／參數覆寫分離、完整桌面外觀 profiles，以及 Traditional Bootstrap → Package Resolver → atomic post-boot resource switch 的雙階段啟動／回退生命週期） | 畫布長寬比、幾何比例、顯示輸出映射三者嚴格分離；每筆是具 identity/revision/provenance 的物件；modifier 依 scope/stage/version 可追溯且預設非破壞性；AI 需同時驗證語意結構與 revision-bound raster observation，修改以 ChangeSet 提案；依 W4.8/W4.9 raster/asset、W4.10a logical coordinate、W4.11 WindowManager、W4.12 Accessibility、W4.13 Input；專項計畫 plans/MAINSPACE_RATIO_NATIVE_DRAWING_PLAN.md；不改變目前唯一 NEXT |
+| ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W4.1 | P0 contracts/Graph vocabulary/Scene/Audio policy | IMPLEMENTED + TESTED（資料契約） | 持續版本相容 | R-GOV-001（必讀）；R-UX-006（條件式：Presentation semantics） |
+| W4.2 | P1 Resource Priority Arbiter | IMPLEMENTED + TESTED（synthetic） | 接入 unified decision pipeline 前保持純模型 | R-GOV-001（必讀）；R-UX-006（條件式：resource degradation） |
+| W4.3 | P2 Presentation Supervisor/last-known-good | IMPLEMENTED + TESTED（in-memory） | 非 compositor；保留故障模型 | R-GOV-001（必讀）；R-UX-002、R-UX-006（必讀：presentation continuity） |
+| W4.4 | P3 Frame deadline/priority inversion | IMPLEMENTED + TESTED（synthetic） | 真實 scheduler 未驗證 | R-GOV-001（必讀）；R-UX-006（條件式：motion/deadline UX） |
+| W4.5 | P4a multi-resource budget | IMPLEMENTED + TESTED（synthetic） | host metrics/cgroups/block IO 未接 | R-GOV-001（必讀）；R-UX-006（條件式：resource pressure degradation） |
+| W4.6 | P4b replayable decision pipeline | IMPLEMENTED + TESTED（synthetic/replay） | bounded trace/decision schema 持續版本化 | R-GOV-001（必讀）；R-GOV-001（必讀：replay/evidence） |
+| W4.7 | P5 Asset manifest/CAS loader/license provenance | IMPLEMENTED + TESTED（bounded software path） | decoder/cache/pin lifecycle 未完成 | R-GOV-001（必讀）；R-AI-004、R-UX-007（條件式：asset provenance/package） |
+| W4.8 | P6a CPU geometry rasterizer | IMPLEMENTED + TESTED（CPU/in-memory） | 不代表 GPU/display output | R-GOV-001（必讀）；R-UX-007（條件式：drawing/render geometry） |
+| W4.9 | P6b clipping/decoder/async assets/text/color and bounded raster integration | ACCEPTED（P6b.0–P6b.6.5；CPU/in-memory reference only） | compositor/display/GPU/device integration remains separately gated | R-GOV-001（必讀）；R-AI-004、R-UX-006、R-UX-007（條件式：assets/text/color pipeline） |
+| W4.10 | Theme/design tokens/typography/motion/visual style | ACCEPTED（A0–A5 schema/adapters/CPU preview；software reference only） | 依 W4.9 Asset/Scene/Text/Color/Presentation contracts；專項計畫 `plans/MAINSPACE_THEME_DESIGN_SYSTEM_PLAN.md` | R-GOV-001（必讀）；R-UX-006（必讀：theme/accessibility semantics） |
+| W4.10a | Spatial Desktop Shell Contract：workspace canvas、OS system rail、context dock、Conversation Timeline/Composer、Spatial Start（X 雙斜筆劃導覽軸）、Start Folder、Folder → Conversation pending-attachment handoff、AppCapsule、focus/opacity、accessibility/privacy/continuity | ACCEPTED — A1/B/C/D/E/F/G/H/I individual contracts and integrated semantic/specification gate; remediation GR-01/02/03 PASS; no Spatial runtime | Gate/re-review `docs/SPATIAL_DESKTOP_CROSS_CONTRACT_GATE_REVIEW.md`; acceptance `records/W4_10A_GATE_REMEDIATION_ACCEPTANCE_2026-12-06.md`; W4.11-A contract/design only; G1/G2 before runtime; no device access | R-GOV-001（必讀）；R-UX-002、R-UX-003、R-UX-004、R-UX-005、R-UX-006（必讀：Spatial Shell/Conversation/Start/Input/Accessibility） |
+| W4.10b | Layered Experience & Documentation Entry Contract：普通用戶／專家／工程師 progressive-disclosure 入口、對應文件入口（User Guide／Expert Operations Guide／Engineering Manual & Reference）、contextual help（含對話自然語言檢索說明書）、canonical source/version/section/maturity、按需文件檢索、引用／版本錯配揭露、privacy/redaction、accessibility/localization；層級不授權、不改 capability/trust/priority | PROPOSAL（A0 已識別缺口；I 已補入 Conversational System Help requirement seed；完整規格仍待後續 W4.10b slice 排程；W4.10a integrated semantic gate 已 ACCEPTED） | 一套 OS／權限模型；三層資訊密度與文件導覽；OS-critical/recovery 各層可達；層級切換保留工作狀態；實際入口 runtime 依 W4.11/W4.12；專項需求見 `plans/MAINSPACE_THEME_DESIGN_SYSTEM_PLAN.md` 與 `research/THEME_DESIGN_SYSTEM_BOUNDARY_AUDIT_2026-12-06.md` | R-GOV-001（必讀）；R-UX-002、R-UX-003、R-UX-006（必讀：layered experience/help/accessibility） |
+| W4.11 | Window Manager/workspace/focus/state restore | ACCEPTED（bounded in-process software reference; excludes semantic/privacy/platform runtime）— W4.11-A contract ACCEPTED; W4.11-B G1 pure in-memory model ACCEPTED (57 tests); W4.11-C G2 fake-owner replay ACCEPTED (27 tests); W4.11-D0 scope/schema gate ACCEPTED; W4.11-D1 request/capability schema hardening ACCEPTED (71 model tests); W4.11-D2A exact runtime scope review ACCEPTED; W4.11-D2B bounded runtime façade ACCEPTED (29 tests); W4.11-D2C owner integration readiness review ACCEPTED; W4.11-D3A0 shared spatial contract extraction scope review ACCEPTED; W4.11-D3A1 shared spatial contract extraction ACCEPTED (12 tests); W4.11-D3B0 Workspace service owner scope review ACCEPTED; W4.11-D3B1 Workspace service pure owner ACCEPTED (36 tests); W4.11-D3C0 DisplayMapping provider scope review ACCEPTED; W4.11-D3C1 DisplayMapping provider pure software owner ACCEPTED (53 tests); W4.11-D3D0 Capability Policy owner scope review ACCEPTED; W4.11-D3D1 Capability Policy adapter/rules ACCEPTED (30 tests); W4.11-D3E0 FocusPolicy owner scope review ACCEPTED (shared target gap found); W4.11-D3E0A FocusTarget/FocusScope shared contract scope review ACCEPTED; W4.11-D3E0B FocusTarget/FocusScope shared contract extension ACCEPTED (29 spatial tests); W4.11-D3E1 FocusPolicy pure software owner ACCEPTED (29 focused tests); W4.11-D3F0 Shell Composition Coordinator scope review ACCEPTED (static); W4.11-D3F0A ShellComposition transaction contract scope review ACCEPTED; W4.11-D3F0B neutral shared contract extension ACCEPTED (51 spatial tests); W4.11-D3F1 Shell Composition Coordinator pure software owner ACCEPTED (30 focused tests; 229 expanded owner regression); W4.11-D3G1 App lifecycle owner export and WindowManager adapter ACCEPTED (381 selected owner regression tests); W4.11-D3H0 cross-owner integration scope review ACCEPTED (static only); W4.11-D3H1 bounded cross-owner integration replay ACCEPTED (20 focused; 425 selected regression); W4.11-E0 integrated acceptance readiness review ACCEPTED (static only); W4.11-E1 bounded software integrated acceptance ACCEPTED（579 explicit tests passed） | 依 W4.10a canonical owner matrix、B/C focus/input contracts、A1 DisplayMapping transaction、F resource/continuity；A-grade host boundary unchanged | R-GOV-001（必讀）；R-UX-002、R-UX-004、R-UX-005、R-UX-006（必讀：workspace/focus/input/accessibility） |
+| W4.12 | Accessibility semantic tree/navigation/assistive API | ACCEPTED — bounded in-process software reference (A0–A7.2); A3.2 and platform integrations remain BLOCKED/GATED | A2–A7.1 explicit acceptance evidence; no production OS accessibility, Privacy/Consent, dynamic content, Audio/Input/platform/WCAG or hardware claim; see `docs/ACCESSIBILITY_READINESS_AND_GAPS.md` | R-GOV-001（必讀）；R-UX-005、R-UX-006（必讀：input target 與 semantic/accessibility boundary） |
+| W4.13 | Input normalized events/device identity/replay | ACCEPTED — A3.3.1 matrix complete; F-01–F-04 ACCEPTED within bounded in-process synthetic Input/Scene/Router boundary; 244 selected re-integration tests across eight explicit files passed; production OS/device/driver/kernel/hardware remains gated | SeatInputStateOwner/InteractionSceneOwner/Adapter/Router bounded software references; no hardware access | R-GOV-001（必讀）；R-UX-005（必讀：InteractionScene/Input Routing） |
+| W4.14 | Audio engine/format/clock/buffer/mixer/device-loss | ACCEPTED — A1 bounded in-process deterministic mock stream/format/clock/buffer/device-loss engine; 29 selected Audio/Presentation tests passed | 完成 bounded fake stream/clock/latency/recovery contract；不代表真實音訊裝置或 driver 支援 | R-GOV-001（必讀）；R-UX-006（條件式：accessibility/audio feedback） |
+| W4.15 | compositor/display backend integration | A0 STATIC REVIEW; A1/A2 CONTRACT + READINESS; A2.6 ACCEPTED — bounded in-process CPU single-window SoftwareCompositor; A3.0/A3.2/A3.4/A3.5/A3.6 STATIC REVIEWS and A3.7 FRAME AUTHORITY DESIGN ACCEPTED; A3.8 IMPLEMENTATION READINESS STATIC REVIEW ACCEPTED — NOT READY; A3.9 NEUTRAL OWNER MUTATION GATE PROTOCOL ACCEPTED (docs-only); A3.10 IMPLEMENTATION READINESS STATIC REVIEW ACCEPTED — NOT READY; A3.11 NEUTRAL OWNER MUTATION GATE STANDALONE IMPLEMENTATION ACCEPTED (26 selected tests); A3.12 SOFTWARE COMPOSITOR CRITICAL-SECTION STATIC REVIEW ACCEPTED — NOT READY; A3.12.1 SHORT-GATE TRANSACTION CONTRACT ACCEPTED (docs-only); A3.12.2 SHORT-GATE IMPLEMENTATION READINESS STATIC REVIEW ACCEPTED — NOT READY; A3.1 CONTRACT DESIGN and A3.3 NORMATIVE CLOSURE ACCEPTED | A2.6 remains 190 selected tests and single-window CPU only. A3.4: lifecycle AppInstanceRef source exists, but frame publication/Presentation/asset identity remains NOT READY. A3.5: no Runtime Shell visual catalog/order producer; InteractionSurfaceCatalogSnapshot is input-only/test-produced; SystemRail/Tray/recovery/security visual models and critical manifest absent; existing app fallback geometry violates Shell ownership. A3.6: image asset bytes/leases are bounded locally but namespace remains application_id-based; glyph prepared masks lack exact shaped-run/font/frame binding and provider lifecycle; aggregate resource admission absent. A3.7 cuts the frame-identity cycle with lifecycle-issued capability → one FramePublicationAuthority → immutable envelope consumers; A3.8 found the shared Gate/revocation protocol not implementation-ready due to a mandatory-revocation versus finite-admission liveness conflict: GraphApplicationSupervisor has no Gate/capability, and finite compositor Gate BUSY semantics can block mandatory STOPPING/FAILED/close_all revocation. A3.9 closed the protocol with neutral OwnerMutationGate ordinary/mandatory lanes, lifecycle transition table and shutdown semantics. A3.10 confirmed runtime/owner_mutation.py is absent; GraphApplicationSupervisor has no Gate/capability state; close_all remains sequential rather than one owner-wide revocation transaction; and A2.6 SoftwareCompositor holds its Gate across rasterization. Mandatory unique-intent capacity is derivable as 32 active sources + one close_all barrier (=33) only with per-instance duplicate-intent coalescing. A3.11 added only runtime/owner_mutation.py, compatibility re-export runtime/composition_freshness.py, tests/test_owner_mutation.py and compatibility regression update tests/test_composition_freshness.py; tests/test_compositor_domain.py and tests/test_software_compositor.py were selected compatibility regressions. 26 selected tests passed; no Graph/Frame/Compositor wiring. Shell coordinate-space snapshot remains a neutral independent input. A3.12 static review found compose() holds Gate through rasterization; Shell policy changes are not exposed in a freshness token; after splitting Gate, one-candidate reservation, complete owner revision vector and aggregate LKG/candidate/scratch budget are required. A3.12.1 normatively defines two short Gate sections, immutable compute outside locks, exact owner vector, Shell policy token, Presentation SystemShellSurface generation, exact-once retirement, aggregate pre-allocation admission and A3.12.2 falsifiable matrix; docs-only, no Runtime/test changes. A3.12.2 found a Phase-1 lock-order contradiction (compositor lock held while owner snapshots are read), missing Shell current-policy freshness snapshot, Presentation set_policy/set_system_message generation omissions, untracked externally retained PixelSurface outputs, no aggregate compositor budget profile, and no typed Shell critical security/recovery authority/failsafe. Existing raster limits are per-render only. No Runtime/test allowlist; A2.6 remains unchanged. No Runtime/test changes or tests in A3.12. No multi-surface or asset/glyph Runtime/test allowlist. Evidence: records/W4_15_A3_4_APP_INSTANCE_FRAME_IDENTITY_STATIC_SCOPE_REVIEW_2026-12-08.md, records/W4_15_A3_5_SHELL_VISUAL_CATALOG_SYSTEM_VISUAL_AUTHORITY_STATIC_SCOPE_REVIEW_2026-12-08.md, records/W4_15_A3_6_FRAME_BOUND_ASSET_GLYPH_RESOURCE_READINESS_STATIC_REVIEW_2026-12-08.md and records/W4_15_A3_7_APP_INSTANCE_FRAME_PUBLICATION_AUTHORITY_DESIGN_2026-12-08.md, records/W4_15_A3_9_NEUTRAL_OWNER_MUTATION_GATE_PROTOCOL_CLOSURE_2026-12-08.md and records/W4_15_A3_10_FRAME_PUBLICATION_AUTHORITY_IMPLEMENTATION_READINESS_REVIEW_2026-12-08.md | R-GOV-001（必讀）；R-UX-002／R-UX-005／R-UX-006 沿用 A3.5/A3.3 Shell/input/accessibility 約束；A3.12.1 不觸發 R-APP-001 |
+| W4.16 | Audio/Input real device backend | NOT STARTED / GATED | 真實裝置存取不在日用主機 | R-GOV-001（必讀）；R-HW-001、R-UX-005、R-UX-006（必讀：driver dossier + software Input/Audio contracts） |
+| W4.17 | Art Direction / UI component-state art / Motion & Sound Direction / Asset Pipeline / Theme Packs / Localization | SPECIFIED / NOT STARTED | 依 W4.9–W4.14 契約；專項計畫 `plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md`；概念圖僅 CONCEPT_ONLY，不得直接成為正式資產 | R-GOV-001（必讀）；R-AI-004、R-UX-002、R-UX-003、R-UX-006、R-UX-007（必讀：Creative/Spatial/Art direction） |
+| W4.18 | Human Graph Text Workbench：Reading/Outline/Graph/Compare/Provenance、文字編輯、分支與 AI ChangeSet review | SPECIFIED / PROPOSAL | 依 W4.9 text shaping、W4.10 Theme、W4.12 Accessibility；可先以固定 fixtures 設計／原型，不改變全域 NEXT | R-GOV-001（必讀）；R-UX-001、R-UX-003、R-AI-001、R-AI-002（必讀：Graph Text/Conversation/AI/IDE） |
+| W4.19 | Ratio-Native Drawing & Geometry Workbench：比例原生畫布、精確有理數座標、點線面／多邊形／圓橢圓／路徑／約束、每筆可編輯 StrokeObject、物件中心式構成（唯一 ownership、Group、跨群組 Display Order、Visibility/Isolation、Effect Association、Collections；Layer 為可選 Composition Scope）、per-stroke/per-group/per-scope 非破壞性 modifier、AI 結構＋像素雙重檢視、RenderTarget 映射、向量與點陣混合文件、系統 UI 語意元件與比例視覺資產分離及 code→asset→editor→UI→editor round-trip、Native Resource Package／PackageRef 直接調用與傳統路徑 bootstrap／相容 fallback | DESIGN PROPOSAL v0.7（W4.19.0–W4.19.10 專項計畫已建立；未實作；新增 W4.19.9a 系統 UI 比例視覺資產閉環與 Native Resource Package／PackageRef 雙軌資源入口、設計版本與相容性分軸、單資產 revision／參數覆寫分離、完整桌面外觀 profiles，以及 Traditional Bootstrap → Package Resolver → atomic post-boot resource switch 的雙階段啟動／回退生命週期） | 畫布長寬比、幾何比例、顯示輸出映射三者嚴格分離；每筆是具 identity/revision/provenance 的物件；modifier 依 scope/stage/version 可追溯且預設非破壞性；AI 需同時驗證語意結構與 revision-bound raster observation，修改以 ChangeSet 提案；依 W4.8/W4.9 raster/asset、W4.10a logical coordinate、W4.11 WindowManager、W4.12 Accessibility、W4.13 Input；專項計畫 plans/MAINSPACE_RATIO_NATIVE_DRAWING_PLAN.md；不改變目前唯一 NEXT | R-GOV-001（必讀）；R-UX-007、R-AI-004、R-UX-006（必讀：Ratio Drawing/Creative Agent/Presentation） |
 
 
 **W4.13 internal sequence (does not create a second global ordering):** A0 static scope review ACCEPTED (`docs/INPUT_ROUTER_SCOPE.md`); A1 neutral input/1 immutable contract ACCEPTED (`docs/INPUT_EVENT_CONTRACT.md`; 8 focused tests); A2 static owner scope ACCEPTED (`docs/INPUT_ROUTER_A2_OWNER_SCOPE.md`); A2.1 bounded pure in-memory owner ACCEPTED (`docs/INPUT_ROUTER_OWNER_ARCHITECTURE.md`; 28 focused contract/router tests); W6.1-R1 Input generic upstream source/dependency research ACCEPTED (`docs/INPUT_HARDWARE_RESEARCH_R1.md`; versioned source bundle + SHA-256 manifest); A3.0 typed owner-adapter static scope review ACCEPTED (`docs/INPUT_ROUTER_A3_ADAPTER_SCOPE.md`); A3.1 shared-contract gap scope review ACCEPTED (`docs/INPUT_ROUTER_A3_1_SHARED_CONTRACT_SCOPE.md`); A3.1.1 versioned Input/Spatial shared-contract extension ACCEPTED (95 focused contract/snapshot tests; 121 cross-owner regression; input/1 preserved; input/2 typed provenance/resync/seat/decision contracts, generic spatial target/hit-test result, FocusPolicy consumed-WM stamp); A3.2.0 typed owner-adapter scope review ACCEPTED (static only; chose separately versioned input-router-projection/1 sidecar; A2.1 source_revision must use target-owner revision, not decision-authority revision; exact Shell FocusScope ID/generation and generic target kind preserved); A3.2.1 compatibility projection contract ACCEPTED (248 selected regression tests; exact Shell FocusScope/mapping/target-owner revision and v2 evidence sidecar; InputRouter A2.1 unchanged); A3.2.2.0 SeatInputStateOwner scope review ACCEPTED (static/API only; per-device contributions, aggregate baseline/resync, touch-baseline limitation and exact two-file allowlist); A3.2.2.1 SeatInputStateOwner bounded in-process reference ACCEPTED (26 focused owner tests, 123 combined input/router/contracts regression, 121 cross-owner regression; separate test-boundary deviation recorded); A3.2.3.0 InteractionSceneOwner scope review ACCEPTED (static/API only; trusted surface catalog, z-order/occlusion, independent spatial modal policy, DISPLAY_LOGICAL-only first wave; target generation-domain issue found); A3.2.3.1 InteractionSceneOwner synthetic reference ACCEPTED (41 focused; 285 selected regression); A3.2.1.1 target owner/object generation projection correction ACCEPTED (13 focused; 286 selected regression); A3.2.2.2 SeatInputStateOwner fence acknowledgement and A3.2.2.3 DeviceRef/InputStreamRef generation high-water are ACCEPTED; A2.1.1 lossless InputStreamCancellationV2 Router control ACCEPTED (30 focused; 311 selected regression); A3.2.4.0 adapter readiness review ACCEPTED (static; found SceneOwner preview/commit/rollback gap); A3.2.3.2 InteractionSceneOwner transaction scope ACCEPTED (static); A3.2.3.3 bounded preview/commit implementation ACCEPTED (45 focused; 270 selected regressions); A3.2.4.1 first-wave synthetic adapters ACCEPTED (8 focused; 335 selected regression) → A3.3.0 integration scope ACCEPTED → A3.3.1 real-owner test matrix COMPLETE (73 integration / 152 focused composition / 488 selected regression; end-to-end interface acceptance BLOCKED) → A3.3.2 interface-boundary design COMPLETE (design only; F-01 identity-domain split, F-02 typed stream-generation inspection, F-03 bounded admission reservation, F-04 head-of-line fence coordinator). A3.3.3.0 F-01 static scope review COMPLETE → A3.3.3.1 F-01 implementation ACCEPTED (190/155/505) → A3.3.3.2 F-02 static scope review COMPLETE → A3.3.3.3 F-02 implementation ACCEPTED (132 direct / 197 six-file / 162 composition tests; F-02 query-only boundary; accidental full-suite test-boundary deviation recorded) → A3.3.3.4 F-03 atomic admission static scope review COMPLETE → A3.3.3.5 F-03 paired SeatInputStateOwner/InputRouter reservation implementation ACCEPTED (bounded in-process synthetic Adapter; 166 explicit four-file tests; seven allowlisted files py_compile and git diff --check passed). Exact implementation/closure record: records/W4_13_A3_3_3_5_F03_ATOMIC_ADMISSION_IMPLEMENTATION_ACCEPTANCE_2026-12-08.md. A3.3.3.6 F-04 head-of-line fence orchestration static scope review COMPLETE → A3.3.3.7 F-04 coordinator implementation ACCEPTED within bounded in-process synthetic boundary (168 F-04 tests + 76 explicit cross-regression tests; 244 selected tests total). Exact closure record: records/W4_13_A3_3_3_7_F04_FENCE_COORDINATOR_IMPLEMENTATION_ACCEPTANCE_2026-12-08.md. A3.3 end-to-end synthetic interface matrix is ACCEPTED; production OS/device/driver/kernel/hardware and cross-process recovery remain gated. W4.13 work package is ACCEPTED within this bounded scope. A3.1.1 does not implement SeatInputStateOwner, InteractionSceneOwner, hit-test algorithm, adapters or Device Broker. R1 did not build/install/load/run drivers or access hardware. Device-specific compatibility and firmware remain in W8. Each implementation slice has a separate allowlist and acceptance record.
 
 ### W5 — Unified AI Mainspace clean-room
 
-| ID | 工作包 | 狀態 | 後續/放行條件 |
-|---|---|---|---|
-| W5.1 | U0 source freeze/module/call/data/lifecycle/resource/security audit | PARTIAL / CURRENT AI NEXT | 逐模組 ledger；未審查項標 UNREVIEWED |
-| W5.2 | U1 State Container contracts/initial implementation | IMPLEMENTED（初版） | 補 revision/snapshot/delta/hash/failure tests |
-| W5.3 | U2 lifecycle/event/task supervisor | NOT STARTED | 依 U1、Graph Supervisor；可取消/關閉/錯誤隔離 |
-| W5.4 | U3 minimal neural core (LIF/SNN) | NOT STARTED | 依 U1/U2；step/reset/time semantics reproducible |
-| W5.5 | U4 learning vs memory causal separation | SPECIFIED / PARTIAL | LearningEvent/MemoryRecord/parameter update contract + causal tests |
-| W5.6 | U5 model/provider adapters | NOT STARTED | capability/resource limits、可撤銷、故障隔離 |
-| W5.7 | U6 graph application packaging | NOT STARTED | 依 W3 Registry/Graph Supervisor |
-| W5.8 | U7 Presentation integration | NOT STARTED | 依 W4 Window/Scene/Input/Audio/Accessibility |
-| W5.9 | U8 integration/controlled validation | BLOCKED by U0–U7 | VM 另行核准 |
-| W5.10 | 原版資料/權重/checkpoint/user memory migration | DEFERRED | 獨立 schema/consent/security review；不得默認匯入 |
-| W5.11 | Unified AI Graph Text adapter：bounded read/write、provenance、partial-read awareness、ChangeSet review policy | SPECIFIED / PROPOSAL | 依 W3.12 contracts、W5.1 U0 與相應 AI lifecycle/capability；外部 Graph Text 不等同模型內部 State Container |
+| ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W5.0 | Personal AI Pairing & Context Continuity：一個 UserProfile ↔ 一個穩定 PersonalAI 身分；跨對話／工作／模型切換的 canonical context root | SPECIFIED（design only；未實作） | W5.2 (U1) State Container、W5.3 (U2) lifecycle、W5.6 (U5) model adapters 與代理／多用戶設計都必須遵循；先確立 pair identity、context authority、model/agent identity separation，不允許以 conversation window 作唯一記憶來源；契約 docs/AI_PERSONAL_PAIRING_AND_CONTEXT_CONTINUITY_CONTRACT.md；外部 AI／產品與 Mainspace 交互設計來源統一由 docs/MAINSPACE_REFERENCE_CATALOG.md 導航 | R-GOV-001（必讀）；R-AI-001、R-AI-002、R-AI-003、R-AI-004、R-UX-003（必讀：Personal Pair 與產品基線） |
+| W5.1 | U0 source freeze/module/call/data/lifecycle/resource/security audit | PARTIAL / CURRENT AI NEXT | 逐模組 ledger；未審查項標 UNREVIEWED | R-GOV-001（必讀）；R-AI-001（必讀：U0 source audit；逐項除錯，不直接複製） |
+| W5.2 | U1 State Container contracts/initial implementation | IMPLEMENTED（初版） | 補 revision/snapshot/delta/hash/failure tests | R-GOV-001（必讀）；R-AI-001（必讀：stateful runtime/memory 隔離反例） |
+| W5.3 | U2 lifecycle/event/task supervisor | NOT STARTED | 依 U1、Graph Supervisor；可取消/關閉/錯誤隔離 | R-GOV-001（必讀）；R-AI-001、R-AI-002（必讀：agent/task lifecycle 與 IDE orchestration） |
+| W5.4 | U3 minimal neural core (LIF/SNN) | NOT STARTED | 依 U1/U2；step/reset/time semantics reproducible | R-GOV-001（必讀）；R-AI-001（條件式：neural runtime 與 memory/state 分離） |
+| W5.5 | U4 learning vs memory causal separation | SPECIFIED / PARTIAL | LearningEvent/MemoryRecord/parameter update contract + causal tests | R-GOV-001（必讀）；R-AI-001（必讀：memory ownership/provenance/retention） |
+| W5.6 | U5 model/provider adapters | NOT STARTED | capability/resource limits、可撤銷、故障隔離 | R-GOV-001（必讀）；R-AI-001、R-AI-002、R-AI-003、R-AI-004（必讀：model switch 與應用內 Agent 比較） |
+| W5.7 | U6 graph application packaging | NOT STARTED | 依 W3 Registry/Graph Supervisor | R-GOV-001（必讀）；R-APP-001（必讀：Graph Application packaging/lifecycle） |
+| W5.8 | U7 Presentation integration | NOT STARTED | 依 W4 Window/Scene/Input/Audio/Accessibility | R-GOV-001（必讀）；R-UX-002、R-UX-005、R-UX-006（必讀：Presentation/Input/Accessibility） |
+| W5.9 | U8 integration/controlled validation | BLOCKED by U0–U7 | VM 另行核准 | R-GOV-001（必讀）；依實際整合域回指 R-AI-*、R-UX-*、R-APP-001（必讀） |
+| W5.10 | 原版資料/權重/checkpoint/user memory migration | DEFERRED | 獨立 schema/consent/security review；不得默認匯入 | R-GOV-001（必讀）；R-AI-001（必讀：source ownership/consent/migration gaps） |
+| W5.11 | Unified AI Graph Text adapter：bounded read/write、provenance、partial-read awareness、ChangeSet review policy | SPECIFIED / PROPOSAL | 依 W3.12 contracts、W5.1 U0 與相應 AI lifecycle/capability；外部 Graph Text 不等同模型內部 State Container | R-GOV-001（必讀）；R-UX-001、R-AI-001（必讀：Graph Text vs model State Container） |
 
 ### W6.1-R — Hardware / Driver / Firmware Source Research（跨波次背景研究）
 
@@ -229,54 +252,54 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 
 ### W6 — Translation / Compatibility / Device Backend
 
-| ID | 工作包 | 狀態 | 後續/放行條件 |
-|---|---|---|---|
-| W6.1 | T0 static implementation/support matrix audit | T0 ACCEPTED（限定範圍）；W6.1-R1 Input ACCEPTED，R2–R8 PLANNED | 原 T0 僅為 repo 靜態盤點；W6.1-R 分批搜尋、下載、查閱官方規格／上游 driver／firmware／依賴並建立版本/hash/license/provenance dossier；研究可提早並行，禁止安裝、載入、執行或操作硬體 |
-| W6.2 | T1-A Guest/Host ABI/Handle/Buffer/Error/Capability/Trace contract | SPECIFIED Draft 0.1 | 審查未決項；純資料實作 |
-| W6.3 | T1-B pure-data descriptor validation + conformance tests | NOT STARTED / NEXT | 不接真實 Guest、process_vm、seccomp |
-| W6.4 | T1-C Guest memory broker/wire encoding/async semantics | NOT STARTED | 先設計 bounded copy/lease/generation |
-| W6.5 | T2 HLE API inventory + fake services | NOT STARTED | Linux/Win32 分開列版本/語意 |
-| W6.6 | T2 syscall→Gate software translator | NOT STARTED | 先純資料 decode/encode + in-memory Gate fake |
-| W6.7 | T2 semantic/error/handle/thread/time/resource mapping | NOT STARTED | unknown operation fail-closed |
-| W6.8 | T3 external DBT engine evaluation/conformance harness | NOT STARTED | 不先自研通用 DBT |
-| W6.9 | T3 ISA bridge, code cache, relocation, exception/unwind/TLS | NOT STARTED | 依 T1/T2 與成熟引擎評估 |
-| W6.10 | T4 GPU API/command validation/feature capability | NOT STARTED | synthetic command stream first |
-| W6.11 | T4 Audio/Input/Storage adapter schemas | NOT STARTED | 消費 W2/W4 契約 |
-| W6.12 | T5 Device Broker/Backend lifecycle/capability/queue/fence/reset | NOT STARTED | 無任意裝置權限；fake/virtual devices |
-| W6.13 | T5 virtual device integration and replay | NOT STARTED | 先 E0，再經核准 E1 |
-| W6.14 | T6 dedicated hardware bring-up | BLOCKED / NOT AUTHORIZED | 新設備、新核准、風險評估 |
-| W6.15 | T7 Early OS Lifecycle Gate | DEFERRED / FUTURE | boot、核心資源、storage、display/input/audio、app lifecycle 最小閉環 |
+| ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W6.1 | T0 static implementation/support matrix audit | T0 ACCEPTED（限定範圍）；W6.1-R1 Input ACCEPTED，R2–R8 PLANNED | 原 T0 僅為 repo 靜態盤點；W6.1-R 分批搜尋、下載、查閱官方規格／上游 driver／firmware／依賴並建立版本/hash/license/provenance dossier；研究可提早並行，禁止安裝、載入、執行或操作硬體 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.2 | T1-A Guest/Host ABI/Handle/Buffer/Error/Capability/Trace contract | SPECIFIED Draft 0.1 | 審查未決項；純資料實作 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.3 | T1-B pure-data descriptor validation + conformance tests | NOT STARTED / NEXT | 不接真實 Guest、process_vm、seccomp | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.4 | T1-C Guest memory broker/wire encoding/async semantics | NOT STARTED | 先設計 bounded copy/lease/generation | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.5 | T2 HLE API inventory + fake services | NOT STARTED | Linux/Win32 分開列版本/語意 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.6 | T2 syscall→Gate software translator | NOT STARTED | 先純資料 decode/encode + in-memory Gate fake | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.7 | T2 semantic/error/handle/thread/time/resource mapping | NOT STARTED | unknown operation fail-closed | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.8 | T3 external DBT engine evaluation/conformance harness | NOT STARTED | 不先自研通用 DBT | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.9 | T3 ISA bridge, code cache, relocation, exception/unwind/TLS | NOT STARTED | 依 T1/T2 與成熟引擎評估 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.10 | T4 GPU API/command validation/feature capability | NOT STARTED | synthetic command stream first | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.11 | T4 Audio/Input/Storage adapter schemas | NOT STARTED | 消費 W2/W4 契約 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.12 | T5 Device Broker/Backend lifecycle/capability/queue/fence/reset | NOT STARTED | 無任意裝置權限；fake/virtual devices | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.13 | T5 virtual device integration and replay | NOT STARTED | 先 E0，再經核准 E1 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.14 | T6 dedicated hardware bring-up | BLOCKED / NOT AUTHORIZED | 新設備、新核准、風險評估 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.15 | T7 Early OS Lifecycle Gate | DEFERRED / FUTURE | boot、核心資源、storage、display/input/audio、app lifecycle 最小閉環 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
 
 ### W7 — 系統整合、驗收與發布
 
-| ID | 工作包 | 狀態 | 放行條件 |
-|---|---|---|---|
-| W7.1 | 全域 API/schema compatibility matrix | NOT STARTED | 所有公開契約有版本與消費者 |
-| W7.2 | 整合故障注入/取消/重試/回滾/資源耗盡 | PARTIAL（各子系統局部測試） | 跨子系統 deterministic test |
-| W7.3 | E0 全軟體整合 | NOT STARTED | 只用 mock/synthetic/in-memory |
-| W7.4 | E1 disposable VM integration plan | SPECIFIED / approval required | VM profile、資源上限、映像與 teardown |
-| W7.5 | E1 kernel/guest integration | BLOCKED / approval required | 單獨明確核准；無 passthrough |
-| W7.6 | 效能/延遲/記憶體/IO 基線 | NOT STARTED | 先明確 workload、環境、測量方法 |
-| W7.7 | Release audit: license/third-party/assets/secrets/history/tests | BLOCKED | 所有 release blockers 關閉 |
-| W7.8 | Design Preview release acceptance | NOT STARTED | 文件/程式/測試/限制一致 |
-| W7.9 | Application compatibility corpus: install/run/functional/failure/update/uninstall matrix across NATIVE/ADAPTED/TRANSLATED/VM-GUEST paths | PLANNED / BLOCKED by W3.5–W3.7 and relevant W4/W6 gates | 分類選取應用與版本；逐項記錄 API/ABI/ISA/backend、安裝與功能測試、權限/資源/復原；不得在日用主機盲目批量安裝執行；VM 另行核准 |
+| ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W7.1 | 全域 API/schema compatibility matrix | NOT STARTED | 所有公開契約有版本與消費者 | R-GOV-001（必讀）；R-APP-001（必讀：API/identity/Registry） |
+| W7.2 | 整合故障注入/取消/重試/回滾/資源耗盡 | PARTIAL（各子系統局部測試） | 跨子系統 deterministic test | R-GOV-001（必讀）；依注入 owner 回指相應 R-*（必讀：失敗模式/循環檢查） |
+| W7.3 | E0 全軟體整合 | NOT STARTED | 只用 mock/synthetic/in-memory | R-GOV-001（必讀）；依 E0 實際整合域回指 W1–W6 的 R-*（必讀） |
+| W7.4 | E1 disposable VM integration plan | SPECIFIED / approval required | VM profile、資源上限、映像與 teardown | R-GOV-001（必讀）；R-GOV-001、R-HW-001（必讀：VM safety + device provenance） |
+| W7.5 | E1 kernel/guest integration | BLOCKED / approval required | 單獨明確核准；無 passthrough | R-GOV-001（必讀）；R-GOV-001、R-HW-001（必讀；仍需獨立明確核准） |
+| W7.6 | 效能/延遲/記憶體/IO 基線 | NOT STARTED | 先明確 workload、環境、測量方法 | R-GOV-001（必讀）；R-GOV-001（必讀：可重現 workload/measurement） |
+| W7.7 | Release audit: license/third-party/assets/secrets/history/tests | BLOCKED | 所有 release blockers 關閉 | R-GOV-001（必讀）；R-GOV-001（必讀：license/supply-chain/release audit） |
+| W7.8 | Design Preview release acceptance | NOT STARTED | 文件/程式/測試/限制一致 | R-GOV-001（必讀）；依 Design Preview 涵蓋應用回指 R-UX-*、R-AI-*、R-APP-001（必讀） |
+| W7.9 | Application compatibility corpus: install/run/functional/failure/update/uninstall matrix across NATIVE/ADAPTED/TRANSLATED/VM-GUEST paths | PLANNED / BLOCKED by W3.5–W3.7 and relevant W4/W6 gates | 分類選取應用與版本；逐項記錄 API/ABI/ISA/backend、安裝與功能測試、權限/資源/復原；不得在日用主機盲目批量安裝執行；VM 另行核准 | R-GOV-001（必讀）；R-APP-001、R-AI-002、R-AI-003、R-AI-004、R-HW-001（必讀：compatibility corpus） |
 
 ### W8 — 專用硬體與 Early OS
 
-| ID | 工作包 | 狀態 | 放行條件 |
-|---|---|---|---|
-| W8.1 | 專用實驗設備規格、回復方案與風險評估 | NOT STARTED | 獨立設備，不是日用主機 |
-| W8.2 | Boot/firmware/driver/device lifecycle 最小路徑 | BLOCKED by W8.1 approval | 每個裝置獨立核准與回復策略 |
-| W8.3 | Storage device backend / durability / recovery | BLOCKED | 不碰使用者日用資料 |
-| W8.4 | Display/compositor/input/audio hardware backend | BLOCKED | OS critical 與 presentation continuity 先驗收 |
-| W8.5 | CPU/memory/resource manager hardware integration | BLOCKED | 資源保留、壓力恢復與故障降級 |
-| W8.6 | Early OS lifecycle acceptance | DEFERRED | 真實設備可啟動、管理資源、顯示自持、執行受控應用、可恢復/回滾 |
+| ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
+|---|---|---|---|---|
+| W8.1 | 專用實驗設備規格、回復方案與風險評估 | NOT STARTED | 獨立設備，不是日用主機 | R-GOV-001（必讀）；R-HW-001（必讀：device dossier/driver/firmware dependencies） |
+| W8.2 | Boot/firmware/driver/device lifecycle 最小路徑 | BLOCKED by W8.1 approval | 每個裝置獨立核准與回復策略 | R-GOV-001（必讀）；R-HW-001（必讀：device dossier/driver/firmware dependencies） |
+| W8.3 | Storage device backend / durability / recovery | BLOCKED | 不碰使用者日用資料 | R-GOV-001（必讀）；R-HW-001（必讀：device dossier/driver/firmware dependencies） |
+| W8.4 | Display/compositor/input/audio hardware backend | BLOCKED | OS critical 與 presentation continuity 先驗收 | R-GOV-001（必讀）；R-HW-001（必讀：device dossier/driver/firmware dependencies）；R-UX-002、R-UX-005、R-UX-006（必讀：display/input/accessibility software contracts） |
+| W8.5 | CPU/memory/resource manager hardware integration | BLOCKED | 資源保留、壓力恢復與故障降級 | R-GOV-001（必讀）；R-HW-001（必讀：device dossier/driver/firmware dependencies） |
+| W8.6 | Early OS lifecycle acceptance | DEFERRED | 真實設備可啟動、管理資源、顯示自持、執行受控應用、可恢復/回滾 | R-GOV-001（必讀）；R-HW-001（必讀：device dossier/driver/firmware dependencies） |
 
 ---
 
 ## 4. 現在真正的下一步（全專案只允許一個主工作包）
 
-**NEXT CANDIDATE = W4.15-A2.4 — cross-owner compositor freshness/serialization protocol design (PROPOSED; documentation/static owner review only; pending authorization).** A2.2 confirmed that Shell projection tuple order is WindowRef identity sort rather than visual render order, the SceneFrame→window→display coordinate chain was incomplete, and current owner re-reads cannot guarantee freshness through publication. A2.3 corrected the first slice to exactly one eligible app window (reject zero/multiple), defined an explicit trusted scene extent equal to window geometry with no implicit scaling, and specified scene→window→viewport→rational scale→rotation→raster clipping. The one-window CPU path is a useful geometry/raster/LKG vertical slice, but authoritative Software Output LKG publication remains blocked: WindowManager, ShellCompositionCoordinator, DisplayMappingProvider and PresentationSupervisor do not share an enforceable capture-to-publish freshness gate. A2.3 issues no Runtime/test allowlist. A2.4 must inventory all relevant mutation paths, define an enforceable gate owner and global lock order, prove writer participation, and specify bounded acquisition/backpressure plus concurrency/deadlock/exception-release tests. Full evidence: records/W4_15_A2_3_COMPOSITOR_FIRST_SLICE_SCOPE_CORRECTION_2026-12-08.md. No tests, hardware or implementation were performed.
+**NEXT CANDIDATE = W4.15-A3.12.3 — Documentation-only Short-Gate Contract Correction (PROPOSED; docs-only; pending separate authorization).** A3.12.2 static review is ACCEPTED, implementation NOT READY. Evidence: records/W4_15_A3_12_2_SHORT_GATE_COMPOSITOR_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md. Required minimal corrections: (1) phase-1 reserve under compositor lock, release it before owner snapshot capture under Gate, then briefly reacquire to attach vector; (2) use exact immutable current Shell policy value plus its existing owner-specific revisions and accepted composition revision—do not add a duplicate policy_state_revision absent a distinct fact; (3) make both Presentation set_policy and set_system_message advance the existing generation on output-relevant changes; (4) define bounded output leases/exact release because returned SoftwareOutput/PixelSurface references can outlive LKG replacement; (5) make typed Shell critical security/recovery authority and trusted failsafe an explicit prerequisite or fail-closed unavailable boundary; (6) supply a measured aggregate budget profile covering old/leased outputs, candidate, raster bytearray+immutable copy and captured metadata. No Runtime/test allowlist. A2.6 remains accepted unchanged. A3.12.3 corrects the contract only; a later static review must re-evaluate readiness before any separately authorized implementation. References: R-GOV-001 required; R-UX-002/R-UX-005/R-UX-006 inherited; R-APP-001 not triggered. Evidence: records/W4_15_A3_12_2_SHORT_GATE_COMPOSITOR_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md.
 
 W4.10-A0 已完成並 ACCEPTED：對照 Color/Text/Asset/Scene/Rasterizer/Supervisor 契約與空間桌面設計，盤點 semantic token roles、raw visual values、色彩/alpha、typography fallback、motion、accessibility/localization、theme version/provenance，並識別分層使用者入口與文件系統缺口。證據見 `research/THEME_DESIGN_SYSTEM_BOUNDARY_AUDIT_2026-12-06.md`。W4.10-A1 已完成 `docs/THEME_DESIGN_TOKEN_CONTRACT.md` draft 1.0：定義 Theme/token identity/version/type/semantic role、bounded typed values、fallback、AssetManifest/CAS references、compatibility 與 authority boundaries；沒有實作 resolver 或選定最終視覺數值。W4.10-A2 已新增 `runtime/theme.py`：canonical bounded JSON parser、strict schema validation、semantic token value checks、runtime feature compatibility、fallback graph validation，以及 immutable `ResolvedThemeSnapshot`；`tests/test_theme.py` 31 passed。W4.10-A3 新增 `runtime/theme_adapters.py`：Color 透過既有 ColorTransformService 轉成 SceneNode sRGB/straight RGBA8；Typography 透過 exact AssetManifest identity provider 轉成 TextRun；Geometry 僅輸出 logical_px/Rect。顏色／文字／Scene 整合使用 fake shaper 與 in-memory SceneGraph。明確測試集 **117 passed in 0.26s**；py_compile、git diff --check 通過。無 file/CAS/native font/GPU/display/kernel/VM/hardware。A3 驗收見 `records/W4_10_A3_THEME_TOKEN_ADAPTERS_ACCEPTANCE_2026-12-06.md`。W4.10-A4 新增 bounded `state-v1` semantic tokens（focus/selected/pressed/disabled/loading/warning/error/recovery/os-owned-critical），每個狀態要求 label key、非顏色 cue、severity 與 announce policy；新增 `ThemeStateAdapter` 與 deterministic `ThemeMotionAdapter`，Reduced Motion 支援 instant/static/bounded fade，無 animation runtime。七檔明確回歸矩陣 **144 passed in 0.20s**；py_compile、git diff --check 通過。無 input/focus/accessibility runtime、screen reader、WindowManager、GPU/display/hardware。驗收見 `records/W4_10_A4_MOTION_AND_STATE_SEMANTICS_ACCEPTANCE_2026-12-06.md`。W4.10-A5 新增 `runtime/theme_preview.py`，將 resolved color/state/motion tokens 接至 SceneGraph 與 SoftwareRasterizer，提供 bounded deterministic light/dark/high-contrast preview；Reduced Motion 不改變幾何／像素。fake font provider/shaper 驗證 exact identity 與長文字 advance overflow metrics；現有 PresentationSupervisor 驗證 theme-version frame promotion、stale/backpressure 與 LKG 保留。明確十檔純記憶體矩陣 **210 passed in 0.61s**；py_compile、git diff --check 通過。限制：沒有實際 glyph rasterization/wrapping/native assets/theme installation/WCAG 全 UI/WindowManager/GPU/display/hardware。驗收見 `records/W4_10_A5_CPU_THEME_PREVIEW_ACCEPTANCE_2026-12-06.md`。W4.10 A0–A5 與 W4.10a-A/A1/B/C/D/E/F 語意契約已完成；W4.10b 仍 PROPOSAL。下一步 W4.10a-G Test & Acceptance Model。
 
@@ -296,7 +319,7 @@ W4.10-A0 已完成並 ACCEPTED：對照 Color/Text/Asset/Scene/Rasterizer/Superv
 - W1.11-G2 durable authority 在 W2.16 前置條件滿足後重新啟動；須完成 durable lease/WAL/storage-side fencing/participant projection/recovery，才可放行真實 durability 與跨程序共享。
 - W3.5 Graph/Handle/Capability trust binding，再進 loader/process isolation。
 - W4.9 Presentation P6b，接著 Window/Theme/Accessibility/Input/Audio fake stream。
-- W5.1 Unified AI U0 完整來源稽核；U1 補強後依序 U2→U3→U4→U5→U6→U7→U8。
+- W5.0 Personal AI Pairing & Context Continuity is a foundational design contract; W5.1 Unified AI U0 source audit may proceed independently, but U1 State Container and all later lifecycle/model/agent integrations must bind to W5.0 canonical pair/context identities. Then U1→U2→U3→U4→U5→U6→U7→U8.
 - W6.3 T1-B 純資料實作，再依序 T1-C→T2→T3→T4→T5。
 - W7 全域整合與 release audit。
 - W8 只有在全前置條件與新核准成立後才開始。
@@ -308,7 +331,7 @@ W4.10-A0 已完成並 ACCEPTED：對照 Color/Text/Asset/Scene/Rasterizer/Superv
 以下文件仍保留原內容，但權限改為本表指定用途；狀態與順序以本主計畫為準。
 
 | 現有文件 | 主計畫接管的工作包 | 文件今後用途 |
-|---|---|---|
+|---|---|-----|
 | HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md | W0.1–W0.2、W7.4–W7.5、W8 | A 級政策細節、E0–E3 分級與安全驗收；M0 仍未完成 |
 | IMPLEMENTATION_DEPENDENCY_MAP.md | W0.3、所有波次依賴 | 六類依賴的證據地圖；不得自行排程 |
 | MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md | W1.1、W1.11–W1.13 | B0–B7 拆分細節；未放行前不做 broad extraction |
@@ -532,7 +555,11 @@ W4.10-A0 已完成並 ACCEPTED：對照 Color/Text/Asset/Scene/Rasterizer/Superv
 | records/W4_10A_C_COMPONENT_CONTRACTS_ACCEPTANCE_2026-12-06.md | W4.10a-C | Component Contracts acceptance、兩項 owner ambiguity resolution、OPEN 項目與安全界線 |
 | plans/MAINSPACE_GRAPH_TEXT_PLAN.md | W3.12、W4.18、W5.11 | Graph Text schema/runtime、Human Workbench 與 Unified AI adapter 的分期與驗收；不自行宣告 NEXT |
 | docs/PRODUCT_COMPETITIVENESS_AND_ECOSYSTEM_SURVIVAL_MODEL.md | 產品策略／競爭假設 | 比較應用內 AI Agent（IDE／Office／創意工具）、外部 AI + VM 與 Mainspace 原生路徑；定義增量價值、生存／生態假設及可證偽指標；不改全域 NEXT |
-| docs/COMPOSITOR_INTEGRATION_CONTRACT.md | W4.15-A1–A2.3 | Backend-neutral compositor 契約；A2.3 已收斂為單視窗座標／Raster 切片，跨 Owner freshness gate 未建立，實作仍 blocked；backend completion/recovery 與硬體均 deferred |
+| docs/COMPOSITOR_INTEGRATION_CONTRACT.md | W4.15-A1–A2.6 | Backend-neutral compositor 契約；A2.6 已實作並接受單視窗 CPU SoftwareCompositor；多視窗、system surfaces、asset/text 與 backend completion/recovery、硬體均 deferred |
+| docs/COMPOSITOR_CROSS_OWNER_FRESHNESS_PROTOCOL.md | W4.15-A2.4–A2.6 | 四個 compositor input owner 的 mutation inventory、Gate API、鎖順序、Presentation reservation/callback protocol 與 bounded failure；A2.6 已於限定軟體範圍實作並接受 |
+| records/W4_15_A2_5_COMPOSITOR_FRESHNESS_IMPLEMENTATION_READINESS_REVIEW_2026-12-08.md | W4.15-A2.5 | 實作 readiness 結論、四 Owner mutation audit、Gate API、Presentation reservation、精確 Runtime/test 白名單與驗收矩陣 |
+| records/W4_15_A2_6_COMPOSITION_FRESHNESS_AND_SOFTWARE_COMPOSITOR_ACCEPTANCE_2026-12-08.md | W4.15-A2.6 | Shared Gate、Presentation callback/lease lifecycle、AssetAsync serialization、single-window CPU SoftwareCompositor 的精確 allowlist、190 項 selected tests、限制與後續缺口 |
+| records/W4_15_A3_0_MULTI_WINDOW_SYSTEM_SURFACE_STATIC_SCOPE_REVIEW_2026-12-08.md | W4.15-A3.0 | AppInstanceRef/frame identity、visual stack authority、system surfaces、asset/glyph lifetime、Accessibility/InteractionScene revision binding 靜態審查；無 Runtime/test allowlist |
 | docs/STATE_CONTRACT_EXTRACTION_SCOPE.md | 未排程候選 STATE-CONTRACT-A0 | 跨域 owner／identity／generation／revision／sequence／fence／provenance 靜態盤點範圍；PROPOSAL only，不授權 Runtime 遷移 |
 | docs/SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md | W0.1、W4.2–W4.6 | OS/Presentation/App 優先權不變式 |
 | docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md | W2.7–W2.16 | Storage Fabric 架構規格 |
@@ -564,7 +591,7 @@ W4.10-A0 已完成並 ACCEPTED：對照 Color/Text/Asset/Scene/Rasterizer/Superv
 design/13-roadmap.md 保留原始產品方向，但它不是目前實作順序。對照如下：
 
 | 原始設計階段 | 現在由哪些工作包承接 | 必要修正 |
-|---|---|---|
+|---|---|-----|
 | Phase 0 打樁/契約/顯示骨架 | W0、W1、W3、W4 | 不可把 Linux kernel config、真實 KVM 或硬體自檢當日用主機首階段 |
 | Phase 1 FS/Mem/Gate/Sticky | W1、W2 | 先完成 ownership、quota、backend 與安全邊界 |
 | Phase 2 資源自治/儲存/記憶體 | W1、W2、W4 | 以 synthetic/in-memory 驗證，再逐步整合 |
@@ -586,7 +613,7 @@ design/13-roadmap.md 保留原始產品方向，但它不是目前實作順序�
 每一卷都已映射到主工作包，避免只追蹤新建立的專項計畫而漏掉原始 OS 設計：
 
 | 設計卷 | 主計畫承接位置 | 追蹤重點 |
-|---|---|---|
+|---|---|-----|
 | 01 Principles | 全域限制 1.2–1.3、W0–W8 | 不變式、使用者體驗與安全優先權 |
 | 02 Layers | W3、W6、W8 | L1–L5 邊界、VM/guest 與硬體層級 |
 | 03 Mainspace | W1、W3 | Object/Handle/Job/namespace、主空間執行語意 |
@@ -694,7 +721,7 @@ A3.3.1 remains **IN PROGRESS** (test-only allowlist: `tests/test_input_pipeline_
 Tests 65–67 extend middle-prefix failure recovery to a three-DeviceRef, mixed-modality SeatRef replacement (two POINTER streams and one TOUCH stream), covering Router cancellation acknowledgement BACKPRESSURE, cancellation submission BACKPRESSURE, and upstream SeatInputStateOwner prefix acknowledgement BACKPRESSURE after downstream reconciliation. In each case the final POINTER fence remains unread; exact middle-fence replay, unread-tail acknowledgement rejection/cursor-jump protection, retry of only the failed operation, and ordered final-prefix reclamation are verified. The upstream-ack case also confirms downstream replay is idempotent (DUPLICATE) without SceneOwner revision or Router-stat changes. Test 68 adds head-fence Router cancellation-submission BACKPRESSURE before any prefix is reclaimed. Tests 69–70 add head-fence Router cancellation-acknowledgement and upstream prefix-acknowledgement BACKPRESSURE, each with two later facts pending. Tests 71–73 add the corresponding three failure points at the tail after the first two prefixes have been reclaimed. The complete three-device mixed-modality matrix now exercises head, middle and tail positions. The owner-level delivered-prefix versus orchestration-order boundary is explicitly documented: later delivered fences are technically acknowledgeable by the owner, so orchestration must prevent premature acknowledgement. Latest verification: **73 integration / 152 focused composition / 488 selected regression tests passed**; py_compile and git diff --check passed. No runtime/shared-contract changes; no commit/push. A3.3.1 remains IN PROGRESS.
 
 
-## 2026-12-07 — W4.13-A3.3.1 phase closure audit
+## 2026-12-07 — W4.13-A3.3.1 phase closure audi
 
 The test-only real-owner integration matrix is complete at bounded in-process maturity: **73 integration / 152 focused composition / 488 selected regression tests passed**; targeted py_compile and git diff --check passed. Tests 65–73 complete the three-DeviceRef POINTER/POINTER/TOUCH SeatRef replacement matrix across head, middle and tail positions for Router cancellation submission BACKPRESSURE, Router cancellation acknowledgement BACKPRESSURE, and upstream SeatInputStateOwner prefix-acknowledgement BACKPRESSURE.
 
@@ -725,6 +752,24 @@ F-02 is ACCEPTED within the bounded in-process synthetic Adapter boundary. Added
 
 Static review confirms four deterministic TOCTOU injections: SeatRef, DeviceRef, ProviderRef and InputStreamRef generation changes can occur after Adapter receipt validation and before Router admission. F-02 inspection remains read-only. A SeatInputStateOwner-only reservation is insufficient because InputRouter independently owns provider/device registration, event sequence/replay, stream high-water, queue and capture state. Proposed F-03 therefore uses paired bounded reservations acquired in fixed order (SeatInputStateOwner then InputRouter), coordinated by SyntheticInputAdapter and retained through Scene commit or exact cancellation compensation; Scene's own exact revision validation remains authoritative. Proposed implementation allowlist: `runtime/seat_input_state.py`, `runtime/input_router.py`, `runtime/input_adapters.py`, and `tests/test_seat_input_state.py`, `tests/test_input_router.py`, `tests/test_input_adapters.py`, `tests/test_input_pipeline_integration.py`. Full protocol, mutation conflict matrix, acceptance and exclusions: `records/W4_13_A3_3_3_4_F03_ATOMIC_ADMISSION_STATIC_SCOPE_REVIEW_2026-12-08.md`. **Implementation is NOT AUTHORIZED.** F-04 remains separate; A3.3 end-to-end acceptance remains BLOCKED.
 
+
+## 2026-12-08 — W4.15-A2.6 bounded compositor implementation acceptance
+
+W4.15-A2.6 **ACCEPTED within bounded in-process CPU software reference scope**. Implemented CompositionFreshnessGate and exact injection into WindowManagerService, ShellCompositionCoordinator, DisplayMappingProvider and PresentationSupervisor; Presentation local RLock plus two-phase per-app begin/poll reservations and callback/lease release outside Gate/owner locks; independent AssetAsyncCoordinator lock; non-canonical CompositorDomain; and single-window SoftwareCompositor with explicit scene extent, mapping transform, safe/window/target/command clipping, CPU PixelSurface and one Software Output LKG. Verification: **190 selected tests passed across eight explicitly enumerated test files**; exact eight Runtime/eight test files py_compile; git diff --check passed. No full pytest, tests/l5, VM, hardware, display backend or physical device. Known limitations: application_id-only frame join (not exact AppInstanceRef), multi-window visual order, system surfaces, assets/text, Accessibility/InteractionScene same-revision binding, cross-process recovery and physical backend remain deferred. Full evidence: records/W4_15_A2_6_COMPOSITION_FRESHNESS_AND_SOFTWARE_COMPOSITOR_ACCEPTANCE_2026-12-08.md.
+
+後續範圍提案（與第 4 節唯一 NEXT 相同）：W4.15-A3.0 先靜態處理 exact app-instance/frame identity、trusted visual stack order、system surface geometry/order/accessibility/input relationship、asset/glyph lease atomicity 與 Accessibility/InteractionScene revision binding；未核准前不實作更廣的 compositor。
+
+## 2026-12-08 — W4.15-A3.1 cross-domain binding contract design
+
+W4.15-A3.1 **ACCEPTED — documentation-only**. Defined exact AppInstanceRef + per-instance frame source revision, optional exact WindowRef association, Shell-owned VisualSurfaceCatalogSnapshot with total order, first-class system/recovery/security surfaces, frame-bound prepared image/glyph resource bundle and separate resource/output leases, reservation/prepare/revalidation protocol, CompositionBundle revision vector, and distinct InteractionScene/SemanticTree projections with privacy boundary. No Runtime/test allowlist; no tests or py_compile. Full design: docs/COMPOSITOR_CROSS_DOMAIN_BINDING_CONTRACT.md; acceptance: records/W4_15_A3_1_CROSS_DOMAIN_BINDING_CONTRACT_DESIGN_2026-12-08.md.
+
+Historical follow-up proposal at the time of the A3.1 acceptance: W4.15-A3.2 — Cross-Domain Composition Implementation Readiness Static Review. It remains subject to the single active NEXT in Section 4 and separate authorization.
+
+## 2026-12-08 — W4.15-A3.0 multi-window/system-surface static scope review
+
+W4.15-A3.0 **ACCEPTED — static source/contract review only**. Exact source identity, visual stack authority, system surface rendering, prepared asset/glyph lifetime and Accessibility/InteractionScene revision coherence were inspected. Confirmed: WindowProjection carries AppInstanceRef but PresentationSupervisor remains keyed by application_id and SceneFrame has no instance identity; Shell projections are identity-sorted; InteractionScene stack_order is for hit testing and no production Shell catalog producer exists; Presentation system/fallback surfaces lack a renderable stable identity/content/geometry/order contract; PreparedFrameAssets contains immutable image bytes but lacks a named atomic compositor capture bundle, while glyph masks lack frame-scoped ownership; SemanticTree and InteractionScene have independent revisions and no exact common composition binding. **No Runtime/test allowlist**; no tests or py_compile were run. Full evidence: records/W4_15_A3_0_MULTI_WINDOW_SYSTEM_SURFACE_STATIC_SCOPE_REVIEW_2026-12-08.md.
+
+後續候選提案（與第 4 節唯一 NEXT 相同）：W4.15-A3.1 為文件契約設計，處理 exact app/frame identity、Shell-owned visual surface catalog、InteractionScene projection、system/recovery surfaces、prepared asset/glyph bundle lifetime 與 accessibility revision binding；A3.2 readiness review 必須先於任何實作提案。
 
 ## Candidate document — Cross-domain State Contract Extraction Scope
 

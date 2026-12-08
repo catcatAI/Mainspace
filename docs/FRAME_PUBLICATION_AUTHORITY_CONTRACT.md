@@ -53,6 +53,10 @@ A supervisor instance without the shared Gate may continue to serve legacy lifec
 
 GraphApplicationSupervisor remains responsible for lifecycle state. The frame authority reads the capability state under the shared Gate; it does not subscribe through a callback that would create a reverse dependency.
 
+## 3.1 Capability reservation versus activation
+
+The capability handle is reserved in INACTIVE state with the STARTING lifecycle record; the exact RUNNING finalization activates it. “Issued” means reserving stable identity, not granting publication authority. Failed/cancelled starts never become ACTIVE. See APP_INSTANCE_FRAME_SOURCE_CAPABILITY_AND_GATE_PROTOCOL.md.
+
 ## 4. Frame publication authority
 
 The trusted host passes:

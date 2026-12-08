@@ -17,6 +17,7 @@
 - Motion Direction：轉場、景深、淡入淡出、焦點移交、時間軸進出、取消與 Reduced Motion 替代。
 - Sound Direction：系統提示、操作回饋、環境聲、角色／語音與媒體聲音的層級、音量、節奏及可替代回饋。
 - Asset Pipeline：向量、點陣、字體、材質、模型、動畫、音訊、字幕、替代文字、授權、版本、hash、CAS 與 fallback。
+- **Theme Packs／Resource Packages**：Theme Packs 與 System UI 視覺集合應採用 W4.19 定義的 Native Resource Package／PackageRef 作為共同封裝與直接調用方向，不另造互不相容的第二套資源包目錄。W4.17 定義美術／Theme／本地化資產內容與治理；W4.19 定義比例原生繪圖文件、package entry 與 UI round-trip。兩者共同依賴既有 Graph/CAS/Registry、Asset Pipeline 與 Storage Fabric；傳統路徑保留作 bootstrap、legacy import 與 fallback。
 - Localization：文字擴張、字形覆蓋、字體 fallback、RTL/垂直排版需求、音訊／字幕變體與文化中性檢查。
 
 ## 2. 非目標與硬邊界

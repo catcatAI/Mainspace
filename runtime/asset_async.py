@@ -5,6 +5,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Protocol
+from threading import Lock
+from functools import wraps
 
 from runtime.asset_decode import AssetDecodeService, DecodeLimits, DecodedImage
 from runtime.assets import AssetBudgetExceeded, AssetError, AssetIntegrityError, AssetManifest
@@ -183,8 +185,22 @@ class _AssetJob:
     error_message: str | None = None
 
 
+def _coordinator_locked(method):
+    """Serialize public state access; callbacks must never re-enter this coordinator."""
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 class AssetAsyncCoordinator:
-    """Deterministic cooperative queue with coalesced leases and generation fencing."""
+    """Deterministic cooperative queue with coalesced leases and generation fencing.
+
+    Worker start/step/cancel callbacks execute under the coordinator's non-reentrant
+    lock. Implementations must be bounded and must not call back into this coordinator
+    or into Presentation/owner APIs.
+    """
 
     def __init__(self, worker: AsyncAssetWorker, decoder: AssetDecodeService, *,
                  limits: AssetAsyncLimits | None = None) -> None:
@@ -194,6 +210,7 @@ class AssetAsyncCoordinator:
             raise AssetAsyncError("decoder must be AssetDecodeService")
         if limits is not None and not isinstance(limits, AssetAsyncLimits):
             raise AssetAsyncError("limits must be AssetAsyncLimits")
+        self._lock = Lock()
         self.worker = worker
         self.decoder = decoder
         self.limits = limits or AssetAsyncLimits()
@@ -209,33 +226,41 @@ class AssetAsyncCoordinator:
         self._reserved_decoded_bytes = 0
 
     @property
+    @_coordinator_locked
     def queued_count(self) -> int:
         return len(self._queued)
 
     @property
+    @_coordinator_locked
     def inflight_count(self) -> int:
         return len(self._running)
 
     @property
+    @_coordinator_locked
     def retained_job_count(self) -> int:
         return len(self._jobs_by_id)
 
     @property
+    @_coordinator_locked
     def lease_count(self) -> int:
         return len(self._leases)
 
     @property
+    @_coordinator_locked
     def reserved_encoded_bytes(self) -> int:
         return self._reserved_encoded_bytes
 
     @property
+    @_coordinator_locked
     def reserved_decoded_bytes(self) -> int:
         return self._reserved_decoded_bytes
 
     @property
+    @_coordinator_locked
     def scene_generation_count(self) -> int:
         return len(self._scene_generations)
 
+    @_coordinator_locked
     def submit(self, manifest: AssetManifest, *, scene_id: str,
                scene_generation: int, consumer_id: str) -> AssetRequestHandle:
         self.decoder.validate_manifest(manifest)
@@ -247,7 +272,7 @@ class AssetAsyncCoordinator:
 
         current = self._scene_generations.get(scene_id)
         new_scene_slot = current is None
-        if new_scene_slot and self.scene_generation_count >= self.limits.max_scene_generations:
+        if new_scene_slot and len(self._scene_generations) >= self.limits.max_scene_generations:
             raise AssetAsyncCapacityError("scene generation registry capacity exhausted")
         if current is not None and scene_generation < current:
             raise AssetAsyncStaleError("request scene generation is stale")
@@ -270,7 +295,7 @@ class AssetAsyncCoordinator:
             if new_scene_slot:
                 self._scene_generations[scene_id] = scene_generation
             elif generation_advance:
-                self.advance_scene_generation(scene_id, scene_generation)
+                self._advance_scene_generation(scene_id, scene_generation)
             return handle
 
         active_jobs = sum(
@@ -298,7 +323,7 @@ class AssetAsyncCoordinator:
         if new_scene_slot:
             self._scene_generations[scene_id] = scene_generation
         elif generation_advance:
-            self.advance_scene_generation(scene_id, scene_generation)
+            self._advance_scene_generation(scene_id, scene_generation)
         job_id = self._next_job_id
         self._next_job_id += 1
         job = _AssetJob(job_id, key, manifest, _JobState.QUEUED,
@@ -326,7 +351,11 @@ class AssetAsyncCoordinator:
         return AssetRequestHandle(request_id, key, scene_id, generation,
                                   consumer_id, alt_text)
 
+    @_coordinator_locked
     def advance_scene_generation(self, scene_id: str, generation: int) -> int:
+        return self._advance_scene_generation(scene_id, generation)
+
+    def _advance_scene_generation(self, scene_id: str, generation: int) -> int:
         self._validate_label("scene_id", scene_id)
         if isinstance(generation, bool) or not isinstance(generation, int) or generation < 1:
             raise AssetAsyncError("scene generation must be a positive integer")
@@ -342,9 +371,10 @@ class AssetAsyncCoordinator:
             handle for handle in self._leases.values()
             if handle.scene_id == scene_id and handle.scene_generation < generation
         ]
-        released = sum(1 for handle in stale_handles if self.release(handle))
+        released = sum(1 for handle in stale_handles if self._release(handle))
         return released
 
+    @_coordinator_locked
     def forget_scene(self, scene_id: str) -> bool:
         """Explicitly release a scene-generation slot after all leases are gone."""
         self._validate_label("scene_id", scene_id)
@@ -352,7 +382,11 @@ class AssetAsyncCoordinator:
             raise AssetAsyncError("cannot forget scene while asset leases remain")
         return self._scene_generations.pop(scene_id, None) is not None
 
+    @_coordinator_locked
     def release(self, handle: AssetRequestHandle) -> bool:
+        return self._release(handle)
+
+    def _release(self, handle: AssetRequestHandle) -> bool:
         if not isinstance(handle, AssetRequestHandle):
             raise AssetAsyncError("release requires AssetRequestHandle")
         current = self._leases.get(handle.request_id)
@@ -389,6 +423,7 @@ class AssetAsyncCoordinator:
         self._jobs_by_key.pop(job.key, None)
         self._jobs_by_id.pop(job.job_id, None)
 
+    @_coordinator_locked
     def poll(self, handle: AssetRequestHandle) -> AssetLoadOutcome:
         if not isinstance(handle, AssetRequestHandle):
             raise AssetAsyncError("poll requires AssetRequestHandle")
@@ -437,6 +472,7 @@ class AssetAsyncCoordinator:
             reason[:256], error_code[:64],
         )
 
+    @_coordinator_locked
     def pump(self, budget: ResourceBudget) -> AssetPumpReport:
         if not isinstance(budget, ResourceBudget):
             raise AssetAsyncError("pump requires ResourceBudget")
@@ -530,15 +566,16 @@ class AssetAsyncCoordinator:
         job.error_message = str(message)[:256] or job.error_code
         job.state = _JobState.FAILED
 
+    @_coordinator_locked
     def snapshot(self) -> dict[str, int]:
         return {
-            "queued_jobs": self.queued_count,
-            "inflight_jobs": self.inflight_count,
-            "retained_jobs": self.retained_job_count,
-            "leases": self.lease_count,
-            "reserved_encoded_bytes": self.reserved_encoded_bytes,
-            "reserved_decoded_bytes": self.reserved_decoded_bytes,
-            "scene_generation_slots": self.scene_generation_count,
+            "queued_jobs": len(self._queued),
+            "inflight_jobs": len(self._running),
+            "retained_jobs": len(self._jobs_by_id),
+            "leases": len(self._leases),
+            "reserved_encoded_bytes": self._reserved_encoded_bytes,
+            "reserved_decoded_bytes": self._reserved_decoded_bytes,
+            "scene_generation_slots": len(self._scene_generations),
         }
 
 

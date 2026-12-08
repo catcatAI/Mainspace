@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 from threading import RLock
+from runtime.composition_freshness import freshness_serialized
 
 from runtime.display_mapping import DisplayMappingSnapshot
 from runtime.spatial_contracts import (
@@ -102,11 +103,13 @@ class ShellCompositionCoordinator:
     """Single-display transaction coordinator with bounded replay protection."""
 
     def __init__(self, *, policy: ShellCompositionPolicySnapshot,
-                 limits: ShellCompositionLimits = ShellCompositionLimits()):
+                 limits: ShellCompositionLimits = ShellCompositionLimits(),
+                 freshness_gate=None):
         if not isinstance(policy, ShellCompositionPolicySnapshot):
             raise ShellCompositionError("policy must be a ShellCompositionPolicySnapshot")
         if not isinstance(limits, ShellCompositionLimits):
             raise ShellCompositionError("limits must be ShellCompositionLimits")
+        self._freshness_gate = freshness_gate
         self._policy = policy
         self._limits = limits
         self._composition_revision = 0
@@ -126,6 +129,7 @@ class ShellCompositionCoordinator:
         with self._lock:
             return self._snapshot
 
+    @freshness_serialized
     def update_policy(self, policy: ShellCompositionPolicySnapshot) -> None:
         """Adopt monotonic Shell catalog/policy revisions; owner rotation recreates this owner."""
         if not isinstance(policy, ShellCompositionPolicySnapshot):
@@ -168,6 +172,7 @@ class ShellCompositionCoordinator:
                 policy.surface_catalog_revision, policy.composition_policy_revision,
             )
 
+    @freshness_serialized
     def submit(
         self, transaction: ShellCompositionTransactionRef, *,
         wm_state: WindowManagerState, mapping_snapshot: DisplayMappingSnapshot,

@@ -423,3 +423,35 @@ def test_new_generation_same_asset_keeps_coalesced_job_alive_after_old_lease_fen
     c.pump(budget())
     assert c.poll(new).status is AssetLoadStatus.READY
     assert len(worker.started) == 1
+
+
+def test_worker_callback_serializes_concurrent_submit_and_snapshot_reads():
+    import threading
+    import time
+
+    entered = threading.Event()
+    release_worker = threading.Event()
+    class BlockingWorker(FakeWorker):
+        def step(self, token, budget_bytes):
+            entered.set()
+            assert release_worker.wait(1)
+            return AssetWorkProgress(0)
+
+    c, _ = coordinator(BlockingWorker())
+    submit(c)
+    pump_thread = threading.Thread(target=lambda: c.pump(budget()))
+    pump_thread.start()
+    assert entered.wait(1)
+    submitted = threading.Event()
+    second = manifest("second")
+    submit_thread = threading.Thread(target=lambda: (c.submit(
+        second, scene_id="scene-2", scene_generation=1, consumer_id="consumer"),
+        submitted.set()))
+    submit_thread.start()
+    time.sleep(0.02)
+    assert not submitted.is_set()
+    release_worker.set()
+    pump_thread.join(1)
+    submit_thread.join(1)
+    assert submitted.is_set()
+    assert c.snapshot()["retained_jobs"] == 2

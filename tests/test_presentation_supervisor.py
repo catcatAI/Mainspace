@@ -574,3 +574,135 @@ def test_partial_candidate_admission_rolls_back_its_shared_asset_lease_atomicall
     assert coordinator.lease_count == 1
     assert coordinator.retained_job_count == 1
     assert coordinator.scene_generation_count == 1
+
+
+def test_close_invalidates_inflight_begin_callback_and_late_lease_is_released():
+    from threading import Event, Thread
+
+    item = _asset_manifest("inflight-begin")
+    supervisor, preparer, coordinator = _lease_supervisor((item,))
+    entered, resume = Event(), Event()
+    original_begin = preparer.begin_frame
+
+    def blocked_begin(*args, **kwargs):
+        entered.set()
+        assert resume.wait(2)
+        supervisor.set_system_message("begin callback ran outside Gate")
+        return original_begin(*args, **kwargs)
+
+    preparer.begin_frame = blocked_begin
+    result = []
+    thread = Thread(target=lambda: result.append(
+        supervisor.submit_prepared_frame("shell", _asset_frame(item, 1), now=1)))
+    thread.start()
+    assert entered.wait(2)
+    assert supervisor.close_application("shell") is True
+    resume.set()
+    thread.join(2)
+    assert not thread.is_alive()
+    assert result[0].status is SubmitStatus.REJECTED_STALE
+    assert supervisor.pending_prepared_frame("shell") is None
+    assert coordinator.lease_count == 0
+
+
+def test_close_invalidates_inflight_poll_and_late_result_cannot_resurrect_candidate():
+    from threading import Event, Thread
+
+    item = _asset_manifest("inflight-poll")
+    supervisor, preparer, coordinator = _lease_supervisor((item,))
+    supervisor.submit_prepared_frame("shell", _asset_frame(item, 1), now=1)
+    entered, resume = Event(), Event()
+    original_poll = preparer.poll_frame
+
+    def blocked_poll(candidate):
+        entered.set()
+        assert resume.wait(2)
+        supervisor.set_system_message("poll callback ran outside Gate")
+        return original_poll(candidate)
+
+    preparer.poll_frame = blocked_poll
+    thread = Thread(target=supervisor.poll_prepared_frames)
+    thread.start()
+    assert entered.wait(2)
+    assert supervisor.close_application("shell") is True
+    # The poll callback still owns this lease; close invalidates it but must not retire it yet.
+    assert coordinator.lease_count == 1
+    resume.set()
+    thread.join(2)
+    assert not thread.is_alive()
+    assert supervisor.pending_prepared_frame("shell") is None
+    assert supervisor.snapshot().pending_count == 0
+    assert coordinator.lease_count == 0
+
+
+
+def test_failed_new_preparation_restores_previous_pending_frame_and_lease():
+    item = _asset_manifest("rollback-previous")
+    supervisor, preparer, coordinator = _lease_supervisor((item,))
+    first = _asset_frame(item, 1)
+    assert supervisor.submit_prepared_frame("shell", first, now=1).status is SubmitStatus.ACCEPTED
+    preparer.pump(_lease_budget())
+    supervisor.poll_prepared_frames()
+    previous_lease = supervisor.pending_prepared_frame("shell")
+    assert previous_lease is not None and previous_lease.frame.generation == 1
+
+    def fail_begin(*args, **kwargs):
+        raise RuntimeError("synthetic begin failure")
+
+    preparer.begin_frame = fail_begin
+    with pytest.raises(RuntimeError, match="synthetic begin failure"):
+        supervisor.submit_prepared_frame("shell", _asset_frame(item, 2), now=2)
+    assert supervisor.snapshot().pending_count == 1
+    assert supervisor.pending_prepared_frame("shell") is previous_lease
+    assert previous_lease.frame.generation == 1
+    assert coordinator.lease_count == 1
+
+
+
+def test_close_releases_asset_lease_after_gate_and_state_lock_are_released():
+    item = _asset_manifest("release-outside-locks")
+    supervisor, preparer, coordinator = _lease_supervisor((item,))
+    supervisor.submit_prepared_frame("shell", _asset_frame(item, 1), now=1)
+    original_release = preparer.release_frame
+    callback_calls = []
+
+    def reentrant_release(candidate):
+        # Re-entering a Presentation mutation would fail if the shared Gate were held.
+        supervisor.set_system_message("release callback ran outside Gate")
+        callback_calls.append(candidate.frame.generation)
+        return original_release(candidate)
+
+    preparer.release_frame = reentrant_release
+    assert supervisor.close_application("shell") is True
+    assert callback_calls == [1]
+    assert supervisor.snapshot().shell.message == "release callback ran outside Gate"
+    assert coordinator.lease_count == 0
+
+
+def test_static_policy_invalidates_inflight_poll_without_early_lease_release():
+    from threading import Event, Thread
+
+    item = _asset_manifest("policy-inflight-poll")
+    supervisor, preparer, coordinator = _lease_supervisor((item,))
+    supervisor.submit_prepared_frame("shell", _asset_frame(item, 1), now=1)
+    entered, resume = Event(), Event()
+    original_poll = preparer.poll_frame
+
+    def blocked_poll(candidate):
+        entered.set()
+        assert resume.wait(2)
+        return original_poll(candidate)
+
+    preparer.poll_frame = blocked_poll
+    thread = Thread(target=supervisor.poll_prepared_frames)
+    thread.start()
+    assert entered.wait(2)
+    critical = ResourcePriorityArbiter().evaluate(PressureMetrics(memory=0.99), now=1)
+    supervisor.set_policy(critical)
+    assert coordinator.lease_count == 1
+    resume.set()
+    thread.join(2)
+    assert not thread.is_alive()
+    assert coordinator.lease_count == 0
+    assert supervisor.pending_prepared_frame("shell") is None
+    assert supervisor.snapshot().pending_count == 0

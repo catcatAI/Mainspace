@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 import math
 from threading import RLock
+from runtime.composition_freshness import freshness_serialized
 
 from runtime.spatial_contracts import (
     DisplayMappingRef, LogicalRect, SpatialContractError,
@@ -270,13 +271,15 @@ class DisplayMappingProvider:
 
     def __init__(self, *, owner_id: str, trusted_source_owner: str,
                  owner_generation: int = 1, trusted_source_generation: int = 1,
-                 limits: DisplayMappingLimits = DisplayMappingLimits()):
+                 limits: DisplayMappingLimits = DisplayMappingLimits(),
+                 freshness_gate=None):
         _required(owner_id, "DisplayMapping provider owner")
         _required(trusted_source_owner, "trusted DisplayCapabilitySource owner")
         _positive(owner_generation, "provider owner generation")
         _positive(trusted_source_generation, "trusted source generation")
         if not isinstance(limits, DisplayMappingLimits):
             raise DisplayMappingError("limits must be DisplayMappingLimits")
+        self._freshness_gate = freshness_gate
         self._state = DisplayMappingProviderState(
             owner_id, owner_generation, trusted_source_owner, trusted_source_generation,
             0, (), (), (), limits,
@@ -292,6 +295,7 @@ class DisplayMappingProvider:
         with self._lock:
             return self._state.snapshot(display_id)
 
+    @freshness_serialized
     def publish(self, request: DisplayMappingRequestRef,
                 descriptor: DisplayMappingDescriptor) -> DisplayMappingUpdateResult:
         with self._lock:
@@ -332,6 +336,7 @@ class DisplayMappingProvider:
             return self._commit(request, published, "logical mapping published",
                                 DisplayMappingStatus.ACCEPTED, advance_revision=True)
 
+    @freshness_serialized
     def invalidate(self, request: DisplayMappingRequestRef) -> DisplayMappingUpdateResult:
         with self._lock:
             if not isinstance(request, DisplayMappingRequestRef):
@@ -367,6 +372,7 @@ class DisplayMappingProvider:
             return self._commit(request, unavailable, "logical mapping invalidated",
                                 DisplayMappingStatus.ACCEPTED, advance_revision=True)
 
+    @freshness_serialized
     def update_owner_generation(self, *, source_owner: str, generation: int) -> DisplayMappingProviderState:
         with self._lock:
             if source_owner != self._state.owner_id:
@@ -381,6 +387,7 @@ class DisplayMappingProvider:
                                   revision=revision, snapshots=snapshots)
             return self._state
 
+    @freshness_serialized
     def update_trusted_source_generation(self, *, source_owner: str, generation: int) -> DisplayMappingProviderState:
         with self._lock:
             if source_owner != self._state.trusted_source_owner:

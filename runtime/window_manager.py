@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from threading import RLock
+from runtime.composition_freshness import freshness_serialized
 
 from runtime.spatial_contracts import (
     AppInstanceRef, AppRuntimeState, DisplayMappingRef, FocusOutcome,
@@ -61,9 +62,10 @@ class RuntimeUpdateResult:
 class WindowManagerService:
     """Synchronous, in-process façade over accepted immutable reducers."""
 
-    def __init__(self, initial_state: WindowManagerState):
+    def __init__(self, initial_state: WindowManagerState, *, freshness_gate=None):
         if not isinstance(initial_state, WindowManagerState):
             raise ModelError("initial_state must be a WindowManagerState")
+        self._freshness_gate = freshness_gate
         self._state = initial_state
         self._lock = RLock()
 
@@ -71,6 +73,7 @@ class WindowManagerService:
         with self._lock:
             return self._state
 
+    @freshness_serialized
     def create_window(
         self, request: RequestRef, capability: CapabilityDecision,
         window_ref: WindowRef, app_instance: AppInstanceRef,
@@ -86,6 +89,7 @@ class WindowManagerService:
             projection = self._projection(window_ref) if result.status == TransitionStatus.ACCEPTED else None
             return RuntimeOperationResult(result, projection)
 
+    @freshness_serialized
     def complete_prepare(self, *, source_owner: str, app_instance: AppInstanceRef,
                          window_ref: WindowRef) -> RuntimeUpdateResult:
         with self._lock:
@@ -95,6 +99,7 @@ class WindowManagerService:
             )
             return self._update_result((window_ref,))
 
+    @freshness_serialized
     def cancel_prepare(self, *, source_owner: str, window_ref: WindowRef) -> RuntimeUpdateResult:
         with self._lock:
             self._state = reduce_cancel_prepare(
@@ -102,6 +107,7 @@ class WindowManagerService:
             )
             return self._update_result((window_ref,))
 
+    @freshness_serialized
     def activate_window(self, request: RequestRef, capability: CapabilityDecision,
                         window_ref: WindowRef) -> RuntimeOperationResult:
         with self._lock:
@@ -110,6 +116,7 @@ class WindowManagerService:
             projection = self._projection(window_ref) if result.status == TransitionStatus.ACCEPTED else None
             return RuntimeOperationResult(result, projection)
 
+    @freshness_serialized
     def set_visibility(self, request: RequestRef, capability: CapabilityDecision,
                        window_ref: WindowRef, visibility: WindowVisibility) -> RuntimeOperationResult:
         with self._lock:
@@ -118,6 +125,7 @@ class WindowManagerService:
             projection = self._projection(window_ref) if result.status == TransitionStatus.ACCEPTED else None
             return RuntimeOperationResult(result, projection)
 
+    @freshness_serialized
     def move_window(self, request: RequestRef, capability: CapabilityDecision,
                     window_ref: WindowRef, workspace: WorkspaceRef,
                     geometry: LogicalRect) -> RuntimeOperationResult:
@@ -128,6 +136,7 @@ class WindowManagerService:
             projection = self._projection(window_ref) if result.status == TransitionStatus.ACCEPTED else None
             return RuntimeOperationResult(result, projection)
 
+    @freshness_serialized
     def begin_close(self, request: RequestRef, capability: CapabilityDecision,
                     window_ref: WindowRef) -> RuntimeOperationResult:
         with self._lock:
@@ -136,6 +145,7 @@ class WindowManagerService:
             projection = self._projection(window_ref) if result.status == TransitionStatus.ACCEPTED else None
             return RuntimeOperationResult(result, projection)
 
+    @freshness_serialized
     def complete_close(self, *, source_owner: str, window_ref: WindowRef) -> RuntimeUpdateResult:
         with self._lock:
             self._state = reduce_complete_close(
@@ -143,6 +153,7 @@ class WindowManagerService:
             )
             return self._update_result((window_ref,))
 
+    @freshness_serialized
     def mark_window_failed(self, *, source_owner: str, window_ref: WindowRef) -> RuntimeUpdateResult:
         with self._lock:
             self._state = reduce_mark_window_failed(
@@ -150,6 +161,7 @@ class WindowManagerService:
             )
             return self._update_result((window_ref,))
 
+    @freshness_serialized
     def update_app_runtime(self, *, source_owner: str, app_instance: AppInstanceRef,
                            runtime_state: AppRuntimeState) -> RuntimeUpdateResult:
         with self._lock:
@@ -164,6 +176,7 @@ class WindowManagerService:
             self._state = next_state
             return self._update_result(changed)
 
+    @freshness_serialized
     def update_workspace_snapshot(self, *, source_owner: str,
                                   workspaces: tuple[WorkspaceRef, ...],
                                   active_workspace: WorkspaceRef | None) -> RuntimeUpdateResult:
@@ -175,6 +188,7 @@ class WindowManagerService:
             self._state = next_state
             return self._update_result(tuple(item.ref for item in next_state.windows))
 
+    @freshness_serialized
     def update_display_snapshot(self, *, source_owner: str,
                                 mappings: tuple[DisplayMappingRef, ...]) -> RuntimeUpdateResult:
         with self._lock:
@@ -184,6 +198,7 @@ class WindowManagerService:
             self._state = next_state
             return self._update_result(tuple(item.ref for item in next_state.windows))
 
+    @freshness_serialized
     def update_window_owner_generation(self, *, source_owner: str,
                                        generation: int) -> WindowManagerState:
         with self._lock:
@@ -192,6 +207,7 @@ class WindowManagerService:
             )
             return self._state
 
+    @freshness_serialized
     def update_capability_policy_generation(self, *, source_owner: str,
                                             generation: int) -> WindowManagerState:
         with self._lock:
@@ -200,6 +216,7 @@ class WindowManagerService:
             )
             return self._state
 
+    @freshness_serialized
     def update_focus_policy_generation(self, *, source_owner: str,
                                        generation: int) -> WindowManagerState:
         with self._lock:

@@ -114,3 +114,6 @@
 - `INPUT_ADAPTER_IMPLEMENTATION_SCOPE.md` — W4.13-A3.2.4.0 readiness review and A3.2.4.1 synthetic adapter coordinator implementation; exact retained state receipt, Router-first scene commit and deferred cancellation acknowledgement.
 - `INPUT_PIPELINE_INTEGRATION_SCOPE.md` — W4.13-A3.3.0 accepted test-only integration boundary, 14-case acceptance matrix and A3.3.1 single-file allowlist.
 - `APP_COMPATIBILITY_VALIDATION_PLAN.md` — W3/W4/W6/W7/W8 staged application compatibility validation: Mainspace native, Linux/Win32 adaptation, syscall translation, DBT, Wine-like, VM guest and hardware paths; specified, not yet executed.
+- `STATE_CONTRACT_EXTRACTION_SCOPE.md` — proposed read-only inventory of cross-domain owner/identity/generation/revision/sequence/fence/provenance semantics; static review only, not scheduled or authorized.
+- `PRODUCT_COMPETITIVENESS_AND_ECOSYSTEM_SURVIVAL_MODEL.md` — 比較應用內 AI Agent（IDE／Office／創意工具）、外部 AI + VM 與 Mainspace 原生路徑；整理領域語意、跨應用增量價值、生存／生態假設及可證偽指標；策略模型，非已驗證市場結論。
+- `COMPOSITOR_INTEGRATION_CONTRACT.md` — W4.15-A1 backend-neutral compositor transaction、owner snapshot binding、frame/output-buffer lifecycle、LKG、mapping、color、backend completion 與 recovery 靜態契約；不代表 Runtime 已實作。

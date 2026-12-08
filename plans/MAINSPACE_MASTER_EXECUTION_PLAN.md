@@ -56,6 +56,12 @@
 - 詳細診斷與驗收程序：docs/DEPENDENCY_CYCLE_MINIMAL_CUT_POLICY.md。
 
 
+### 0.5 Demo 前常規工作之持續授權
+
+使用者已授予 W7.10 Runnable Common-Application Demo 前的主計畫常規工作持續授權：凡排定在 W7.10 之前且未觸及排除操作的文件／研究、一般 Runtime 實作、純軟體／mock／synthetic、明確範圍測試及 E0 整合，可依唯一 NEXT 自動繼續，不必逐個小階段重問。若來源證據發現完成既定前置成果必須新增一般軟體工作，可先登錄主計畫、明列依賴與驗收後自動納入；不得藉此擴張到無關功能或繞過安全閘門。完整範圍與排除事項以 [PRE_DEMO_STANDING_AUTHORIZATION_POLICY.md](../docs/PRE_DEMO_STANDING_AUTHORIZATION_POLICY.md) 為準。
+
+此授權不覆蓋 tests/l5、未篩選全測試、日用主機真實 Guest／kernel／driver／device 操作、實體儲存寫入、VM kernel/Guest、破壞性操作、commit/push 或其他明列排除事項。W7.4/W7.5、W2.6/W2.15 等原有獨立核准仍有效。W6.1-R 硬體規格／driver／firmware 只讀研究可在相關工作需要時提前；實際專用硬體 bring-up、boot/firmware/driver 與實體 backend 移至 W7.10 後的 W8，仍須新設備及獨立核准。
+
 ### 0.4 階段參考來源使用規則
 
 - 每個 W0–W8 工作包表格都必須有「參考入口（必讀／條件式）」欄；它是階段執行要求，不是裝飾性連結。
@@ -117,11 +123,11 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W3 | Graph-native 執行與應用生命週期 | Graph/CAS/Registry/Supervisor 整合、loader、版本切換、隔離邊界設計 | immutable plan、rollback、資源/權限/關閉行為可驗收 | R-GOV-001、R-APP-001（必讀） |
 | W4 | Presentation 完整軟體鏈 | Scene/Asset/CPU render、Window/Theme/Text/Accessibility/Input/Audio、資源仲裁 | 完整 fake/replay 資料流與降級/恢復行為可驗收 | R-GOV-001、R-UX-002–007、R-AI-004（依工作包必讀） |
 | W5 | Unified AI clean-room 建置 | U0–U8 逐包完成，成為 graph-native app | 神經、學習、記憶、模型適配、生命週期與 UI 均有獨立契約 | R-GOV-001、R-AI-001–004、R-UX-001/003、R-APP-001（依工作包必讀） |
-| W6 | 轉譯與相容層軟體工程 | Guest/Host ABI、HLE/syscall、DBT、GPU/Audio/Input/Storage adapters、Device Backend | 各層語意、權限、資源、失敗回退及 conformance 通過 | R-GOV-001、R-HW-001（必讀） |
-| W7 | 虛擬整合與系統驗收 | E0/E1 可重現整合、故障注入、回滾、效能基線、release audit | 獨立 VM 核准與完整驗收報告；不依賴日用主機硬體 | R-GOV-001（必讀）；依整合域回指 R-* |
+| W6 | 轉譯與相容層軟體工程（Demo 前限軟體／fake／virtual；實體 bring-up 延後） | Guest/Host ABI、HLE/syscall、DBT、GPU/Audio/Input/Storage adapters、fake/virtual Device Backend | 選定相容路線的語意、權限、資源、失敗回退及 conformance 通過；T6 實體 bring-up 不屬本波次放行 | R-GOV-001、R-HW-001（必讀） |
+| W7 | 虛擬整合、Runnable Demo 與系統驗收 | E0/E1 可重現整合、Runnable Common-Application Demo pilot、故障注入、回滾、效能基線、release audit | 獨立 VM 核准與完整驗收報告；不依賴日用主機硬體 | R-GOV-001（必讀）；依整合域回指 R-* |
 | W8 | 專用設備 Bring-up / Early OS | 真實 boot、device lifecycle、核心/顯示/輸入/音訊/儲存最小閉環 | 新設備、新核准、分階段硬體安全驗收；最後才可宣稱 Early OS | R-GOV-001、R-HW-001（必讀） |
 
-**依賴關係：** W0 → W1 → W2 → W3；W3 與 W4 的軟體契約可在部分依賴滿足後交錯，但 W5 依賴 W3/W4；W6 依賴 W1 並消費 W2/W3/W4 的契約；W7 依賴 W0–W6；W8 依賴 W7 與獨立核准。W4 的 OS 優先權與 Presentation 基礎模型已提前完成，不代表 W4 全部完成。
+**依賴關係：** W0 → W1 → W2 → W3；W3 與 W4 的軟體契約可在部分依賴滿足後交錯，但 W5 依賴 W3/W4；W6 的 Demo 前軟體相容工作（W6.1–W6.13）依賴 W1 並消費 W2/W3/W4 契約；W7.10 只依賴所選相容路線，不依賴 W6.14 實體 bring-up 或 W6.15 Early OS；W8 依賴 W7.10 與獨立核准。W6.14 移交 W8.1/W8.2 後，W6.15 在 W8.6 後；W4 的 OS 優先權與 Presentation 基礎模型已提前完成，不代表 W4 全部完成。
 
 ---
 
@@ -182,6 +188,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W2.18 | Memory/Resource Fabric integration（ResMgr accounting、CPU/RAM/IO budget、memory pressure/PSI、reclaim decision trace） | PARTIAL | 依 W1.11 ResMgr ownership 與 W4 resource decision pipeline；host metrics 只可走核准來源 | R-GOV-001（必讀）；R-AI-001（條件式：Memory/Context ownership 反例） |
 | W2.19 | Hardware health/telemetry source policy（PSI、hwmon、EDAC、SMART/NVMe、DAMON、provenance/freshness/confidence） | PARTIAL / GATED | fixture-first；live sysfs/SMART/DAMON 來源逐項核准，未知值保持 UNKNOWN | R-GOV-001（必讀） |
 | W2.20 | VM memory/balloon/huge pages/GPU VRAM physical accounting | NOT STARTED / GATED | 依 W6 Device Backend 與 W7 VM approval；日用主機不做實驗 | R-GOV-001（必讀） |
+| W2.21 | Persistent System Instance + Virtualized Residency（邏輯系統實例持續存在、頁面／資源駐留、owner checkpoint、恢復與週期自動存儲） | PROPOSAL / UNSCHEDULED | 一般模式預設 30 分鐘、可調 10–60 分鐘；專家模式僅在已驗證平台 profile 內自訂。先對齊 W2.17/W2.18、W2.12/W2.16、W3.2/W3.10 與 W5 Personal AI continuity；不新增第二套 Memory／Storage authority，不改變目前唯一 NEXT | R-GOV-001（必讀）；R-APP-001（條件式：CAS/Graph/Registry）；R-AI-001（條件式：Memory/Context ownership） |
 
 ### W3 — Graph-native Runtime 與應用生命週期
 
@@ -267,8 +274,8 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W6.11 | T4 Audio/Input/Storage adapter schemas | NOT STARTED | 消費 W2/W4 契約 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
 | W6.12 | T5 Device Broker/Backend lifecycle/capability/queue/fence/reset | NOT STARTED | 無任意裝置權限；fake/virtual devices | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
 | W6.13 | T5 virtual device integration and replay | NOT STARTED | 先 E0，再經核准 E1 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
-| W6.14 | T6 dedicated hardware bring-up | BLOCKED / NOT AUTHORIZED | 新設備、新核准、風險評估 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
-| W6.15 | T7 Early OS Lifecycle Gate | DEFERRED / FUTURE | boot、核心資源、storage、display/input/audio、app lifecycle 最小閉環 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.14 | T6 dedicated hardware bring-up（實體操作移交 W8） | DEFERRED UNTIL AFTER W7.10 / NOT AUTHORIZED | 不屬 Runnable Demo 前置；移至 W8.1/W8.2，需獨立設備、新核准、風險評估 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
+| W6.15 | T7 Early OS Lifecycle Gate | DEFERRED UNTIL AFTER W8.6 / FUTURE | boot、核心資源、storage、display/input/audio、app lifecycle 最小閉環；不是 Runnable Demo 前置 | R-GOV-001（必讀）；R-HW-001（必讀：版本化 primary-source dossier；研究不等於操作授權） |
 
 ### W7 — 系統整合、驗收與發布
 
@@ -283,6 +290,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W7.7 | Release audit: license/third-party/assets/secrets/history/tests | BLOCKED | 所有 release blockers 關閉 | R-GOV-001（必讀）；R-GOV-001（必讀：license/supply-chain/release audit） |
 | W7.8 | Design Preview release acceptance | NOT STARTED | 文件/程式/測試/限制一致 | R-GOV-001（必讀）；依 Design Preview 涵蓋應用回指 R-UX-*、R-AI-*、R-APP-001（必讀） |
 | W7.9 | Application compatibility corpus: install/run/functional/failure/update/uninstall matrix across NATIVE/ADAPTED/TRANSLATED/VM-GUEST paths | PLANNED / BLOCKED by W3.5–W3.7 and relevant W4/W6 gates | 分類選取應用與版本；逐項記錄 API/ABI/ISA/backend、安裝與功能測試、權限/資源/復原；不得在日用主機盲目批量安裝執行；VM 另行核准 | R-GOV-001（必讀）；R-APP-001、R-AI-002、R-AI-003、R-AI-004、R-HW-001（必讀：compatibility corpus） |
+| W7.10 | Runnable Common-Application Demo Gate（小型常見應用 pilot corpus；安裝、啟動、核心功能、檔案／資料、UI/input、更新回退與恢復） | PROPOSAL / UNSCHEDULED | 依 W3.5–W3.10、選定 W4、單一選定 W6 相容路線、W2.16/W2.21 persistence gate 與 W7.3 E0；實際 Guest/translated app 需獨立核准環境；不等於 Alpha 或 Early OS | R-GOV-001（必讀）；R-APP-001（必讀：application identity/Registry/Supervisor）；依選定 pilot path 查閱 R-AI-002/003/004 與 R-HW-001（條件式） |
 
 ### W8 — 專用硬體與 Early OS
 
@@ -299,7 +307,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 
 ## 4. 現在真正的下一步（全專案只允許一個主工作包）
 
-**NEXT CANDIDATE = W4.15-A3.12.3 — Documentation-only Short-Gate Contract Correction (PROPOSED; docs-only; pending separate authorization).** A3.12.2 static review is ACCEPTED, implementation NOT READY. Evidence: records/W4_15_A3_12_2_SHORT_GATE_COMPOSITOR_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md. Required minimal corrections: (1) phase-1 reserve under compositor lock, release it before owner snapshot capture under Gate, then briefly reacquire to attach vector; (2) use exact immutable current Shell policy value plus its existing owner-specific revisions and accepted composition revision—do not add a duplicate policy_state_revision absent a distinct fact; (3) make both Presentation set_policy and set_system_message advance the existing generation on output-relevant changes; (4) define bounded output leases/exact release because returned SoftwareOutput/PixelSurface references can outlive LKG replacement; (5) make typed Shell critical security/recovery authority and trusted failsafe an explicit prerequisite or fail-closed unavailable boundary; (6) supply a measured aggregate budget profile covering old/leased outputs, candidate, raster bytearray+immutable copy and captured metadata. No Runtime/test allowlist. A2.6 remains accepted unchanged. A3.12.3 corrects the contract only; a later static review must re-evaluate readiness before any separately authorized implementation. References: R-GOV-001 required; R-UX-002/R-UX-005/R-UX-006 inherited; R-APP-001 not triggered. Evidence: records/W4_15_A3_12_2_SHORT_GATE_COMPOSITOR_IMPLEMENTATION_READINESS_STATIC_REVIEW_2026-12-08.md.
+**NEXT CANDIDATE = W4.15-A3.12.45 — E0 Provider Account / Quota / Cost Preflight and Provisioning Authorization Review (PROPOSED; read-only, owner-supplied evidence).** Verify whether an AWS account exists and is authorized for ap-east-2, inspect account quotas/allowed instance and service policies, produce a concrete cost estimate, and review the exact infrastructure-as-code plan. Do not enable a Region, create resources, alter IAM/VPC/network policy, launch an instance, upload source, run a no-op process or spend money. If account evidence is unavailable, pause for owner decision rather than silently switching providers. E0 target and Graph Runtime remain NOT READY. Evidence: docs/DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_AND_AUTHORIZATION_PACKAGE.md and records/W4_15_A3_12_44_DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_2026-12-09.md.
 
 W4.10-A0 已完成並 ACCEPTED：對照 Color/Text/Asset/Scene/Rasterizer/Supervisor 契約與空間桌面設計，盤點 semantic token roles、raw visual values、色彩/alpha、typography fallback、motion、accessibility/localization、theme version/provenance，並識別分層使用者入口與文件系統缺口。證據見 `research/THEME_DESIGN_SYSTEM_BOUNDARY_AUDIT_2026-12-06.md`。W4.10-A1 已完成 `docs/THEME_DESIGN_TOKEN_CONTRACT.md` draft 1.0：定義 Theme/token identity/version/type/semantic role、bounded typed values、fallback、AssetManifest/CAS references、compatibility 與 authority boundaries；沒有實作 resolver 或選定最終視覺數值。W4.10-A2 已新增 `runtime/theme.py`：canonical bounded JSON parser、strict schema validation、semantic token value checks、runtime feature compatibility、fallback graph validation，以及 immutable `ResolvedThemeSnapshot`；`tests/test_theme.py` 31 passed。W4.10-A3 新增 `runtime/theme_adapters.py`：Color 透過既有 ColorTransformService 轉成 SceneNode sRGB/straight RGBA8；Typography 透過 exact AssetManifest identity provider 轉成 TextRun；Geometry 僅輸出 logical_px/Rect。顏色／文字／Scene 整合使用 fake shaper 與 in-memory SceneGraph。明確測試集 **117 passed in 0.26s**；py_compile、git diff --check 通過。無 file/CAS/native font/GPU/display/kernel/VM/hardware。A3 驗收見 `records/W4_10_A3_THEME_TOKEN_ADAPTERS_ACCEPTANCE_2026-12-06.md`。W4.10-A4 新增 bounded `state-v1` semantic tokens（focus/selected/pressed/disabled/loading/warning/error/recovery/os-owned-critical），每個狀態要求 label key、非顏色 cue、severity 與 announce policy；新增 `ThemeStateAdapter` 與 deterministic `ThemeMotionAdapter`，Reduced Motion 支援 instant/static/bounded fade，無 animation runtime。七檔明確回歸矩陣 **144 passed in 0.20s**；py_compile、git diff --check 通過。無 input/focus/accessibility runtime、screen reader、WindowManager、GPU/display/hardware。驗收見 `records/W4_10_A4_MOTION_AND_STATE_SEMANTICS_ACCEPTANCE_2026-12-06.md`。W4.10-A5 新增 `runtime/theme_preview.py`，將 resolved color/state/motion tokens 接至 SceneGraph 與 SoftwareRasterizer，提供 bounded deterministic light/dark/high-contrast preview；Reduced Motion 不改變幾何／像素。fake font provider/shaper 驗證 exact identity 與長文字 advance overflow metrics；現有 PresentationSupervisor 驗證 theme-version frame promotion、stale/backpressure 與 LKG 保留。明確十檔純記憶體矩陣 **210 passed in 0.61s**；py_compile、git diff --check 通過。限制：沒有實際 glyph rasterization/wrapping/native assets/theme installation/WCAG 全 UI/WindowManager/GPU/display/hardware。驗收見 `records/W4_10_A5_CPU_THEME_PREVIEW_ACCEPTANCE_2026-12-06.md`。W4.10 A0–A5 與 W4.10a-A/A1/B/C/D/E/F 語意契約已完成；W4.10b 仍 PROPOSAL。下一步 W4.10a-G Test & Acceptance Model。
 
@@ -554,6 +562,13 @@ W4.10-A0 已完成並 ACCEPTED：對照 Color/Text/Asset/Scene/Rasterizer/Superv
 | records/W4_10A_F_RESOURCE_AND_CONTINUITY_ACCEPTANCE_2026-12-06.md | W4.10a-F | Resource & Continuity acceptance、既有 owner 對齊、OPEN 項目與 A 級安全界線 |
 | records/W4_10A_C_COMPONENT_CONTRACTS_ACCEPTANCE_2026-12-06.md | W4.10a-C | Component Contracts acceptance、兩項 owner ambiguity resolution、OPEN 項目與安全界線 |
 | plans/MAINSPACE_GRAPH_TEXT_PLAN.md | W3.12、W4.18、W5.11 | Graph Text schema/runtime、Human Workbench 與 Unified AI adapter 的分期與驗收；不自行宣告 NEXT |
+| docs/PERSISTENT_SYSTEM_INSTANCE_AND_VIRTUALIZED_RESIDENCY.md | W2.21（PROPOSAL / UNSCHEDULED） | 邏輯系統實例持續存在、虛擬化駐留、checkpoint／recovery；不改全域 NEXT |
+| docs/SYSTEM_AUTOSAVE_AND_CHECKPOINT_POLICY.md | W2.21（PROPOSAL / UNSCHEDULED） | 自動週期 checkpoint：預設 30 分鐘、一般模式 10–60 分鐘可調、專家模式依已驗證平台 profile；不宣稱 durable backend 已完成 |
+| docs/DEMO_READINESS_AND_PROJECT_PLAN_AUDIT_2026-12-08.md | W7.10（PROPOSAL / UNSCHEDULED） | 常見應用 Runnable Demo 的成熟度、阻礙與依賴順序；不改全域 NEXT |
+| docs/SHELL_CRITICAL_SURFACE_AUTHORITY_CONTRACT.md | W4.15-A3.12.5 | Shell critical/recovery/security surfaces 的 canonical authority、required manifest、failsafe 與 LKG invalidation 契約；no Runtime implementation |
+| docs/COMPOSITOR_AGGREGATE_RESOURCE_PROFILE_AND_MEASUREMENT_PLAN.md | W4.15-A3.12.6 | Aggregate compositor allocation/lifetime inventory, static ceilings and target-specific measurement protocol; no guessed profile values |
+| records/W4_15_A3_12_7_SHORT_GATE_END_TO_END_READINESS_STATIC_REVIEW_2026-12-08.md | W4.15-A3.12.7 | End-to-end source readiness findings; migration NOT READY; identifies profile/ledger cycle cut |
+| docs/PRE_DEMO_STANDING_AUTHORIZATION_POLICY.md | W0.6 / W7.10 boundary | User-granted standing authorization for registered pre-Demo work and explicit excluded operations |
 | docs/PRODUCT_COMPETITIVENESS_AND_ECOSYSTEM_SURVIVAL_MODEL.md | 產品策略／競爭假設 | 比較應用內 AI Agent（IDE／Office／創意工具）、外部 AI + VM 與 Mainspace 原生路徑；定義增量價值、生存／生態假設及可證偽指標；不改全域 NEXT |
 | docs/COMPOSITOR_INTEGRATION_CONTRACT.md | W4.15-A1–A2.6 | Backend-neutral compositor 契約；A2.6 已實作並接受單視窗 CPU SoftwareCompositor；多視窗、system surfaces、asset/text 與 backend completion/recovery、硬體均 deferred |
 | docs/COMPOSITOR_CROSS_OWNER_FRESHNESS_PROTOCOL.md | W4.15-A2.4–A2.6 | 四個 compositor input owner 的 mutation inventory、Gate API、鎖順序、Presentation reservation/callback protocol 與 bounded failure；A2.6 已於限定軟體範圍實作並接受 |
@@ -787,3 +802,40 @@ Proposal only: docs/STATE_CONTRACT_EXTRACTION_SCOPE.md defines the read-only A0 
 ## 2026-12-08 — W4.14-A1 bounded Audio engine implementation
 
 W4.14-A1 **ACCEPTED（bounded in-process deterministic mock/software reference only）**。依授權 2 Runtime + 2 Test 白名單新增 typed AudioDeviceRef/AudioStreamRef/AudioFormat/AudioClockSnapshot/AudioBuffer/typed receipts，完成 exact generation binding、sample format/rate/channel allowlist、global bounded frame queue、sequence/frame continuity、exact/ conflicting replay handling、BACKPRESSURE、deterministic frame clock、pause/resume、per-stream consumed/underrun/overrun/latency accounting、device loss generation revoke 與 fresh-generation recovery/reopen。保留 AudioMixer mute/master gain/priority preemption/speech ducking 行為；無 decoder、TTS、Accessibility fan-out 或實體音訊。**29 selected tests passed**（Audio contracts + Audio + Presentation regression）；四檔 py_compile、git diff --check passed。完整驗收與非目標：records/W4_14_A1_AUDIO_ENGINE_IMPLEMENTATION_ACCEPTANCE_2026-12-08.md。W6.1-R3 Audio research、W4.16/W8 real backend 仍 gated。無全 repo pytest、無 tests/l5、無硬體操作、無 commit/push。
+
+
+## 2026-12-09 — W4.15-A3.12.41 OwnerMutationGate Protocol v2 implementation acceptance
+
+- **ACCEPTED（narrow Runtime/test slice）**：Protocol v2 現在以 caller-facing ContextManager signatures 宣告 hold/mandatory/deadline_exceeded；具體 Gate 新增 Condition-guarded mandatory admission/context counts，close() 僅在 holder、queues、intent map 與兩種 counts 全部 quiescent 時原子 DRAINING→CLOSED，否則 fail-closed 並維持 DRAINING。
+- Duplicate joiners、capacity waiters、execute=False context receipt inspection 均被納入 shutdown lifetime；True executor 先釋放 exact ticket 再結束 context。既有容量、ordinary FIFO/mandatory priority、direct low-level compatibility 與 legacy aliases 保持。
+- 明確測試集 **26 passed**（tests/test_owner_mutation.py、tests/test_composition_freshness.py）；三個指定 Python 檔 py_compile PASS；git diff --check PASS。確定性等待測試只使用 test-local Condition proxy/Events。
+- 沒有 Graph/Frame/Compositor integration、assembly root、Native Probe、E0、hardware、numeric profile、package install、commit/push。Graph lifecycle receipts/capability integration 仍 NOT READY。完整 evidence：records/W4_15_A3_12_41_OWNER_MUTATION_GATE_V2_IMPLEMENTATION_ACCEPTANCE_2026-12-09.md。
+- 唯一 NEXT：W4.15-A3.12.42 獨立 Source/API Review 與 Graph Integration Boundary Reconciliation（docs-only/static）。
+
+
+## 2026-12-09 — W4.15-A3.12.42 Gate v2 independent review / Graph integration boundary
+
+- **ACCEPTED（documentation-only/static）**：A3.41 Gate v2 符合 A3.40；mandatory_admissions、mandatory_contexts、duplicate/capacity waiter lifetime 與 fail-closed close linearization 均通過獨立 source review。Legacy CompositionFreshness alias 保持同一實作。
+- 精確複驗：Gate + Graph 四檔 pytest **43 passed**；指定四檔 py_compile PASS。沒有 broad pytest、stress、benchmark、hung callback、package install 或 E0 workload。
+- Graph 整合仍 **NOT READY**：沒有 Gate injection、operation tokens/receipts、bounded per-instance ledger、canonical AppInstanceRef、close state machine 或 close_all barrier receipt；G-RACE-01 factory-cancellation close race、G-RACE-02 FAILED-state close/STOP race 仍在；factory metadata cleanup、BaseException settlement、rollback/resource handoff、callback termination 與 measured aggregate profile 也未解決。
+- A3.38/ A3.37 歷史文件中「Gate Protocol v2 尚缺」的狀態已加 supersession note；不改寫當時的歷史證據。Graph lifecycle NOT READY 判定仍有效。
+- 唯一 NEXT：W4.15-A3.12.43 disposable E0 target availability/no-op control-plane readiness review（docs-only/static）；不 provision、不 workload、不選數值 quota。完整證據：docs/OWNER_MUTATION_GATE_V2_GRAPH_INTEGRATION_READINESS_REVIEW.md。
+
+
+## 2026-12-09 — W4.15-A3.12.43 E0 target availability / control-plane review
+
+- **ACCEPTED（documentation-only/static discovery）**：目前沒有已驗證可用的 disposable E0 target。Repository worktree/tracked inventory 未找到 CI workflow、Docker/Compose、tox/nox/Makefile runner 或 E0 manifest；root pyproject 只有 package/pytest metadata。
+- GitHub private repository catcatAI/Mainspace；對 exact local HEAD fb03eff92ea26ef9e9c89a9fc9dfa46a01c01009，push / pull_request workflow runs 均空、combined status 無 entries。這不代表 Actions disabled，也不能排除外部 CI。
+- 開發主機為互動式 GNOME/Linux；檢查的 user cgroup ancestors CPU/memory 均 unlimited；僅 broad user slice 有 pids.max=36647。systemd-run、bwrap、unshare 存在，但沒有因此建立 isolation/teardown 證明；Docker/Podman/nerdctl/ctr 與常見 daemon sockets 不存在。
+- No-op target lifecycle/teardown check **未執行**，因沒有 admitted target。沒有 VM/container/runner provisioning、package install、host/cgroup/network 修改、stress/hung callback、benchmark 或 numeric quota selection。
+- E0 target **NOT READY**；Graph Runtime/measurement workload 持續 blocked。唯一 NEXT：A3.12.44 disposable E0 provisioning proposal + explicit authorization package（docs-only）；任何實際 provisioning/no-op execution 需另行明確批准。
+
+
+## 2026-12-09 — W4.15-A3.12.44 disposable E0 target provisioning proposal
+
+- **ACCEPTED（documentation-only proposal）**：比較 GitHub-hosted standard runner、AWS CodeBuild on-demand VPC build、AWS EC2 disposable VM 與 persistent self-hosted runner。
+- 條件式首選：AWS EC2 Linux disposable VM in Taipei ap-east-2，外部 controller 建立、監控與終止；private subnet/no public IP/no ingress/no general internet route；source 由 controller 固定 SHA/hash 後送入 S3；target 僅有最小化 S3 endpoint path 和 workload role；controller credentials 不進 VM。未選 instance size 或 numeric quota。
+- AWS ap-east-2 為 opt-in；EC2 types 與 SSM endpoint 有列示。CodeBuild endpoint list 沒列出 Taipei，故候選地點須在香港/新加坡並處理跨區資料位置；CodeBuild on-demand machines build 後由服務銷毀。GitHub hosted VM 是 ephemeral，但標準 runner 不滿足本案 network default-deny；larger runner 私有網路受 Team/Enterprise eligibility 限制。
+- 沒有驗證 AWS account、permissions、quota、budget 或 GitHub plan；不推定可用。實際 provisioning 需 P0 read-only account/cost preflight、P1 infrastructure apply approval、P2 no-op teardown approval 分別通過。
+- 沒有 region enablement、IAM/VPC/network 修改、資源建立、instance launch、source upload、no-op process、workload、stress、benchmark 或費用產生；沒有 Runtime/tests/build changes。
+- 唯一 NEXT：A3.12.45 owner-supplied AWS account/quota/cost preflight + IaC review（read-only）；無帳戶證據則停下等 owner 決定，不自動換 provider。完整方案與官方來源：docs/DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_AND_AUTHORIZATION_PACKAGE.md。

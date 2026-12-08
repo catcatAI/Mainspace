@@ -200,3 +200,17 @@ Select representative open-source, redistributable or explicitly licensed test v
 - Separate fake backend, in-process, VM guest and physical hardware evidence.
 - Never generalize one application's success to an entire platform/API family.
 - No app-corpus campaign may bypass W3 trust/loader/isolation gates or W7 environment approval.
+
+
+## 8. Runnable Common-Application Demo gate
+
+The first usable application Demo is tracked by proposed W7.10 in the Master Plan. It is a small pilot corpus, not the full W7.9 campaign and not an Alpha claim.
+
+- Select one execution path, one target architecture and one explicit API/ABI/ISA subset.
+- Use a small corpus spanning at least three ordinary app classes; record exact version, source, hash, license, architecture and dependencies.
+- Validate install/register, artifact verification, launch, core function, file/data access, UI/input where applicable, stop/restart, update/rollback, uninstall and data retention.
+- Include system checkpoint/recovery and app-declared resumable state; do not claim process-memory restoration for apps that do not implement it.
+- Actual Guest/translated app execution requires a separately approved disposable VM or dedicated target. Synthetic E0 is not a real app launch demo.
+- W5 AI is optional for this first conventional-app Demo unless AI is explicitly in scope.
+
+See docs/DEMO_READINESS_AND_PROJECT_PLAN_AUDIT_2026-12-08.md for current blockers and dependency ordering.

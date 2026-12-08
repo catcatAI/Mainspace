@@ -278,4 +278,3 @@ The one-window CPU slice is a useful, testable vertical milestone for geometry, 
 Remaining non-claims: exact AppInstanceRef-to-frame identity; system/recovery pixels; asset/glyph leases; multi-window visual order; output color encoding; Accessibility/InteractionScene same-revision binding; backend completion; multi-display; persistence/crash recovery; physical display/hardware.
 
 **Next candidate:** W4.15-A2.4 — cross-owner compositor freshness/serialization protocol design (documentation/static owner review only). Inventory every relevant mutation path, define enforceable gate owner and lock order, prove all writers participate, specify bounded acquisition/failure behavior, and establish deadlock/exception-release tests. Only after A2.4 and a fresh readiness review may separate implementation authorization be considered.
-

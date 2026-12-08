@@ -133,4 +133,3 @@ No other Runtime or test file is authorized. If another consumer is discovered, 
 ## 8. Disposition
 
 **A3.3.3.2 static scope review COMPLETE. Proposed implementation allowlist: two Runtime files + three test files. Implementation is NOT AUTHORIZED by this review.** Next step is one consolidated authorization for this exact allowlist. F-03 and F-04 remain separate later slices.
-

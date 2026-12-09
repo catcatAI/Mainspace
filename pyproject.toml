@@ -3,6 +3,7 @@ name = "mainspace-runtime"
 version = "0.1.0"
 description = "Software-level runtime lifecycle skeleton for the Mainspace OS design (boot/shutdown without machine power)."
 requires-python = ">=3.11"
+dependencies = ["keyring>=25.7,<26", "SecretStorage>=3.3,<4; sys_platform == 'linux'"]
 
 [project.scripts]
 ms-runtime = "runtime.cli:main"

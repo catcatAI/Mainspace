@@ -2,82 +2,1034 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>主空間作業系統 — UI</title>
-<style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #0f172a; color: #e2e8f0; }
-  h1 { margin: 0 0 8px; }
-  .sub { color: #94a3b8; margin-bottom: 24px; }
-  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-  button { padding: 10px 16px; border: 0; border-radius: 8px; cursor: pointer;
-           background: #334155; color: #e2e8f0; font-size: 14px; }
-  button.primary { background: #2563eb; }
-  button.danger { background: #dc2626; }
-  button:hover { filter: brightness(1.15); }
-  #out { background: #020617; border: 1px solid #1e293b; border-radius: 8px;
-         padding: 16px; white-space: pre-wrap; font-family: ui-monospace, monospace;
-         font-size: 13px; min-height: 120px; max-height: 60vh; overflow: auto; }
-  .status { display: flex; gap: 16px; margin-bottom: 16px; }
-  .pill { padding: 6px 12px; border-radius: 999px; background: #1e293b; font-size: 13px; }
-  .pill.ok { background: #166534; }
-  .pill.warn { background: #854d0e; }
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mainspace — Local Demo</title>
+<style nonce="__CSP_NONCE__">
+:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+body { margin: 0; padding: 24px; background: #0b1220; color: #e5edf8; }
+main { max-width: 1100px; margin: 0 auto; }
+h1 { margin: 0 0 6px; font-size: 1.7rem; }
+.subtle { color: #9aabc2; margin: 0 0 20px; }
+.panel { background: #111c2e; border: 1px solid #26364d; border-radius: 12px; padding: 16px; margin: 14px 0; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.top-row, .editor-actions { margin-top: 12px; }
+button { border: 1px solid #3a506d; border-radius: 8px; padding: 8px 12px; color: #e5edf8; background: #1d3049; cursor: pointer; }
+button.primary { background: #1d4ed8; border-color: #3b82f6; }
+button.danger { background: #7f1d1d; border-color: #b91c1c; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+input, select { background: #07101d; border: 1px solid #344963; border-radius: 8px; color: #e5edf8; padding: 9px; }
+textarea { width: 100%; min-height: 220px; box-sizing: border-box; background: #07101d; border: 1px solid #344963; border-radius: 8px; color: #e5edf8; padding: 9px; font-family: ui-monospace, monospace; }
+.status { display: flex; gap: 10px; flex-wrap: wrap; }
+.pill { background: #1c2b40; border-radius: 999px; padding: 6px 10px; font-size: .9rem; }
+.pill.ok { background: #14532d; }
+.pill.warn { background: #78350f; }
+.columns { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(300px, 2fr); gap: 14px; }
+@media (max-width: 720px) { .columns { grid-template-columns: 1fr; } body { padding: 14px; } }
+ul { padding-left: 20px; }
+.auth-card { max-width: 520px; margin: 7vh auto; }
+.auth-card label, .settings-card label { display: block; margin: 12px 0 5px; }
+.auth-card input, .settings-card input, .settings-card select { width: 100%; box-sizing: border-box; }
+.auth-card .row, .settings-card .row { margin-top: 14px; }
+#auth-error, #settings-message { min-height: 1.4em; color: #fbbf24; }
+.settings-heading { justify-content: space-between; }
+.settings-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.settings-card { background: #0d1828; border: 1px solid #26364d; border-radius: 10px; padding: 14px; }
+.notice { color: #fbbf24; }
+#account-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 10px 0 16px; }
+li { margin: 6px 0; }
+.file { display: flex; gap: 8px; align-items: center; }
+.file button { text-align: left; }
+#message { min-height: 1.4em; color: #a5c8ff; }
 </style>
 </head>
 <body>
-  <h1>主空間作業系統</h1>
-  <div class="sub">軟體層 runtime 操作介面（不碰機器電源）</div>
-
-  <div class="status">
-    <div class="pill" id="state">state: —</div>
-    <div class="pill" id="health">health: —</div>
-    <div class="pill" id="cons">conservation: —</div>
+<main>
+  <section class="panel auth-card" id="auth-panel" aria-labelledby="auth-title">
+    <h1 id="auth-title">Mainspace 本機帳戶</h1>
+    <p class="subtle" id="auth-description">正在檢查本機安裝狀態…</p>
+    <form id="register-form" hidden autocomplete="off">
+      <label for="register-name">顯示名稱</label>
+      <input id="register-name" name="display_name" maxlength="80" autocomplete="nickname" required />
+      <label for="register-password">設定密碼（至少 12 個字元）</label>
+      <input id="register-password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required />
+      <div class="row"><button class="primary" type="submit">建立本機帳戶</button></div>
+    </form>
+    <form id="login-form" hidden autocomplete="off">
+      <label for="login-password">本機帳戶密碼</label>
+      <input id="login-password" name="password" type="password" maxlength="1024" autocomplete="current-password" required />
+      <div class="row">
+        <button class="primary" type="submit">登入 Mainspace</button>
+        <button id="recovery-open" type="button">使用復原碼重設密碼</button>
+      </div>
+    </form>
+    <form id="recovery-reset-form" hidden autocomplete="off">
+      <label for="recovery-reset-code">離線復原碼</label>
+      <input id="recovery-reset-code" name="recovery_code" type="password" autocomplete="off" maxlength="128" required />
+      <label for="recovery-new-password">新密碼（至少 12 個字元）</label>
+      <input id="recovery-new-password" name="new_password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required />
+      <div class="row">
+        <button class="primary" type="submit">重設本機密碼</button>
+        <button id="recovery-cancel" type="button">返回登入</button>
+      </div>
+    </form>
+    <p id="auth-error" role="status" aria-live="polite"></p>
+    <p class="subtle">帳戶資料保存在本機。此登入不是雲端帳戶；目前不提供電子郵件或遠端重設密碼。</p>
+  </section>
+  <div id="app-shell" hidden>
+  <h1>Mainspace 本機 Demo</h1>
+  <div id="account-bar">
+    <span id="account-label" class="pill">已登入</span>
+    <div class="row">
+      <button id="settings-open">系統設定</button>
+      <button id="logout" class="danger">登出／鎖定</button>
+    </div>
   </div>
+  <section class="panel" id="settings-panel" hidden>
+    <div class="row settings-heading">
+      <h2>Mainspace 系統設定</h2>
+      <button id="settings-close">返回工作空間</button>
+    </div>
+    <p class="subtle">設定是系統層入口；各類設定仍由其正式 Owner 管理，不以單一通用設定檔代替。</p>
+    <div class="settings-grid">
+      <section class="settings-card">
+        <h3>帳戶與 Personal AI</h3>
+        <p id="settings-account">載入中…</p>
+        <p class="subtle">目前為單一安裝本機帳戶與一對一 Personal AI 配對。</p>
+        <p id="recovery-status" role="status">正在檢查復原設定…</p>
+        <label for="recovery-current-password">目前密碼（重新驗證）</label>
+        <input id="recovery-current-password" type="password" autocomplete="current-password" maxlength="1024" />
+        <div class="row"><button id="recovery-enroll" class="primary">建立／輪替離線復原碼</button></div>
+        <pre id="recovery-code-display" hidden></pre>
+        <button id="recovery-code-ack" hidden>我已安全保存，隱藏復原碼</button>
+        <p class="subtle">復原碼只顯示一次。輪替會立即使舊碼失效；請離線保存。它只能重設 Mainspace 本機登入，不能復原 OS 憑證庫或 Provider API Key。</p>
+      </section>
+      <section class="settings-card">
+        <h3>AI Provider 與 API Key</h3>
+        <p id="provider-vault-status" role="status">正在檢查 OS 憑證庫…</p>
+        <label for="provider-id">Provider</label>
+        <select id="provider-id">
+          <option value="openai">OpenAI</option>
+          <option value="google">Google</option>
+          <option value="anthropic">Anthropic</option>
+        </select>
+        <label for="provider-key">API Key（只寫入 OS 憑證庫，不會讀回顯示）</label>
+        <input id="provider-key" type="password" autocomplete="new-password" spellcheck="false" maxlength="8192" placeholder="貼上 API Key" disabled />
+        <div class="row">
+          <button id="provider-save" class="primary" disabled>保存 API Key</button>
+          <button id="provider-delete" class="danger" disabled>刪除 API Key</button>
+        </div>
+        <ul id="provider-status"><li>載入中…</li></ul>
+        <p class="subtle">保存 Key 不代表同意傳送資料，也不會自動呼叫 Provider。Live OS Vault 驗收尚未完成，因此目前可能無法使用。</p>
+      </section>
+      <section class="settings-card">
+        <h3>隱私與外部操作同意</h3>
+        <p class="notice">尚未實作：Canonical Consent／Policy Owner 與逐項資料揭露流程尚未完成。此處不提供會產生錯誤安全感的開關。</p>
+      </section>
+      <section class="settings-card">
+        <h3>應用程式權限</h3>
+        <p class="notice">尚未實作：App Permission Owner／可撤銷能力授權尚未接入。</p>
+      </section>
+      <section class="settings-card">
+        <h3>儲存與工作空間</h3>
+        <p class="notice">目前僅提供既有 Workspace／Checkpoint 功能；跨磁碟虛擬儲存與完整儲存偏好 Owner 尚未完成。</p>
+      </section>
+      <section class="settings-card">
+        <h3>外觀、語言與無障礙</h3>
+        <p class="notice">尚未實作：SystemSettingsOwner／UserSettingsOwner 與完整無障礙設定流程尚未接入。</p>
+      </section>
+    </div>
+    <p id="settings-message" role="status" aria-live="polite"></p>
+  </section>
+  <p class="subtle">本機軟體執行環境。核心不需要雲端；目前使用瀏覽器作為暫時顯示介面。</p>
 
-  <div class="row">
-    <button class="primary" onclick="call('/api/start','POST',{})">啟動 (start)</button>
-    <button onclick="call('/api/status','GET')">狀態 (status)</button>
-    <button onclick="call('/api/doctor','GET')">自檢 (doctor)</button>
-    <button onclick="call('/api/metrics','GET')">指標 (metrics)</button>
-    <button onclick="call('/api/events','GET')">事件 (events)</button>
-    <button onclick="call('/api/why','GET')">診斷 (why)</button>
-    <button onclick="call('/api/demo','POST',{})">Demo</button>
-    <button onclick="call('/api/restart','POST',{})">重啟 (restart)</button>
-    <button class="danger" onclick="call('/api/stop','POST',{mode:'drain'})">停止 (stop)</button>
+  <section class="panel">
+    <div class="status">
+      <span class="pill" id="host-state">Host: —</span>
+      <span class="pill" id="runtime-state">Runtime: —</span>
+      <span class="pill" id="app-count">Apps: —</span>
+    </div>
+    <div class="row top-row">
+      <button id="refresh" class="primary">重新整理狀態</button>
+      <button id="shutdown" class="danger">關閉 Mainspace Demo</button>
+    </div>
+    <p id="message" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel" id="checkpoint-panel">
+    <h2>本機保存與恢復</h2>
+    <p id="checkpoint-status" class="subtle">Checkpoint 狀態載入中…</p>
+    <div class="row">
+      <label><input id="checkpoint-enabled" type="checkbox" checked /> 啟用週期自動保存</label>
+      <label for="checkpoint-interval">間隔</label>
+      <select id="checkpoint-interval">
+        <option value="10">10 分鐘</option>
+        <option value="15">15 分鐘</option>
+        <option value="30" selected>30 分鐘（預設）</option>
+        <option value="45">45 分鐘</option>
+        <option value="60">60 分鐘</option>
+      </select>
+      <button id="checkpoint-configure">套用設定</button>
+      <button id="checkpoint-save" class="primary">立即建立 Checkpoint</button>
+    </div>
+    <p class="subtle">此功能提供本機 Checkpoint 發布與讀回驗證，不代表已具備斷電安全、跨程序鎖定或系統級災難恢復能力。文件內容本身在 Workspace 寫入時另行保存。</p>
+  </section>
+
+  <div class="columns">
+    <section class="panel">
+      <h2>應用程式</h2>
+      <p class="subtle">只會顯示已隨 Mainspace 內建並核准的應用程式。</p>
+      <ul id="apps"><li>載入中…</li></ul>
+    </section>
+
+    <section class="panel" id="calculator-panel" hidden>
+      <h2>Engineering Calculator</h2>
+      <p class="subtle">透過 Graph Application 與固定公式節點執行；結果附帶節點與計畫來源。</p>
+      <div class="row">
+        <label for="calculator-formula">公式</label>
+        <select id="calculator-formula">
+          <option value="mechanics.force">力 F = m × a</option>
+          <option value="mechanics.pressure">壓力 p = F / A</option>
+          <option value="electrical.voltage">電壓 V = I × R</option>
+          <option value="electrical.power">功率 P = V × I</option>
+          <option value="chemistry.ideal_gas">理想氣體 P = nRT / V</option>
+          <option value="chemistry.molarity">莫耳濃度 c = n / V</option>
+          <option value="units.convert">單位換算</option>
+        </select>
+      </div>
+      <label for="calculator-args">參數（以逗號分隔；單位換算格式：數值,來源單位,目標單位）</label>
+      <input id="calculator-args" type="text" placeholder="12,9.81" />
+      <div class="row top-row">
+        <button id="calculator-run" class="primary">計算</button>
+        <button id="calculator-stop" class="danger">停止計算器</button>
+      </div>
+      <p id="calculator-result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel" id="text-editor-panel" hidden>
+      <h2>Text Editor</h2>
+      <p class="subtle">UTF-8 純文字編輯；與 File Manager 共用使用者工作空間。輸入後約 1.2 秒自動保存；尚在計時或保存中的緩衝仍可能因瀏覽器／程序突然中止而遺失。</p>
+      <label for="text-editor-path">文件路徑（相對於 workspace）</label>
+      <input id="text-editor-path" type="text" placeholder="notes/example.txt" />
+      <textarea id="text-editor-content" spellcheck="false" placeholder="在此編輯文字…"></textarea>
+      <div class="row editor-actions">
+        <button id="text-editor-new">新增</button>
+        <button id="text-editor-open">開啟</button>
+        <button id="text-editor-save" class="primary">保存</button>
+        <button id="text-editor-count">字數統計</button>
+        <button id="text-editor-stop" class="danger">停止編輯器</button>
+      </div>
+      <p id="text-editor-result" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel" id="file-manager-panel" hidden>
+      <h2>File Manager</h2>
+      <p class="subtle">透過 File Manager Graph capability 管理相同的使用者工作空間。</p>
+      <label for="file-manager-path">目錄或檔案路徑（相對於 workspace；根目錄留空）</label>
+      <input id="file-manager-path" type="text" placeholder="notes" />
+      <div class="row editor-actions">
+        <button id="file-manager-list" class="primary">列出目錄</button>
+        <button id="file-manager-new-file">新增檔案</button>
+        <button id="file-manager-new-dir">新增資料夾</button>
+        <button id="file-manager-rename">重新命名</button>
+        <button id="file-manager-delete" class="danger">刪除</button>
+        <button id="file-manager-stop" class="danger">停止檔案管理器</button>
+      </div>
+      <pre id="file-manager-result" aria-live="polite"></pre>
+    </section>
+
+    <section class="panel">
+      <h2>Demo 工作資料空間</h2>
+      <div class="row">
+        <button id="up">上一層</button>
+        <button id="new-file">新增文字檔</button>
+        <button id="new-dir">新增資料夾</button>
+      </div>
+      <p id="path-label" class="subtle">/</p>
+      <ul id="files"><li>載入中…</li></ul>
+      <h3>文字文件</h3>
+      <label for="editor">目前文件內容</label>
+      <textarea id="editor" spellcheck="false" disabled></textarea>
+      <div class="row editor-actions">
+        <button id="save" class="primary" disabled>保存文件</button>
+        <button id="delete" class="danger" disabled>刪除選取項目</button>
+      </div>
+    </section>
   </div>
+  </div>
+</main>
 
-  <div id="out">準備就緒。按「狀態」查看目前 runtime。</div>
+<script nonce="__CSP_NONCE__">
+"use strict";
+let csrfToken = "";
+let bootstrapCsrfToken = "";
+let currentProfile = null;
+let authMode = "login";
+let currentComponents = [];
+let selectedComponents = null;
+let activeCalculatorInstance = null;
+let activeTextEditorInstance = null;
+let activeFileManagerInstance = null;
+let textEditorSaveTimer = null;
+let textEditorDirty = false;
+let textEditorSaveInFlight = false;
 
-<script>
-async function call(path, method, body) {
-  const out = document.getElementById('out');
-  out.textContent = '呼叫中… ' + method + ' ' + path;
+const byId = (id) => document.getElementById(id);
+function showMessage(message) { byId("message").textContent = message; }
+async function request(path, method = "GET", body = undefined) {
+  const headers = {};
+  const options = { method, headers, cache: "no-store" };
+  if (method === "POST") {
+    headers["Content-Type"] = "application/json";
+    if (path === "/api/auth/register" || path === "/api/auth/login" ||
+        path === "/api/auth/recovery/reset") {
+      headers["X-Mainspace-Bootstrap-CSRF"] = bootstrapCsrfToken;
+    } else {
+      headers["X-Mainspace-CSRF"] = csrfToken;
+    }
+    options.body = JSON.stringify(body || {});
+  }
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (response.status === 401 && path !== "/api/session" && !path.startsWith("/api/auth/")) {
+    showLockedShell("登入已失效，請重新登入。");
+  }
+  if (!response.ok || data.ok === false) throw new Error(data.error || ("HTTP " + response.status));
+  return data;
+}
+function showAuth(mode, message = "") {
+  authMode = mode;
+  byId("app-shell").hidden = true;
+  byId("auth-panel").hidden = false;
+  byId("register-form").hidden = mode !== "register";
+  byId("login-form").hidden = mode !== "login";
+  byId("recovery-reset-form").hidden = true;
+  byId("recovery-reset-code").value = "";
+  byId("recovery-new-password").value = "";
+  byId("auth-title").textContent = mode === "register" ? "建立本機帳戶" : "登入 Mainspace";
+  byId("auth-description").textContent = mode === "register"
+    ? "首次啟用：建立本機帳戶與 Personal AI 配對。"
+    : "輸入本機帳戶密碼以解鎖你的工作空間。";
+  byId("auth-error").textContent = message;
+}
+async function loadBootstrap() {
+  const data = await request("/api/bootstrap");
+  bootstrapCsrfToken = data.bootstrap_csrf_token;
+  showAuth(data.account_initialized ? "login" : "register");
+  return data;
+}
+function clearTransientRecoveryCode() {
+  byId("recovery-code-display").textContent = "";
+  byId("recovery-code-display").hidden = true;
+  byId("recovery-code-ack").hidden = true;
+  byId("recovery-current-password").value = "";
+  byId("recovery-reset-code").value = "";
+  byId("recovery-new-password").value = "";
+}
+function showLockedShell(message = "") {
+  clearTransientRecoveryCode();
+  csrfToken = "";
+  currentProfile = null;
+  currentComponents = [];
+  selectedComponents = null;
+  activeCalculatorInstance = null;
+  activeTextEditorInstance = null;
+  activeFileManagerInstance = null;
+  textEditorDirty = false;
+  textEditorSaveInFlight = false;
+  clearTimeout(textEditorSaveTimer);
+  byId("settings-panel").hidden = true;
+  byId("auth-panel").hidden = false;
+  byId("app-shell").hidden = true;
+  byId("editor").value = "";
+  byId("editor").disabled = true;
+  byId("text-editor-content").value = "";
+  byId("text-editor-content").disabled = true;
+  byId("files").replaceChildren();
+  byId("apps").replaceChildren();
+  byId("auth-error").textContent = message;
+  loadBootstrap().catch(error => showAuth("login", "無法讀取本機登入狀態：" + error.message));
+}
+async function establishSession(loginData) {
+  csrfToken = loginData.csrf_token;
+  const session = await request("/api/session");
+  csrfToken = session.csrf_token;
+  currentProfile = session.profile;
+  byId("account-label").textContent = "已登入：" + session.profile.display_name;
+  byId("text-editor-content").disabled = false;
+  byId("settings-account").textContent =
+    "Profile: " + session.profile.profile_id + " · Generation " +
+    session.profile.profile_generation + "\nPersonal AI Pair: " +
+    session.personal_pair.pair_id + " · Generation " + session.personal_pair.pair_generation;
+  byId("auth-panel").hidden = true;
+  byId("app-shell").hidden = false;
+  byId("settings-panel").hidden = true;
+  await refreshAll();
+}
+byId("register-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const name = byId("register-name").value.trim();
+  const passwordInput = byId("register-password");
+  const password = passwordInput.value;
+  passwordInput.value = "";
+  byId("auth-error").textContent = "正在建立本機帳戶…";
   try {
-    const opts = { method, headers: { 'Content-Type': 'application/json' } };
-    if (body) opts.body = JSON.stringify(body);
-    const r = await fetch(path, opts);
-    const data = await r.json();
-    out.textContent = JSON.stringify(data, null, 2);
-    updateStatus(data);
-  } catch (e) {
-    out.textContent = '錯誤: ' + e;
+    await request("/api/auth/register", "POST", {
+      display_name: name, password, operation_id: crypto.randomUUID()
+    });
+    passwordInput.value = "";
+    await loadBootstrap();
+    showAuth("login", "帳戶已建立。請使用剛設定的密碼登入。");
+    byId("login-password").focus();
+  } catch (error) {
+    showAuth("register", "註冊未完成：" + error.message);
+  }
+});
+byId("recovery-open").addEventListener("click", () => {
+  byId("login-form").hidden = true;
+  byId("recovery-reset-form").hidden = false;
+  byId("auth-title").textContent = "使用離線復原碼";
+  byId("auth-description").textContent = "復原成功後，請使用新密碼正常登入。";
+  byId("auth-error").textContent = "";
+});
+byId("recovery-cancel").addEventListener("click", () => showAuth("login"));
+byId("recovery-reset-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const codeInput = byId("recovery-reset-code");
+  const passwordInput = byId("recovery-new-password");
+  const recoveryCode = codeInput.value;
+  const newPassword = passwordInput.value;
+  codeInput.value = "";
+  passwordInput.value = "";
+  byId("auth-error").textContent = "正在驗證復原碼並重設密碼…";
+  try {
+    await request("/api/auth/recovery/reset", "POST", {
+      recovery_code: recoveryCode, new_password: newPassword
+    });
+    // The reset is committed once the POST succeeds. A later bootstrap refresh
+    // failure must not misreport the one-time recovery code as unconsumed.
+    showAuth("login", "密碼已重設。請使用新密碼登入；復原碼已失效。");
+    try {
+      await loadBootstrap();
+      showAuth("login", "密碼已重設。請使用新密碼登入；復原碼已失效。");
+    } catch (refreshError) {
+      showAuth("login", "密碼已重設，但無法刷新本機登入狀態。請重新整理頁面後使用新密碼登入。");
+    }
+  } catch (error) {
+    showAuth("login", "無法完成復原：" + error.message);
+  } finally {
+    codeInput.value = "";
+    passwordInput.value = "";
+  }
+});
+byId("login-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const passwordInput = byId("login-password");
+  const password = passwordInput.value;
+  passwordInput.value = "";
+  byId("auth-error").textContent = "正在驗證本機帳戶…";
+  try {
+    const result = await request("/api/auth/login", "POST", { password });
+    passwordInput.value = "";
+    await establishSession(result);
+  } catch (error) {
+    passwordInput.value = "";
+    showAuth("login", "登入失敗：" + error.message);
+  }
+});
+byId("settings-open").addEventListener("click", async () => {
+  byId("settings-panel").hidden = false;
+  try { await Promise.all([loadProviderSettings(), loadRecoverySettings()]); }
+  catch (error) { byId("settings-message").textContent = "設定狀態讀取失敗：" + error.message; }
+});
+byId("settings-close").addEventListener("click", () => {
+  clearTransientRecoveryCode();
+  byId("settings-panel").hidden = true;
+});
+byId("logout").addEventListener("click", async () => {
+  if (!confirm("登出並鎖定本機工作空間？")) return;
+  try {
+    await request("/api/auth/logout", "POST", {});
+    showLockedShell("已登出。私人工作空間目前已鎖定。");
+  } catch (error) {
+    showMessage("登出未完成：" + error.message);
+  }
+});
+async function loadRecoverySettings() {
+  const result = await request("/api/auth/recovery/status");
+  byId("recovery-status").textContent = result.enabled
+    ? "離線復原已啟用（第 " + result.generation + " 代）。輪替會使目前復原碼失效。"
+    : "尚未設定離線復原碼。請先重新輸入目前密碼。";
+  byId("recovery-code-display").hidden = true;
+  byId("recovery-code-display").textContent = "";
+  byId("recovery-code-ack").hidden = true;
+}
+byId("recovery-enroll").addEventListener("click", async () => {
+  const input = byId("recovery-current-password");
+  const password = input.value;
+  input.value = "";
+  if (!password) { byId("settings-message").textContent = "請輸入目前密碼以重新驗證。"; return; }
+  if (!confirm("建立新復原碼會使舊復原碼立即失效。請確認你能立即離線保存新碼。")) return;
+  try {
+    const result = await request("/api/auth/recovery/enroll", "POST", { current_password: password });
+    byId("recovery-code-display").textContent = result.recovery_code;
+    byId("recovery-code-display").hidden = false;
+    byId("recovery-code-ack").hidden = false;
+    byId("recovery-status").textContent = "新復原碼只顯示這一次；保存後請立即隱藏。";
+    byId("settings-message").textContent = "復原碼已建立。不要截圖上傳或存入 Mainspace 工作空間。";
+  } catch (error) {
+    byId("settings-message").textContent = "無法建立復原碼：" + error.message;
+    try { await loadRecoverySettings(); } catch (_) {}
+  } finally {
+    input.value = "";
+  }
+});
+byId("recovery-code-ack").addEventListener("click", () => {
+  byId("recovery-code-display").textContent = "";
+  byId("recovery-code-display").hidden = true;
+  byId("recovery-code-ack").hidden = true;
+  loadRecoverySettings().catch(error => {
+    byId("recovery-status").textContent = "狀態讀取失敗：" + error.message;
+  });
+});
+
+async function loadProviderSettings() {
+  const result = await request("/api/providers");
+  const vault = result.secret_store || {};
+  // D6.3 live platform acceptance is deliberately deferred. Backend import alone
+  // is not proof of a working credential round-trip, so keep writes disabled.
+  const liveVaultAccepted = false;
+  const available = vault.backend_available === true && liveVaultAccepted;
+  byId("provider-vault-status").textContent = available
+    ? "OS 憑證庫已通過平台驗收：" + (vault.backend || "已載入")
+    : "Provider API Key 暫不可保存：D6.3 的 OS Vault 實際寫入／讀回／刪除尚未驗收。" +
+      (vault.backend_available === true ? " Backend 已載入，但這不代表 round-trip 成功。" :
+       (vault.reason ? " 原因：" + vault.reason : ""));
+  byId("provider-key").disabled = !available;
+  byId("provider-save").disabled = !available;
+  const list = byId("provider-status");
+  list.replaceChildren();
+  for (const item of result.providers || []) {
+    const li = document.createElement("li");
+    li.textContent = item.display_name + "：" +
+      (item.credential_present ? "已設定（第 " + item.credential_generation + " 代；不顯示密鑰）" : "未設定");
+    list.append(li);
+  }
+  const selected = (result.providers || []).find(item => item.provider_id === byId("provider-id").value);
+  byId("provider-delete").disabled = !available || !selected || !selected.credential_present;
+}
+byId("provider-id").addEventListener("change", async () => {
+  byId("provider-key").value = "";
+  try { await loadProviderSettings(); } catch (error) { byId("settings-message").textContent = error.message; }
+});
+byId("provider-save").addEventListener("click", async () => {
+  const input = byId("provider-key");
+  const apiKey = input.value;
+  input.value = "";
+  if (!apiKey) { byId("settings-message").textContent = "請先輸入 API Key。"; return; }
+  try {
+    await request("/api/providers/credential", "POST", {
+      provider_id: byId("provider-id").value, api_key: apiKey
+    });
+    byId("settings-message").textContent = "憑證保存請求成功；不會自動呼叫 Provider。";
+    await loadProviderSettings();
+  } catch (error) {
+    byId("settings-message").textContent = "憑證未保存：" + error.message + "。輸入欄已清空。";
+    try { await loadProviderSettings(); } catch (_) {}
+  }
+});
+byId("provider-delete").addEventListener("click", async () => {
+  const provider = byId("provider-id").value;
+  if (!confirm("確定刪除 " + provider + " 的本機 API Key？")) return;
+  try {
+    await request("/api/providers/credential/delete", "POST", { provider_id: provider });
+    byId("settings-message").textContent = "刪除請求已完成。";
+    await loadProviderSettings();
+  } catch (error) { byId("settings-message").textContent = "刪除未完成：" + error.message; }
+});
+
+function renderEntries(entries) {
+  const list = byId("files");
+  list.replaceChildren();
+  for (const entry of entries) {
+    const li = document.createElement("li");
+    const row = document.createElement("div");
+    row.className = "file";
+    const button = document.createElement("button");
+    const marker = entry.kind === "directory" ? "📁" : entry.kind === "file" ? "📄" : "⚠";
+    button.textContent = marker + " " + entry.name;
+    button.disabled = entry.kind === "unsupported";
+    button.addEventListener("click", async () => {
+      const next = [...currentComponents, entry.name];
+      if (entry.kind === "directory") {
+        currentComponents = next;
+        selectedComponents = null;
+        byId("editor").value = "";
+        byId("editor").disabled = true;
+        byId("save").disabled = true;
+        byId("delete").disabled = true;
+        await loadWorkspace();
+      } else if (entry.kind === "file") {
+        selectedComponents = next;
+        try {
+          const result = await request("/api/workspace/read", "POST", { components: next });
+          const binary = atob(result.data_base64);
+          const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+          byId("editor").value = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+          byId("editor").disabled = false;
+          byId("save").disabled = false;
+          byId("delete").disabled = false;
+          showMessage("已開啟 " + entry.name);
+        } catch (error) {
+          byId("editor").value = "";
+          byId("editor").disabled = true;
+          byId("save").disabled = true;
+          byId("delete").disabled = false;
+          showMessage("無法以 UTF-8 文字開啟：" + error.message);
+        }
+      }
+    });
+    row.append(button);
+    if (entry.kind !== "unsupported") {
+      const renameButton = document.createElement("button");
+      renameButton.textContent = "重新命名";
+      renameButton.addEventListener("click", async () => {
+        const name = prompt("輸入新名稱", entry.name);
+        if (!name || name === entry.name) return;
+        try {
+          await request("/api/workspace/rename", "POST", {
+            source_components: [...currentComponents, entry.name],
+            target_components: [...currentComponents, name]
+          });
+          if (selectedComponents && selectedComponents.join("/") === [...currentComponents, entry.name].join("/")) {
+            selectedComponents = [...currentComponents, name];
+          }
+          await loadWorkspace();
+          showMessage("已重新命名。");
+        } catch (error) { showMessage(error.message); }
+      });
+      row.append(renameButton);
+      const deleteButton = document.createElement("button");
+      deleteButton.textContent = "刪除";
+      deleteButton.className = "danger";
+      deleteButton.addEventListener("click", async () => {
+        if (!confirm("確定刪除 " + entry.name + "？資料夾只允許空資料夾刪除。")) return;
+        try {
+          await request("/api/workspace/delete", "POST", {
+            components: [...currentComponents, entry.name]
+          });
+          if (selectedComponents && selectedComponents.join("/") === [...currentComponents, entry.name].join("/")) {
+            selectedComponents = null;
+            byId("editor").value = "";
+            byId("editor").disabled = true;
+            byId("save").disabled = true;
+            byId("delete").disabled = true;
+          }
+          await loadWorkspace();
+          showMessage("已刪除。");
+        } catch (error) { showMessage(error.message); }
+      });
+      row.append(deleteButton);
+    }
+    const size = document.createElement("span");
+    size.className = "subtle";
+    size.textContent = entry.kind === "file" ? entry.size_bytes + " bytes" : entry.kind;
+    row.append(size);
+    li.append(row);
+    list.append(li);
+  }
+  if (!entries.length) {
+    const li = document.createElement("li");
+    li.textContent = "此資料夾目前是空的。";
+    list.append(li);
   }
 }
-function updateStatus(d) {
-  if (!d) return;
-  const st = document.getElementById('state');
-  const hl = document.getElementById('health');
-  const cs = document.getElementById('cons');
-  if (d.state) { st.textContent = 'state: ' + d.state; st.className = 'pill ' + (d.state==='READY'?'ok':'warn'); }
-  if (d.health && d.health.level) { hl.textContent = 'health: ' + d.health.level; hl.className = 'pill ' + (d.health.level==='green'?'ok':'warn'); }
-  if (d.capacity && typeof d.capacity.conservation_ok !== 'undefined') {
-    cs.textContent = 'conservation: ' + d.capacity.conservation_ok;
-    cs.className = 'pill ' + (d.capacity.conservation_ok?'ok':'warn');
-  }
-  // demo 回傳也帶 state
-  if (d.read_back) { /* no-op */ }
+async function loadWorkspace() {
+  byId("path-label").textContent = "/" + currentComponents.join("/");
+  const result = await request("/api/workspace/list", "POST", { components: currentComponents });
+  renderEntries(result.entries);
 }
-// 初始載入狀態
-call('/api/status','GET');
+async function loadApps() {
+  const result = await request("/api/apps");
+  const list = byId("apps");
+  list.replaceChildren();
+  if (!result.applications.length) {
+    const li = document.createElement("li");
+    li.textContent = "內建應用程式目錄尚未完成註冊；此階段先驗證本機 Host 與工作資料空間。";
+    list.append(li);
+    return;
+  }
+  for (const app of result.applications) {
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.textContent = app.title_key + " (" + app.version + ")";
+    button.addEventListener("click", async () => {
+      try {
+        const activeByApp = {
+          "org.mainspace.engineering-calculator": activeCalculatorInstance,
+          "org.mainspace.text-editor": activeTextEditorInstance,
+          "org.mainspace.file-manager": activeFileManagerInstance
+        };
+        if (activeByApp[app.application_id]) {
+          showMessage("此應用程式已在執行中。");
+          return;
+        }
+        const started = await request("/api/apps/start", "POST", {
+          application_id: app.application_id, version: app.version
+        });
+        showMessage("已啟動應用程式：" + started.instance_id);
+        if (app.application_id === "org.mainspace.engineering-calculator") {
+          activeCalculatorInstance = started.instance_id;
+          byId("calculator-panel").hidden = false;
+        } else if (app.application_id === "org.mainspace.text-editor") {
+          activeTextEditorInstance = started.instance_id;
+          byId("text-editor-panel").hidden = false;
+        } else if (app.application_id === "org.mainspace.file-manager") {
+          activeFileManagerInstance = started.instance_id;
+          byId("file-manager-panel").hidden = false;
+        }
+        await loadStatus();
+      } catch (error) { showMessage(error.message); }
+    });
+    li.append(button);
+    list.append(li);
+  }
+}
+async function loadStatus() {
+  const data = await request("/api/status");
+  byId("host-state").textContent = "Host: " + data.host_state;
+  byId("runtime-state").textContent = "Runtime: " + data.runtime_state;
+  byId("app-count").textContent = "Apps: " + data.application_count;
+  byId("host-state").className = "pill " + (data.host_state === "ready" ? "ok" : "warn");
+  byId("runtime-state").className = "pill " + (data.runtime_state === "READY" ? "ok" : "warn");
+  const checkpoint = data.checkpoint;
+  if (checkpoint) {
+    const last = checkpoint.last_success_at_unix_ns
+      ? new Date(checkpoint.last_success_at_unix_ns / 1000000).toLocaleString()
+      : "尚無成功紀錄";
+    byId("checkpoint-status").textContent =
+      "Generation " + checkpoint.generation + " · " +
+      (checkpoint.enabled ? "自動保存已啟用" : "自動保存已停用") + " · " +
+      checkpoint.interval_minutes + " 分鐘 · 最近成功：" + last + " · " +
+      "狀態：" + checkpoint.recovery_status +
+      (checkpoint.dirty ? " · 資料待建立新 Checkpoint" : "") +
+      (checkpoint.pending ? " · 發布待完成" : "") +
+      (checkpoint.last_error ? " · 錯誤：" + checkpoint.last_error : "");
+    byId("checkpoint-enabled").checked = checkpoint.enabled;
+    byId("checkpoint-interval").value = String(checkpoint.interval_minutes);
+  } else {
+    byId("checkpoint-status").textContent = "Checkpoint 服務不可用。";
+  }
+  const instances = (data.application_runtime && data.application_runtime.instances) || [];
+  const calculator = instances.find(item =>
+    item.application_id === "org.mainspace.engineering-calculator" &&
+    String(item.state).toLowerCase() === "running"
+  );
+  activeCalculatorInstance = calculator ? calculator.instance_id : null;
+  byId("calculator-panel").hidden = !activeCalculatorInstance;
+  const editor = instances.find(item => item.application_id === "org.mainspace.text-editor" &&
+    String(item.state).toLowerCase() === "running");
+  activeTextEditorInstance = editor ? editor.instance_id : null;
+  byId("text-editor-panel").hidden = !activeTextEditorInstance;
+  const manager = instances.find(item => item.application_id === "org.mainspace.file-manager" &&
+    String(item.state).toLowerCase() === "running");
+  activeFileManagerInstance = manager ? manager.instance_id : null;
+  byId("file-manager-panel").hidden = !activeFileManagerInstance;
+}
+async function refreshAll() {
+  try {
+    await Promise.all([loadStatus(), loadApps(), loadWorkspace()]);
+    showMessage("本機 Mainspace Host 已就緒。");
+  } catch (error) { showMessage("載入失敗：" + error.message); }
+}
+byId("checkpoint-save").addEventListener("click", async () => {
+  try {
+    const result = await request("/api/checkpoint/save", "POST", {});
+    const checkpoint = result.checkpoint;
+    if (!result.ok) throw new Error(checkpoint.last_error || "Checkpoint 發布失敗");
+    showMessage("Checkpoint generation " + checkpoint.generation + " 已發布並讀回驗證。");
+    await loadStatus();
+  } catch (error) { showMessage("Checkpoint 失敗：" + error.message); }
+});
+byId("checkpoint-configure").addEventListener("click", async () => {
+  try {
+    const result = await request("/api/checkpoint/configure", "POST", {
+      enabled: byId("checkpoint-enabled").checked,
+      interval_minutes: Number(byId("checkpoint-interval").value)
+    });
+    showMessage("自動保存設定已更新。");
+    byId("checkpoint-status").textContent =
+      "Generation " + result.checkpoint.generation + " · " +
+      (result.checkpoint.enabled ? "啟用" : "停用") + " · " +
+      result.checkpoint.interval_minutes + " 分鐘";
+  } catch (error) { showMessage("設定失敗：" + error.message); }
+});
+byId("refresh").addEventListener("click", refreshAll);
+byId("up").addEventListener("click", async () => {
+  if (currentComponents.length) currentComponents.pop();
+  selectedComponents = null;
+  byId("editor").value = "";
+  byId("editor").disabled = true;
+  byId("save").disabled = true;
+  byId("delete").disabled = true;
+  await loadWorkspace();
+});
+byId("new-file").addEventListener("click", async () => {
+  const name = prompt("新文字檔名稱");
+  if (!name) return;
+  try {
+    await request("/api/workspace/create-file", "POST", {
+      components: [...currentComponents, name]
+    });
+    await loadWorkspace();
+    showMessage("已建立檔案。");
+  } catch (error) { showMessage(error.message); }
+});
+byId("new-dir").addEventListener("click", async () => {
+  const name = prompt("新資料夾名稱");
+  if (!name) return;
+  try {
+    await request("/api/workspace/create-directory", "POST", {
+      components: [...currentComponents, name]
+    });
+    await loadWorkspace();
+    showMessage("已建立資料夾。");
+  } catch (error) { showMessage(error.message); }
+});
+byId("save").addEventListener("click", async () => {
+  if (!selectedComponents) return;
+  try {
+    const bytes = new TextEncoder().encode(byId("editor").value);
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    await request("/api/workspace/write", "POST", {
+      components: selectedComponents,
+      data_base64: btoa(binary)
+    });
+    showMessage("文件已保存至本機 Demo workspace。");
+    await loadWorkspace();
+  } catch (error) { showMessage(error.message); }
+});
+byId("delete").addEventListener("click", async () => {
+  if (!selectedComponents) return;
+  if (!confirm("確定刪除選取文件？資料夾只允許空資料夾刪除。")) return;
+  try {
+    await request("/api/workspace/delete", "POST", { components: selectedComponents });
+    selectedComponents = null;
+    byId("editor").value = "";
+    byId("editor").disabled = true;
+    byId("save").disabled = true;
+    byId("delete").disabled = true;
+    await loadWorkspace();
+    showMessage("已刪除。");
+  } catch (error) { showMessage(error.message); }
+});
+function appPath(id) {
+  const value = byId(id).value.trim();
+  if (!value) return [];
+  const parts = value.split("/");
+  if (parts.some(part => !part || part === "." || part === "..")) {
+    throw new Error("路徑必須是安全的相對路徑。");
+  }
+  return parts;
+}
+async function invokeTextEditor(operation, payload) {
+  const response = await request("/api/apps/invoke", "POST", {
+    instance_id: activeTextEditorInstance, operation, payload
+  });
+  if (response.result && response.result.ok === false) throw new Error(response.result.error);
+  return response.result;
+}
+async function invokeFileManager(operation, payload) {
+  const response = await request("/api/apps/invoke", "POST", {
+    instance_id: activeFileManagerInstance, operation, payload
+  });
+  if (response.result && response.result.ok === false) throw new Error(response.result.error);
+  return response.result;
+}
+async function saveTextEditorBuffer() {
+  if (!activeTextEditorInstance || !textEditorDirty || textEditorSaveInFlight) return false;
+  const path = appPath("text-editor-path");
+  if (!path.length) {
+    byId("text-editor-result").textContent = "請先指定文件路徑。";
+    return false;
+  }
+  const snapshot = byId("text-editor-content").value;
+  textEditorSaveInFlight = true;
+  try {
+    const result = await invokeTextEditor("document.save", { components: path, text: snapshot });
+    if (byId("text-editor-content").value === snapshot) {
+      textEditorDirty = false;
+      byId("text-editor-result").textContent = "已自動保存 " + result.size_bytes + " bytes";
+    }
+    await loadWorkspace();
+    await loadStatus();
+    return true;
+  } catch (error) {
+    byId("text-editor-result").textContent = "自動保存失敗：" + error.message;
+    return false;
+  } finally {
+    textEditorSaveInFlight = false;
+    if (textEditorDirty) {
+      clearTimeout(textEditorSaveTimer);
+      textEditorSaveTimer = setTimeout(saveTextEditorBuffer, 1200);
+    }
+  }
+}
+function scheduleTextEditorSave() {
+  textEditorDirty = true;
+  byId("text-editor-result").textContent = "有尚未保存的變更…";
+  clearTimeout(textEditorSaveTimer);
+  textEditorSaveTimer = setTimeout(saveTextEditorBuffer, 1200);
+}
+byId("text-editor-content").addEventListener("input", scheduleTextEditorSave);
+byId("text-editor-new").addEventListener("click", async () => {
+  try {
+    if (textEditorDirty && !(await saveTextEditorBuffer())) return;
+    const result = await invokeTextEditor("document.new", { components: appPath("text-editor-path") });
+    byId("text-editor-content").value = "";
+    textEditorDirty = false;
+    byId("text-editor-result").textContent = "已建立空白文件：" + result.name;
+    await loadStatus();
+  } catch (error) { showMessage(error.message); }
+});
+byId("text-editor-open").addEventListener("click", async () => {
+  try {
+    if (textEditorDirty && !(await saveTextEditorBuffer())) return;
+    const result = await invokeTextEditor("document.open", { components: appPath("text-editor-path") });
+    byId("text-editor-content").value = result.text;
+    textEditorDirty = false;
+    byId("text-editor-result").textContent = result.size_bytes + " bytes";
+  } catch (error) { showMessage(error.message); }
+});
+byId("text-editor-save").addEventListener("click", async () => {
+  try {
+    if (!textEditorDirty) textEditorDirty = true;
+    clearTimeout(textEditorSaveTimer);
+    const saved = await saveTextEditorBuffer();
+    if (saved) showMessage("Text Editor 已保存文件並更新 Checkpoint。");
+  } catch (error) { showMessage(error.message); }
+});
+byId("text-editor-count").addEventListener("click", async () => {
+  try {
+    const result = await invokeTextEditor("document.count_words", { text: byId("text-editor-content").value });
+    byId("text-editor-result").textContent = result.words + " words / " + result.characters + " characters / " + result.bytes + " bytes";
+  } catch (error) { showMessage(error.message); }
+});
+byId("text-editor-stop").addEventListener("click", async () => {
+  try {
+    clearTimeout(textEditorSaveTimer);
+    if (textEditorDirty && !(await saveTextEditorBuffer())) return;
+    await request("/api/apps/stop", "POST", { instance_id: activeTextEditorInstance });
+    activeTextEditorInstance = null; byId("text-editor-panel").hidden = true;
+    await loadStatus(); showMessage("Text Editor 已停止。");
+  } catch (error) { showMessage(error.message); }
+});
+window.addEventListener("beforeunload", event => {
+  if (textEditorDirty || textEditorSaveInFlight) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+byId("file-manager-list").addEventListener("click", async () => {
+  try {
+    const result = await invokeFileManager("workspace.list", { components: appPath("file-manager-path") });
+    byId("file-manager-result").textContent = JSON.stringify(result.entries, null, 2);
+  } catch (error) { showMessage(error.message); }
+});
+byId("file-manager-new-file").addEventListener("click", async () => {
+  const name = prompt("新檔案名稱"); if (!name) return;
+  try {
+    const components = appPath("file-manager-path"); components.push(name);
+    await invokeFileManager("workspace.create_file", { components });
+    byId("file-manager-list").click(); await loadWorkspace(); await loadStatus();
+  } catch (error) { showMessage(error.message); }
+});
+byId("file-manager-new-dir").addEventListener("click", async () => {
+  const name = prompt("新資料夾名稱"); if (!name) return;
+  try {
+    const components = appPath("file-manager-path"); components.push(name);
+    await invokeFileManager("workspace.create_directory", { components });
+    byId("file-manager-list").click(); await loadWorkspace(); await loadStatus();
+  } catch (error) { showMessage(error.message); }
+});
+byId("file-manager-rename").addEventListener("click", async () => {
+  const source = prompt("來源檔案／資料夾路徑（相對於 workspace）"); if (!source) return;
+  const target = prompt("目標路徑（相對於 workspace）"); if (!target) return;
+  try {
+    const split = value => value.split("/").filter(Boolean);
+    await invokeFileManager("workspace.rename", {
+      source_components: split(source), target_components: split(target)
+    });
+    byId("file-manager-list").click(); await loadWorkspace(); await loadStatus();
+  } catch (error) { showMessage(error.message); }
+});
+byId("file-manager-delete").addEventListener("click", async () => {
+  const path = prompt("刪除檔案或空資料夾路徑（相對於 workspace）"); if (!path) return;
+  if (!confirm("確定刪除？資料夾必須為空。")) return;
+  try {
+    await invokeFileManager("workspace.delete", { components: path.split("/").filter(Boolean) });
+    byId("file-manager-list").click(); await loadWorkspace(); await loadStatus();
+  } catch (error) { showMessage(error.message); }
+});
+byId("file-manager-stop").addEventListener("click", async () => {
+  try {
+    await request("/api/apps/stop", "POST", { instance_id: activeFileManagerInstance });
+    activeFileManagerInstance = null; byId("file-manager-panel").hidden = true;
+    await loadStatus(); showMessage("File Manager 已停止。");
+  } catch (error) { showMessage(error.message); }
+});
+byId("calculator-stop").addEventListener("click", async () => {
+  if (!activeCalculatorInstance) return;
+  try {
+    await request("/api/apps/stop", "POST", { instance_id: activeCalculatorInstance });
+    activeCalculatorInstance = null;
+    byId("calculator-panel").hidden = true;
+    showMessage("Engineering Calculator 已停止。");
+    await loadStatus();
+  } catch (error) { showMessage("停止失敗：" + error.message); }
+});
+byId("calculator-run").addEventListener("click", async () => {
+  if (!activeCalculatorInstance) return;
+  const formula = byId("calculator-formula").value;
+  const parts = byId("calculator-args").value.split(",").map(value => value.trim());
+  let args;
+  if (formula === "units.convert") {
+    if (parts.length !== 3) { showMessage("單位換算需要：數值,來源單位,目標單位"); return; }
+    args = [Number(parts[0]), parts[1], parts[2]];
+  } else {
+    args = parts.map(Number);
+  }
+  try {
+    const response = await request("/api/apps/invoke", "POST", {
+      instance_id: activeCalculatorInstance,
+      operation: "calculate",
+      payload: { formula: formula, args: args }
+    });
+    const result = response.result;
+    byId("calculator-result").textContent =
+      "結果：" + result.result + "\n" +
+      "節點：" + result.node_id + "\n" +
+      "Plan：" + result.plan_hash;
+    showMessage("計算完成。");
+  } catch (error) { showMessage("計算失敗：" + error.message); }
+});
+byId("shutdown").addEventListener("click", async () => {
+  if (!confirm("關閉本機 Mainspace Demo？")) return;
+  try {
+    await request("/api/shutdown", "POST", { confirm: true });
+    showMessage("已接受關閉要求；可以關閉此分頁。");
+  } catch (error) { showMessage(error.message); }
+});
+(async () => {
+  try {
+    await loadBootstrap();
+  } catch (error) {
+    showAuth("login", "無法連接 Mainspace：" + error.message);
+  }
+})();
 </script>
 </body>
 </html>
-PY

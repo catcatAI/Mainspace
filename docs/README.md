@@ -160,3 +160,12 @@
 - `OWNER_MUTATION_GATE_V2_GRAPH_INTEGRATION_READINESS_REVIEW.md` — W4.15-A3.12.42 獨立確認 Gate v2 已可供未來消費者使用；Graph lifecycle 整合仍受 callback、receipt、資源 Profile 與 E0 target 阻擋。
 - `DISPOSABLE_E0_TARGET_AVAILABILITY_AND_CONTROL_PLANE_READINESS_REVIEW.md` — W4.15-A3.12.43 靜態盤點 E0 target、CI、cgroup 配額與 teardown 控制；結論 NOT READY。
 - `DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_AND_AUTHORIZATION_PACKAGE.md` — W4.15-A3.12.44 比較 GitHub runner、CodeBuild、EC2；條件式建議台北區 EC2 disposable VM，實際 provisioning/no-op 仍須另行明確批准。
+- `LOCAL_RUNNABLE_DEMO_SCOPE_AND_EXECUTION_REBASELINE.md` — 首個 Demo 改為本機、離線、bundled trusted NATIVE apps；雲端/E0 不再阻塞 Demo。
+- `LOCAL_DEMO_APPLICATION_AND_WORKSPACE_CONTRACT.md` — W7.10-D1 首批 bundled app、capability、workspace confinement、localhost serialization 與 checkpoint 契約。
+- `LOCAL_DEMO_COMPOSITION_ROOT_AND_HTTP_ADAPTER_DESIGN.md` — D2 composition root、CAS/Registry pin handoff、serialized localhost HTTP adapter 與啟停順序。
+- `LOCAL_DEMO_BUNDLED_APPLICATION_REGISTRATION_AND_CAPABILITY_DESIGN.md` — D3 first-party Calculator/Editor/File Manager Graph registration, CAS/Registry, factory/context and capability design.
+- `LOCAL_ACCOUNT_AUTHENTICATION_AND_PROVIDER_CREDENTIAL_ARCHITECTURE.md` — D6 local account/authentication, profile/pair ownership, OS SecretStore and Settings UI; D6.3 live vault acceptance remains a Demo release blocker; D6.4 bounded UI slice accepted.
+- `LOCAL_ACCOUNT_RECOVERY_AND_LEGACY_IMPORT_CONTRACT.md` — D6.5.0 offline account recovery and copy-only legacy workspace import contract.
+- `MAINSPACE_DEMO_RELEASE_DEFINITION.md` — Demo A/B/C release scope, cross-cutting gates, current blockers and evidence maturity rules; definition only, no release accepted.
+- `MAINSPACE_DEMO_A_ACCEPTANCE_RUNBOOK.md` — clean-state manual Demo A acceptance sequence, expected outcomes, evidence bundle and recovery release gate; prepared, not executed.
+- `D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md` — D6.5.1 single-server-per-canonical-state-root lock design, cross-platform mechanism, lifecycle and acceptance matrix; implementation pending.

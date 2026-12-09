@@ -290,7 +290,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | W7.7 | Release audit: license/third-party/assets/secrets/history/tests | BLOCKED | 所有 release blockers 關閉 | R-GOV-001（必讀）；R-GOV-001（必讀：license/supply-chain/release audit） |
 | W7.8 | Design Preview release acceptance | NOT STARTED | 文件/程式/測試/限制一致 | R-GOV-001（必讀）；依 Design Preview 涵蓋應用回指 R-UX-*、R-AI-*、R-APP-001（必讀） |
 | W7.9 | Application compatibility corpus: install/run/functional/failure/update/uninstall matrix across NATIVE/ADAPTED/TRANSLATED/VM-GUEST paths | PLANNED / BLOCKED by W3.5–W3.7 and relevant W4/W6 gates | 分類選取應用與版本；逐項記錄 API/ABI/ISA/backend、安裝與功能測試、權限/資源/復原；不得在日用主機盲目批量安裝執行；VM 另行核准 | R-GOV-001（必讀）；R-APP-001、R-AI-002、R-AI-003、R-AI-004、R-HW-001（必讀：compatibility corpus） |
-| W7.10 | Runnable Common-Application Demo Gate（小型常見應用 pilot corpus；安裝、啟動、核心功能、檔案／資料、UI/input、更新回退與恢復） | PROPOSAL / UNSCHEDULED | 依 W3.5–W3.10、選定 W4、單一選定 W6 相容路線、W2.16/W2.21 persistence gate 與 W7.3 E0；實際 Guest/translated app 需獨立核准環境；不等於 Alpha 或 Early OS | R-GOV-001（必讀）；R-APP-001（必讀：application identity/Registry/Supervisor）；依選定 pilot path 查閱 R-AI-002/003/004 與 R-HW-001（條件式） |
+| W7.10 | Local Runnable Software Demo Gate：Demo A 本機可運作系統 → Demo B AI 整合 → Demo C 公開展示候選；固定 trusted bundled apps、帳戶／Profile／PersonalAI、Workspace、checkpoint、Settings、授權式 AI、發布與回歸證據 | DEMO-FIRST REBASELINE; D0–D5 ACCEPTED; D6.0–D6.4 ACCEPTED bounded slices; D6.3 live vault and D6.5.1 recovery HTTP gates OPEN; no Demo release accepted | 依 `docs/MAINSPACE_DEMO_RELEASE_DEFINITION.md`。A 不要求雲端、外部 AI、AWS E0 VM、W3.7 hostile-app isolation、完整 W3.8 legacy path projection、W2.16 power-loss durability、W6 translation/VM 或 W8 hardware；A 若排除 recovery，必須驗證 UI 與公開 route 均 fail-closed，不能只隱藏按鈕。B 必須通過 D6.3 真實 OS Vault round-trip、資料披露同意及授權呼叫；C 再要求 Browser E2E、安裝更新回退、可及性／在地化與 release audit。checkpoint 不等於 backup/power-loss guarantee；bundled apps 不等於一般 app 相容性；不等於 Alpha/Early OS | R-GOV-001（必讀）；R-APP-001（必讀）；R-UX-002/005/006（依 workspace/UI/input/accessibility 使用）；R-AI-002/003/004（B 工作流程比較）；R-HW-001 不屬 A/B 前置 |
 
 ### W8 — 專用硬體與 Early OS
 
@@ -307,535 +307,64 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 
 ## 4. 現在真正的下一步（全專案只允許一個主工作包）
 
-**NEXT CANDIDATE = W4.15-A3.12.45 — E0 Provider Account / Quota / Cost Preflight and Provisioning Authorization Review (PROPOSED; read-only, owner-supplied evidence).** Verify whether an AWS account exists and is authorized for ap-east-2, inspect account quotas/allowed instance and service policies, produce a concrete cost estimate, and review the exact infrastructure-as-code plan. Do not enable a Region, create resources, alter IAM/VPC/network policy, launch an instance, upload source, run a no-op process or spend money. If account evidence is unavailable, pause for owner decision rather than silently switching providers. E0 target and Graph Runtime remain NOT READY. Evidence: docs/DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_AND_AUTHORIZATION_PACKAGE.md and records/W4_15_A3_12_44_DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_2026-12-09.md.
+**NEXT CANDIDATE = W7.10-D6.5.1 — Offline account recovery owner, routes and installation-wide instance ownership (IMPLEMENTATION IN PROGRESS; NOT ACCEPTED).** Recovery owner/UI implementation remains in place: strict v1/v2 account record, explicit migration, expected-record atomic update, one-time 256-bit recovery code, salted/versioned scrypt verifier, prepared single-use reset, account-generation rotation, Host checkpoint/close before commit, and session/cookie/provider-owner invalidation on post-teardown failure. Latest selected owner/server regression evidence: 52 passed in 9.41s; exact py_compile and git diff --check passed. Owner tests cover migration, enrollment/rotation, single use, stale plan, uncertain commit, malformed-code throttling and invalid-new-password throttling. Recovery HTTP route/failure-injection tests remain missing. Follow-up source review confirmed process-local account CAS/session ownership is insufficient if two server processes share one state root. Decision selected: one exclusive Demo Server process per canonical state root, using standard-library POSIX fcntl.flock / Windows msvcrt.locking plus an in-process path registry; permanent lock file is never unlinked; acquire before listener bind/state use; rollback on constructor failure; release only after complete listener/Host/session shutdown; cleanup failure retains lock. Design: docs/D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md. Runtime lock is NOT implemented or verified. Latest lifecycle source review found production main() and the common pytest fixture currently close the listener before Host teardown; therefore lock release cannot be tied to server_close() alone. A single idempotent shutdown coordinator and corresponding fixture updates are required. Direct server_close() must close only the listener and never release the lock; the coordinator may release only after listener close, clean Host checkpoint/teardown (or never-activated Host), and session revocation all succeed. Cleanup failure is latched; missing demo_host is not proof of success. Constructor/bind rollback is separate. Detailed invariants and failure tests: section 8 of docs/D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md. The prior focused test-file edit was blocked by the execution safety gate; do not bypass it or implement an untestable lock lifecycle. Latest CLI source review also confirmed that startup Host cleanup can fail before demo_host publication while host_cleanup_failed is latched, and a listener-close exception can skip later sequential finally cleanup; the coordinator must honor the latch, best-effort independent cleanup, and retain ownership on any failure (design Section 10). Linux/Windows/macOS lock verification is pending; current host can verify Linux only. D6.5.1 cannot be accepted; D6.5.2 must not start. Progress and evidence: records/W7_10_D6_5_1_RECOVERY_OWNER_IMPLEMENTATION_PROGRESS_2026-12-09.md and records/W7_10_D6_5_1_INSTANCE_LOCK_SOURCE_REVIEW_2026-12-09.md. D6.5.3 browser E2E remains separate; D6.3 live OS-vault round-trip remains a Demo B release blocker. The W7.10 release tracks and cross-cutting gates are planning artifacts, not accepted releases.
 
-W4.10-A0 已完成並 ACCEPTED：對照 Color/Text/Asset/Scene/Rasterizer/Supervisor 契約與空間桌面設計，盤點 semantic token roles、raw visual values、色彩/alpha、typography fallback、motion、accessibility/localization、theme version/provenance，並識別分層使用者入口與文件系統缺口。證據見 `research/THEME_DESIGN_SYSTEM_BOUNDARY_AUDIT_2026-12-06.md`。W4.10-A1 已完成 `docs/THEME_DESIGN_TOKEN_CONTRACT.md` draft 1.0：定義 Theme/token identity/version/type/semantic role、bounded typed values、fallback、AssetManifest/CAS references、compatibility 與 authority boundaries；沒有實作 resolver 或選定最終視覺數值。W4.10-A2 已新增 `runtime/theme.py`：canonical bounded JSON parser、strict schema validation、semantic token value checks、runtime feature compatibility、fallback graph validation，以及 immutable `ResolvedThemeSnapshot`；`tests/test_theme.py` 31 passed。W4.10-A3 新增 `runtime/theme_adapters.py`：Color 透過既有 ColorTransformService 轉成 SceneNode sRGB/straight RGBA8；Typography 透過 exact AssetManifest identity provider 轉成 TextRun；Geometry 僅輸出 logical_px/Rect。顏色／文字／Scene 整合使用 fake shaper 與 in-memory SceneGraph。明確測試集 **117 passed in 0.26s**；py_compile、git diff --check 通過。無 file/CAS/native font/GPU/display/kernel/VM/hardware。A3 驗收見 `records/W4_10_A3_THEME_TOKEN_ADAPTERS_ACCEPTANCE_2026-12-06.md`。W4.10-A4 新增 bounded `state-v1` semantic tokens（focus/selected/pressed/disabled/loading/warning/error/recovery/os-owned-critical），每個狀態要求 label key、非顏色 cue、severity 與 announce policy；新增 `ThemeStateAdapter` 與 deterministic `ThemeMotionAdapter`，Reduced Motion 支援 instant/static/bounded fade，無 animation runtime。七檔明確回歸矩陣 **144 passed in 0.20s**；py_compile、git diff --check 通過。無 input/focus/accessibility runtime、screen reader、WindowManager、GPU/display/hardware。驗收見 `records/W4_10_A4_MOTION_AND_STATE_SEMANTICS_ACCEPTANCE_2026-12-06.md`。W4.10-A5 新增 `runtime/theme_preview.py`，將 resolved color/state/motion tokens 接至 SceneGraph 與 SoftwareRasterizer，提供 bounded deterministic light/dark/high-contrast preview；Reduced Motion 不改變幾何／像素。fake font provider/shaper 驗證 exact identity 與長文字 advance overflow metrics；現有 PresentationSupervisor 驗證 theme-version frame promotion、stale/backpressure 與 LKG 保留。明確十檔純記憶體矩陣 **210 passed in 0.61s**；py_compile、git diff --check 通過。限制：沒有實際 glyph rasterization/wrapping/native assets/theme installation/WCAG 全 UI/WindowManager/GPU/display/hardware。驗收見 `records/W4_10_A5_CPU_THEME_PREVIEW_ACCEPTANCE_2026-12-06.md`。W4.10 A0–A5 與 W4.10a-A/A1/B/C/D/E/F 語意契約已完成；W4.10b 仍 PROPOSAL。下一步 W4.10a-G Test & Acceptance Model。
+## 2026-12-09 — W7.10-D6.5.0 recovery and legacy import contract accepted
 
-理由：
-1. B2.11 已把部分 callback 移出 ResMgr 全域鎖；Migration 自訂 copier 仍被 facade 拒絕，直到安全的 staged-copy/commit 協定成立。
-2. W1.11-G1 已完成：8 個 child views read-only/detached、callback/lock boundary、shared lifecycle、四個 child history adapters、optional transaction journal read-only adapter；selected pure-memory suite 109 passed。W1.11-G2 durable operation authority 尚未實作，轉列 W2.16 前置 gate。
-3. FS-C2 的 FileDescription finalizer/backend injection 所需 in-process owner/lock gate（W1.11-G1）已接受；W1.12 已完成；W2.3 可在 W1.13 的相關 FS 邊界審查後接 MockFsBackend。G2 durable authority 不阻擋 mock/backend interface，但 W2.16 真正 durability integration 必須等待 G2。
-4. W1.12 ABI golden tests 是 W1 放行的另一個必要條件；可在 W1.11 設計完成後同波次處理，但不得跳過。
-5. Lease/fencing、transaction journal 與 checkpoint/recovery 的 D0/D1 純記憶體 contract/model 已接受；production durable authority、WAL/fsync、storage-side fencing、torn-write 與 uncertain-commit recovery 不在 W1.12 前置路徑，明確移至 W1.11-G2 / W2.16，避免 W1 等待 W2 backend、W2 又等待 W1 的循環依賴。
-6. 模組拆分 B0–B7 必須等待這些契約與依賴證據，不可先搬檔再補規格。
+- **ACCEPTED — docs only.** Contract defines offline one-time recovery code, independently salted verifier, v1/v2 schema migration, atomic account update, current-password reauthentication for recovery enrollment, single-use reset, account-generation increment and session revocation. Recovery does not restore OS keyring/provider secrets.
+- Legacy import is explicit copy-only to a unique profile-owned subtree; source workspace/checkpoints remain untouched, legacy checkpoints are not imported. Limits: 4096 total entries, 1024 per directory, depth 64, aggregate 64 MiB, per-file 1 MiB (aligned with current DemoWorkspace read/write limits). Staged publication, manifest verification, retry/uncertain-commit/cancel behavior are specified.
+- No runtime changes. Next implementation must be D6.5.1 recovery source review + frozen allowlist; D6.5.2 legacy import follows separately. D6.5.3 browser E2E remains blocked pending supported approved automation.
+- Evidence: docs/LOCAL_ACCOUNT_RECOVERY_AND_LEGACY_IMPORT_CONTRACT.md and records/W7_10_D6_5_0_RECOVERY_LEGACY_CONTRACT_REVIEW_2026-12-09.md.
 
-**W1.11-G1 接受後的順序：**
-- W1.12 B2 ABI golden compatibility K01–K05 已 ACCEPTED（74 selected pure-memory tests）。
-- W1.13-B0 已 ACCEPT：一次性 QEMU/KVM VM 中 15 項真實 socket/reconnect/跨程序 lock/entrypoint tests 全數通過。逐項驗收依據、資源限制、禁止範圍、原始 console 與雜湊見 `records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md`、`records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md` 與 `records/evidence/`。已知 lstat/stat→unlink 非原子與 stale lock recovery 未實作，未被宣稱解決。下一步 B1。
-- W1.13 按 B0→B1→B2→B3→B4→B5→B6→B7 的已審查批次拆分；若某批依賴未滿足就停在該批，不整批一次搬移。
-- W2.1–W2.4 FS backend interface + quota；W2.3 可先使用 MockFsBackend，PathBased 僅相容層。
-- W1.11-G2 durable authority 在 W2.16 前置條件滿足後重新啟動；須完成 durable lease/WAL/storage-side fencing/participant projection/recovery，才可放行真實 durability 與跨程序共享。
-- W3.5 Graph/Handle/Capability trust binding，再進 loader/process isolation。
-- W4.9 Presentation P6b，接著 Window/Theme/Accessibility/Input/Audio fake stream。
-- W5.0 Personal AI Pairing & Context Continuity is a foundational design contract; W5.1 Unified AI U0 source audit may proceed independently, but U1 State Container and all later lifecycle/model/agent integrations must bind to W5.0 canonical pair/context identities. Then U1→U2→U3→U4→U5→U6→U7→U8.
-- W6.3 T1-B 純資料實作，再依序 T1-C→T2→T3→T4→T5。
-- W7 全域整合與 release audit。
-- W8 只有在全前置條件與新核准成立後才開始。
 
----
+## 2026-12-09 — W7.10-D6.5.1 recovery source review and implementation allowlist
 
-## 5. 專項文件登錄表（確保沒有遺漏或雙重排程）
+- Confirmed account schema v1 exact-field validation and publish-first-only store; no recovery verifier or atomic update exists. AuthenticatedSession binds account generation; incrementing it invalidates old profile resolution. AuthSessionOwner.revoke_all clears all sessions.
+- Recovery route ordering is frozen: prepare/verify recovery transaction, close active Host (checkpoint + teardown), then commit account update; Host cleanup failure prevents commit. After committed/uncertain update, clear all sessions and active owner/cookie state.
+- Frozen exact runtime/UI/test allowlist is in records/W7_10_D6_5_1_IMPLEMENTATION_ALLOWLIST_2026-12-09.md. No legacy import or browser driver installation in this slice.
 
-以下文件仍保留原內容，但權限改為本表指定用途；狀態與順序以本主計畫為準。
 
-| 現有文件 | 主計畫接管的工作包 | 文件今後用途 |
-|---|---|-----|
-| HOST_SAFE_DEVELOPMENT_PLAN_2026-12-05.md | W0.1–W0.2、W7.4–W7.5、W8 | A 級政策細節、E0–E3 分級與安全驗收；M0 仍未完成 |
-| IMPLEMENTATION_DEPENDENCY_MAP.md | W0.3、所有波次依賴 | 六類依賴的證據地圖；不得自行排程 |
-| MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md | W1.1、W1.11–W1.13 | B0–B7 拆分細節；未放行前不做 broad extraction |
-| research/MAINSPACE_ENTRYPOINT_COMPATIBILITY_AUDIT_2026-12-05.md | W1.13-B0 | Entrypoint/import/CLI/UI side-effect inventory and B0 residual gate |
-| research/MAINSPACE_B1_GRAPH_NATIVE_BOUNDARY_AUDIT_2026-12-05.md | W1.13-B1 | Graph/CAS/Registry/GraphSupervisor importer, schema, lease/GC and extraction-risk inventory |
-| research/MAINSPACE_B1_CATALOG_PUBLICATION_OWNERSHIP_AUDIT_2026-12-05.md | W1.13-B1-F2 | Publish-to-Registry GC race, lock ownership and two-stage lease handoff design |
-| records/W1_13_B1_F2_CATALOG_LEASE_ACCEPTANCE_STANDARD_2026-12-05.md | W1.13-B1-F2 | Normative F2 lease-handoff invariants and disposable-target integration matrix |
-| records/W1_13_B1_GOLDEN_COMPATIBILITY_ACCEPTANCE_STANDARD_2026-12-05.md | W1.13-B1 | Normative public API/plan/catalog/Registry golden compatibility rules |
-| records/W1_13_B1_GOLDEN_COMPATIBILITY_2026-12-05.md | W1.13-B1 | Four golden fixtures and focused acceptance result |
-| records/W1_13_B1_RISK_DISPOSITION_2026-12-05.md | W1.13-B1 | F1–F10 risk decisions and pre-extraction conditions |
-| records/W1_13_B1_CONTRACT_SLICE_ACCEPTANCE_STANDARD_2026-12-05.md | W1.13-B1 | Normative F1/F6/F10 contract-slice acceptance invariants and pass/fail rules |
-| records/W1_13_B1_GRAPH_CONTRACT_SLICE_2026-12-05.md | W1.13-B1 | Exact test command, 27-pass F1/F6/F10 result and residual blockers |
-| records/W1_13_B1_F3_BOUNDED_ARTIFACT_ACCEPTANCE_STANDARD_2026-12-05.md | W1.13-B1 | Normative F3 bounded-reader invariants; pure slice accepted, filesystem verification open |
-| records/W1_13_B1_F3_BOUNDED_ARTIFACT_CONTRACT_SLICE_2026-12-05.md | W1.13-B1 | Exact 49-pass pure F3 command/result |
-| records/W1_13_B1_F3_FILESYSTEM_VERIFICATION_2026-12-05.md | W1.13-B1 | Six-test disposable-VM filesystem result plus separately accepted four-case F3-C6 closure reference |
-| records/W1_13_B1_F3_C6_DISPOSABLE_INTEGRATION_MATRIX_2026-12-06.md | W1.13-B1-F3-C6 | Four exact raw/chunk blob symlink and FIFO tests; scoped disposable-VM acceptance: 4 passed |
-| records/W1_13_B1_F3_C6_DISPOSABLE_VM_EXECUTION_2026-12-06.md | W1.13-B1-F3-C6 | Four-test disposable-VM execution, containment, preparation deviation and scoped acceptance evidence |
-| records/evidence/W1_13_B1_F3_C6_VM_PROFILE_2026-12-06.txt | W1.13-B1-F3-C6 | Exact QEMU/KVM profile, limits, command and hashes |
-| records/evidence/W1_13_B1_F3_C6_SOURCE_HASHES_2026-12-06.txt | W1.13-B1-F3-C6 | 99 runtime Python files plus exact F3-C6 test source hashes |
-| records/evidence/W1_13_B1_F3_C6_VM_CONSOLE_2026-12-06.txt | W1.13-B1-F3-C6 | Successful guest console: 4 passed, guest exit 0 and poweroff |
-| records/evidence/W1_13_B1_F3_C6_VM_CONSOLE_PREP1_2026-12-06.txt | W1.13-B1-F3-C6 | Preparation-only boot: mount applet links missing; pytest not reached |
-| tests/integration/test_f3_c6_blob_path_handling.py | W1.13-B1-F3-C6 | Four bounded raw/chunk blob symlink/FIFO path tests; executed in disposable VM, 4 passed |
-| records/W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md | W1.13-B1-F6 | Ten exact persisted valid/malformed root/shard fixture tests; scoped acceptance: 10 passed |
-| records/W1_13_B1_IMPORTER_PUBLIC_COMPATIBILITY_REVIEW_2026-12-06.md | W1.13-B1 | Final AST importer inventory, public/private import contract and entrypoint compatibility; 23 pure tests passed |
-| records/W1_13_B1_EXTRACT_01A_GRAPH_PACKAGE_FACADE_2026-12-06.md | W1.13-B1-EXTRACT-01A | Byte-identical Graph module move behind package facade; 23 pure compatibility tests passed |
-| records/W1_13_B1_EXTRACT_01B_GRAPH_MODEL_TYPES_2026-12-06.md | W1.13-B1-EXTRACT-01B | Pure Graph identity/value/protocol declarations moved to model.py; 23 pure compatibility tests passed |
-| records/W1_13_B1_EXTRACT_01C_EXECUTION_PLAN_2026-12-06.md | W1.13-B1-EXTRACT-01C | Immutable ExecutionPlan/deferred expansion moved to plan.py; 44 pure/in-memory tests passed |
-| records/W1_13_B1_EXTRACT_01D_GRAPH_RUNTIME_2026-12-06.md | W1.13-B1-EXTRACT-01D | NodeHandle/GraphRuntime moved to runtime.py; 44 pure/in-memory tests passed |
-| records/W1_13_B1_EXTRACT_01E_APPLICATION_GRAPH_2026-12-06.md | W1.13-B1-EXTRACT-01E | ApplicationGraph moved to application_graph.py; 44 pure/in-memory tests passed |
-| records/W1_13_B1_EXTRACT_01F_RESOLVER_2026-12-06.md | W1.13-B1-EXTRACT-01F | Resolver algorithm moved to resolver.py with legacy staticmethod wrapper; 44 pure/in-memory tests passed |
-| records/W1_13_B1_EXTRACT_01G_REMOVE_LEGACY_AGGREGATOR_2026-12-06.md | W1.13-B1-EXTRACT-01G | Removed _legacy_impl aggregator; facade directly assembles 18 exports; 44 pure/in-memory tests passed |
-| records/W1_13_B1_EXTRACT_02_CATALOG_2026-12-06.md | W1.13-B1-EXTRACT-02 | CASGraphCatalog moved byte-identically to graph/catalog.py; 44 pure/in-memory tests passed |
-| records/W1_13_B1_EXTRACT_03_REGISTRY_2026-12-06.md | W1.13-B1-EXTRACT-03 | ApplicationRegistry moved to graph/registry.py; old facade/private serializer retained; 44 pure/in-memory tests passed |
-| records/W1_13_B1_EXTRACT_04_APPLICATION_SUPERVISOR_2026-12-06.md | W1.13-B1-EXTRACT-04 | GraphApplicationSupervisor moved to application_supervisor.py; old facade retained; 61 selected tests passed across final acceptance |
-| records/W1_13_B1_GRAPH_PACKAGE_ACCEPTANCE_2026-12-06.md | W1.13-B1 | Graph package layout, old facades, scoped F2/F3/F6 evidence, deferred risks and B1 acceptance |
-| records/W1_13_B1_F6_DISPOSABLE_VM_EXECUTION_2026-12-06.md | W1.13-B1-F6 | Ten-test disposable-VM execution, containment, preparation deviations and scoped acceptance evidence |
-| records/evidence/W1_13_B1_F6_VM_PROFILE_2026-12-06.txt | W1.13-B1-F6 | Exact QEMU/KVM profile, limits, command and hashes |
-| records/evidence/W1_13_B1_F6_SOURCE_HASHES_2026-12-06.txt | W1.13-B1-F6 | 99 runtime Python source hashes plus exact test and fixture bytes |
-| records/evidence/W1_13_B1_F6_VM_CONSOLE_2026-12-06.txt | W1.13-B1-F6 | Successful guest console: 10 passed, guest exit 0 and poweroff |
-| records/evidence/W1_13_B1_F6_VM_CONSOLE_PREP1_2026-12-06.txt | W1.13-B1-F6 | Preparation-only boot: missing resolved dynamic loader; zero tests |
-| records/evidence/W1_13_B1_F6_VM_CONSOLE_PREP2_2026-12-06.txt | W1.13-B1-F6 | Preparation-only boot: missing libz symlink target; zero tests |
-| records/evidence/W1_13_B1_F6_VM_CONSOLE_PREP3_2026-12-06.txt | W1.13-B1-F6 | Preparation-only boot: unresolved library symlink sibling; zero tests |
-| records/evidence/W1_13_B1_F6_EVIDENCE_HASHES_2026-12-06.txt | W1.13-B1-F6 | SHA-256 ledger for successful profile/source/console and three preparation consoles |
-| tests/integration/test_f6_persisted_catalog_fixtures.py | W1.13-B1-F6 | Ten persisted valid/malformed root/shard tests; executed in disposable VM, 10 passed |
-| tests/fixtures/graph_catalog_v1/README.md and SHA256SUMS | W1.13-B1-F6 | Persisted valid/malformed catalog `/1` fixture inventory and byte hashes |
-| tests/integration/test_f6_persisted_catalog_fixtures.py | W1.13-B1-F6 | Ten exact persisted valid/malformed root/shard fixture tests; syntax-checked only, not executed |
-| records/W1_13_B1_F6_PERSISTED_CATALOG_FIXTURES_MATRIX_2026-12-06.md | W1.13-B1-F6 | Ten-node disposable-VM matrix; prepared, awaiting separate authorization |
-| records/W1_13_B1_F2_CATALOG_LEASE_ACCEPTANCE_STANDARD_2026-12-05.md | W1.13-B1-F2 | F2 normative lease handoff criteria and current implementation/acceptance state |
-| records/W1_13_B1_F2_PURE_CONTRACT_SLICE_2026-12-05.md | W1.13-B1-F2 | Seven pure fake-store lease ownership/order contract tests |
-| records/W1_13_B1_F2_STATIC_API_CALLSITE_REVIEW_2026-12-06.md | W1.13-B1-F2 | Completed publish/Registry API compatibility, lease ownership and call-site review; F2 scoped acceptance passed |
-| records/W1_13_B1_F2_DISPOSABLE_INTEGRATION_MATRIX_2026-12-06.md | W1.13-B1-F2 | F2-C1–C12 coverage map, exact executed node IDs, containment and authorization boundary |
-| records/W1_13_B1_F2_DISPOSABLE_VM_EXECUTION_2026-12-06.md | W1.13-B1-F2 | Accepted ten-test disposable-VM execution, invariant mapping, containment and preparation deviations |
-| records/evidence/W1_13_B1_F2_VM_PROFILE_2026-12-06.txt | W1.13-B1-F2 | Exact QEMU command, resource limits, kernel/initramfs/source hashes and execution result |
-| records/evidence/W1_13_B1_F2_SOURCE_HASHES_2026-12-06.txt | W1.13-B1-F2 | 101 project Python source hashes embedded in the guest |
-| records/evidence/W1_13_B1_F2_VM_CONSOLE_2026-12-06.txt | W1.13-B1-F2 | Successful guest console; 10 passed and guest poweroff |
-| records/evidence/W1_13_B1_F2_VM_CONSOLE_PREP1_2026-12-06.txt | W1.13-B1-F2 | Preparation-only boot: omitted _pytest; zero tests collected |
-| records/evidence/W1_13_B1_F2_VM_CONSOLE_PREP2_2026-12-06.txt | W1.13-B1-F2 | Preparation-only boot: omitted py.py shim; zero tests collected |
-| tests/integration/test_f2_catalog_registry_lease.py | W1.13-B1-F2 | Seven dedicated real-CAS/flock/GC/process cases; executed with three selected Registry cases, 10 passed in disposable VM |
-| records/W1_13_B0_ENTRYPOINT_PREFLIGHT_2026-12-05.md | W1.13-B0 | Static preflight and pure-memory framing acceptance; B0 closure evidence is linked below |
-| records/W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md | W1.13-B0 | Normative acceptance basis, invariant-by-invariant pass/fail and VM containment profile |
-| records/W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md | W1.13-B0 | Accepted 15-test VM execution evidence, residual limitations and B1 handoff |
-| records/evidence/W1_13_B0_VM_CONSOLE_2026-12-05.log | W1.13-B0 | Raw guest console output with pytest result and guest poweroff |
-| records/evidence/W1_13_B0_VM_PROFILE_2026-12-05.txt | W1.13-B0 | Exact QEMU invocation, resource limits and kernel/initramfs hashes |
-| MAINSPACE_OBJECT_HANDLE_GATE_CONTRACT.md | W1.2–W1.10、W1.12 | B2 契約、ownership、handle、policy、lifecycle 細節 |
-| MAINSPACE_B2_REGRESSION_MATRIX.md | W1.2–W1.12 | B2 測試案例與 release gate |
-| plans/MAINSPACE_B2_A1_SUPERVISOR_LIFECYCLE_PLAN.md | W1.13-B2-A1 | Supervisor/Mainspace drain/restart lifecycle; ACCEPTED pure/fake contract |
-| records/B2_A1_SUPERVISOR_MAINSPACE_DRAIN_RESTART_2026-12-06.md | W1.13-B2-A1 | 66 pure/fake cases passed; scoped acceptance |
-| plans/MAINSPACE_B2_A2_TRUSTED_SCOPE_AND_MEMORY_BOUNDS.md | W1.13-B2-A2 | Trusted namespace ownership and MemService range bounds; ACCEPTED |
-| records/B2_A2_TRUSTED_SCOPE_MEMORY_BOUNDS_2026-12-06.md | W1.13-B2-A2 | Four exact new pure/in-memory tests passed; scoped acceptance |
-| plans/MAINSPACE_B2_A3_WIRE_INGRESS.md | W1.13-B2-A3 | Frame/connection/worker/identity ingress bounds; A3.1/A3.2 accepted, A3.3 peer identity/socket access NEXT |
-| records/B2_A3_1_WIRE_FRAME_SIZE_BOUND_2026-12-06.md | W1.13-B2-A3.1 | 1 MiB payload / 1,048,652-byte frame cap; 36 pure/fake tests passed |
-| records/B2_A3_2_WIRE_CONNECTION_ADMISSION_2026-12-06.md | W1.13-B2-A3.2 | 32-worker default cap and absolute frame deadline; five new pure/fake tests passed |
-| records/B2_A3_3_PEER_IDENTITY_AND_SOCKET_ACCESS_2026-12-06.md | W1.13-B2-A3.3 | SO_PEERCRED per-connection job and socket access; 51 pure/fake + 8 disposable-VM nodes passed |
-| records/evidence/B2_A3_3_VM_PROFILE_2026-12-06.txt | W1.13-B2-A3.3 | Exact RAM-only QEMU/KVM containment, limits and hashes |
-| records/evidence/B2_A3_3_SOURCE_HASHES_2026-12-06.txt | W1.13-B2-A3.3 | Runtime/test source SHA-256 manifest; L5 excluded from Guest payload |
-| records/evidence/B2_A3_3_VM_CONSOLE_2026-12-06.txt | W1.13-B2-A3.3 | Successful Guest console: eight exact nodes passed |
-| records/evidence/B2_A3_3_VM_CONSOLE_PREP1_2026-12-06.txt | W1.13-B2-A3.3 | Preparation boot: missing loader target; zero tests |
-| records/evidence/B2_A3_3_VM_CONSOLE_ATTEMPT2_2026-12-06.txt | W1.13-B2-A3.3 | Initial fixture mismatch: 7 passed / 1 failed; corrected and rerun |
-| records/evidence/B2_A3_3_EVIDENCE_HASHES_2026-12-06.txt | W1.13-B2-A3.3 | SHA-256 ledger for profile, source and console evidence |
-| plans/MAINSPACE_B2_A4_API_ENCAPSULATION.md | W1.13-B2-A4 | Mainspace/Object/Handle/Sticky/job-lifecycle API encapsulation; A4.0–A4.6 ACCEPTED / CLOSED |
-| records/B2_A4_0_API_CONSUMER_COMPATIBILITY_AUDIT_2026-12-06.md through records/B2_A4_6_FINAL_COMPATIBILITY_REVIEW_2026-12-06.md | W1.13-B2-A4 | A4.0–A4.6 scoped acceptance records; final 100-test compatibility review; B2-A4 CLOSED |
-| research/RESMGR_DECOMPOSITION_SOURCE_AUDIT_2026-12-06.md | W1.13-B3.0 | ResMgr source/consumer/lock/callback/persistence static audit; ACCEPTED |
-| research/RESMGR_CHILD_LIFECYCLE_SOURCE_AUDIT_2026-12-06.md | W1.13-B3.4-A0 | Migration/Quarantine/Scrub/KeyRotation ownership, callback, lock and consumer audit; ACCEPTED static only |
-| research/RESMGR_QUARANTINE_TRANSFER_AUDIT_2026-12-06.md | W1.13-B3.4-A2 | Quarantine U↔R transfer, failure compensation and expiry/GC reachability audit; ACCEPTED static only |
-| records/B3_4_A1_DETACHED_CHILD_OBSERVATIONS_2026-12-06.md | W1.13-B3.4-A1 | Child-owned detached observations; ResMgr no longer reads mutable child maps/lists; 123 selected pure/in-memory tests passed |
-| records/B3_4_A3_2_REVERSIBLE_QUARANTINE_TRANSFER_2026-12-06.md | W1.13-B3.4-A3.2 | Typed, replayable and reversible in-memory U↔R transfer; exact record restoration; effect-then-raise reconciliation; 65 selected pure/in-memory tests passed |
-| records/B3_4_A3_3_REFERENCE_AWARE_GC_HANDOFF_2026-12-06.md | W1.13-B3.4-A3.3 | Quarantine-owned fake GC roots, final-root candidate handoff, shared/unknown root retention, pending accounting fail-closed; 75 selected pure/in-memory tests passed |
-| records/B3_5_A1_TYPED_DECISION_EVENT_PORTS_2026-12-06.md | W1.13-B3.5-A1 | Typed DecisionSink/EventStore and explicit JSONL append receipts; ResMgr/EventManager integration; 36 selected pure/in-memory tests passed |
-| records/B3_5_A2_1_CHILD_DECISION_SINK_MIGRATION_2026-12-06.md | W1.13-B3.5-A2.1 | Migrated child/policy/supervisor decision callsites to typed sink; 45 selected pure/in-memory tests passed |
-| records/B3_5_A2_2_1_OPERATION_EVIDENCE_EXPORT_PINNING_2026-12-06.md | W1.13-B3.5-A2.2.1 | Detached content-addressed evidence export, durable archive receipt gate and bounded pin registry; 49 selected pure/in-memory tests passed |
-| records/B3_5_A2_2_2_PRE_EFFECT_EVIDENCE_BACKPRESSURE_2026-12-06.md | W1.13-B3.5-A2.2.2 | Bounded lifecycle ledger, reserved compensation budget and pre-effect backpressure; 79 selected pure/in-memory tests passed |
-| research/RESMGR_DECISION_EVENT_EVIDENCE_PORT_AUDIT_2026-12-06.md | W1.13-B3.5 | Source audit of decision/event append semantics and unbounded operation evidence |
-| research/RESMGR_EXTRACTION_BOUNDARY_AND_COMPATIBILITY_AUDIT_2026-12-06.md | W1.13-B3.6-A0 | Static ResMgr extraction boundary, lock/callback and compatibility consumer audit; no module movement |
-| records/B3_6_A1_RES_MGR_COMPATIBILITY_BASELINE_2026-12-06.md | W1.13-B3.6-A1 | Frozen ResMgr public API/import/result/JSONL shape and lock introspection; 87 selected pure/in-memory tests passed |
-| records/B3_6_A2_DECISION_QUERY_SERVICE_EXTRACTION_2026-12-06.md | W1.13-B3.6-A2 | Extracted read-only decision query service behind locked ResMgr wrappers; 19 pure-only tests passed; deviation separately recorded |
-| records/TEST_BOUNDARY_DEVIATION_2026-12-06_B3_6_A2.md | W1.13-B3.6-A2 | Accidental execution of eight tmp_path decision-log tests; exact scope and corrective action recorded |
-| research/RESMGR_KEYROTATION_EXTRACTION_BOUNDARY_AUDIT_2026-12-06.md | W1.13-B3.6-A3 | Static KeyRotation ownership, callback, caller write-back and unbounded retention audit |
-| records/B3_6_A3_1_KEYROTATION_COMPATIBILITY_BASELINE_2026-12-06.md | W1.13-B3.6-A3.1 | Frozen detached ownership, terminal write-back, lock/callback and API behavior; 27 pure/in-memory tests passed |
-| records/B3_6_A3_2_KEYROTATION_ADMISSION_RETENTION_COORDINATOR_2026-12-06.md | W1.13-B3.6-A3.2 | Bounded pre-publication admission/retention, terminal payload release, explicit acknowledgement and lock-free coordinator; 33 pure/in-memory tests passed |
-| research/RESMGR_MIGRATION_EXTRACTION_BOUNDARY_AUDIT_2026-12-06.md | W1.13-B3.6-A4.0 | Static Migration ownership/callback/lock/retention/callsite audit; no runtime changes |
-| records/B3_6_A4_1_MIGRATION_COMPATIBILITY_BASELINE_2026-12-06.md | W1.13-B3.6-A4.1 | Frozen Migration wrapper, callback/lock, retry, generation, pause and recyclable contracts; 47 selected pure/in-memory tests passed |
-| records/B3_6_A4_2_MIGRATION_CAPACITY_AND_CALLBACK_SNAPSHOT_CONTRACT_2026-12-06.md | W1.13-B3.6-A4.2 | Design contract for bounded admission, 3x payload reservation, recyclable-aware release, explicit acknowledgement and parent-lock detached callback snapshots |
-| records/B3_6_A4_3_MIGRATION_BOUNDED_ADMISSION_AND_SNAPSHOT_2026-12-06.md | W1.13-B3.6-A4.3 | Implemented bounded admission/retention, payload release, explicit acknowledgement and parent-lock detached callback actions; 57 selected pure/in-memory tests passed |
-| records/B3_6_A4_4_MIGRATION_COORDINATOR_EXTRACTION_2026-12-06.md | W1.13-B3.6-A4.4 | Extracted lock-free ResMgrMigrationCoordinator while preserving parent RLock and callback phases; 60 selected pure/in-memory tests passed |
-| research/RESMGR_QUARANTINE_EXTRACTION_BOUNDARY_AUDIT_2026-12-06.md | W1.13-B3.6-A5.0 | Static Quarantine ownership/transfer/GC/callback/retention/consumer audit; no runtime changes |
-| records/B3_6_A5_1_QUARANTINE_COMPATIBILITY_BASELINE_2026-12-06.md | W1.13-B3.6-A5.1 | Frozen Quarantine imports, wrappers, readonly view, evidence and transfer/GC failure behavior; 68 selected pure/in-memory tests passed |
-| records/B3_6_A5_2_QUARANTINE_CAPACITY_RETENTION_CONTRACT_2026-12-06.md | W1.13-B3.6-A5.2 | Design contract for bounded item/journal metadata, preflight, explicit terminal acknowledgement and bounded expiry batches |
-| records/B3_6_A5_3_QUARANTINE_BOUNDED_ADMISSION_RETENTION_2026-12-06.md | W1.13-B3.6-A5.3 | Implemented item/journal limits, preflight, explicit GC-proof acknowledgement and rotating 64-item expiry batches; 81 selected pure/in-memory tests passed |
-| records/B3_6_A5_4_QUARANTINE_COORDINATOR_EXTRACTION_2026-12-06.md | W1.13-B3.6-A5.4 | Extracted lock-free ResMgrQuarantineCoordinator with late-bound AccountingPort callback; 132 selected pure/in-memory tests passed |
-| records/B3_6_A5_5_QUARANTINE_FINAL_REVIEW_AND_B3_6_CLOSURE_2026-12-06.md | W1.13-B3.6-A5.5 | Final source/API/ownership review; all transfer/restore/handoff facade wrappers delegate to coordinator; B3.6 scoped extraction closed; original 134-test acceptance plus expanded 230-test cross-domain pure/in-memory revalidation |
-| plans/MAINSPACE_B3_RESMGR_DECOMPOSITION.md | W1.13-B3 | ResMgr decomposition sequence; B3.0–B3.4-A3 ACCEPTED; B3.5-A1 typed ports ACCEPTED (36 selected pure/in-memory tests); B3.5-A2.1 child DecisionSink migration ACCEPTED (45 selected pure/in-memory tests); B3.5-A2.2.1 evidence export/pinning and A2.2.2 pre-effect evidence capacity/backpressure ACCEPTED (79 selected pure/in-memory tests); B3.5 CLOSED; B3.6-A0 extraction boundary/API compatibility audit ACCEPTED (static); B3.6-A1 compatibility baseline fixtures ACCEPTED (87 selected pure/in-memory tests); B3.6-A2 Decision query service extraction ACCEPTED (19 pure-only rerun; one tmp_path boundary deviation separately recorded); B3.6-A3 KeyRotation boundary audit ACCEPTED (static); B3.6-A3.1 KeyRotation compatibility fixtures ACCEPTED (27 selected pure/in-memory tests); B3.6-A3.2 bounded admission/retention + ResMgrKeyRotationCoordinator ACCEPTED (33 selected pure/in-memory tests); B3.6-A4.0 Migration extraction boundary audit ACCEPTED (static only); B3.6-A4.1 Migration compatibility baseline fixtures ACCEPTED (47 selected pure/in-memory tests); B3.6-A4.2 admission/retention + detached callback snapshot contract ACCEPTED (design only); B3.6-A4.3 bounded admission/payload lifecycle/snapshot implementation ACCEPTED (57 selected pure/in-memory tests); B3.6-A4.4 ResMgrMigrationCoordinator extraction ACCEPTED (60 selected pure/in-memory tests); B3.6-A5.0 Quarantine extraction boundary audit ACCEPTED (static only); B3.6-A5.1 Quarantine compatibility baseline fixtures ACCEPTED (68 selected pure/in-memory tests); B3.6-A5.2 Quarantine capacity/retention contract ACCEPTED (design only); B3.6-A5.3 bounded admission/metadata retention/acknowledgement implementation ACCEPTED (81 selected pure/in-memory tests); B3.6-A5.4 ResMgrQuarantineCoordinator extraction ACCEPTED (132 selected pure/in-memory tests); B3.6-A5.5 final compatibility review ACCEPTED; B3.6 CLOSED (scoped; original 134-test matrix plus expanded cross-domain 230 selected pure/in-memory tests) |
-| runtime/resmgr_contracts.py + records/B3_1_ACCOUNTING_DOMAIN_CONTRACTS_2026-12-06.md | W1.13-B3.1 | Frozen capacity/accounting domain types and ports; 8 pure contract tests passed; live implementation not wired |
-| runtime/capacity_ledger.py + records/B3_2_CAPACITY_LEDGER_EXTRACTION_2026-12-06.md | W1.13-B3.2 | C/U/R/P/X state extraction behind ResMgr facade; 104 selected pure/in-memory tests passed; no package move |
-| runtime/resmgr_accounting.py + records/B3_3_TYPED_ACCOUNTING_PORT_2026-12-06.md | W1.13-B3.3 | Typed Update/Snapshot/GC accounting port, full operation payload identity, 118 selected pure/in-memory tests passed |
-| records/W1_12_ABI_GOLDEN_COMPATIBILITY_2026-12-05.md | W1.12 | K01–K05 golden bytes/IDs/rights/errors/legacy callers acceptance |
-| MAINSPACE_FS_CAPABILITY_BOUNDARY_PLAN.md | W2.1–W2.6 | FS-C0–C5 技術設計與 VM 限制 |
-| MAINSPACE_STORAGE_FABRIC_PLAN.md | W2.7–W2.16 | SF0–SF8 技術細節；SF2–SF4 已有實作 |
-| MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md | W6.1–W6.15 | T0–T7 技術細節與安全 gate |
-| UNIFIED_AI_MAINSPACE_MIGRATION.md | W5.1–W5.10 | U0–U8 來源 ledger、clean-room 遷移細節 |
-| design/13-roadmap.md | W3–W8 的產品願景對照 | 原始 Phase 0–7 是歷史產品路線，不作當前全域排程 |
-| docs/GRAPH_NATIVE_APPLICATION_ARCHITECTURE.md | W3 | Graph-native 架構規格 |
-| docs/GRAPH_TEXT_ARCHITECTURE.md | W3.12、W4.18、W5.11 | AI 原生 Graph Text schema/read-write 與人類閱讀／編輯 Workbench；PROPOSAL，未實作 |
-| docs/PRESENTATION_SYSTEM_ARCHITECTURE.md | W4 | Presentation 正式架構規格 |
-| docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md | W4.10a / W4.17 | 空間式桌面體驗規格、Conversation Timeline、X 雙軸 Spatial Start、Start Folder 並行頁籤、Folder → Conversation 拖放交接與可重用概念提示詞 |
-| plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md | W4.17 | Art Direction、組件狀態美術、Motion/Sound、資產 provenance、主題包與本地化專項計畫 |
-| plans/MAINSPACE_THEME_DESIGN_SYSTEM_PLAN.md | W4.10 | Semantic Theme/Design Token schema、resolver、color/typography/geometry/motion adapters 與 CPU preview；A0–A5 ACCEPTED |
-| docs/THEME_DESIGN_TOKEN_CONTRACT.md | W4.10-A1 | Theme/token schema、semantic roles、bounded values、fallback、version/provenance 與權限邊界 |
-| research/THEME_DESIGN_SYSTEM_BOUNDARY_AUDIT_2026-12-06.md | W4.10-A0 | Theme/Design System static boundary audit findings A0-01..A0-10 |
-| runtime/theme.py / tests/test_theme.py | W4.10-A2 | Bounded Theme manifest parser, semantic token validator, fallback resolver and immutable snapshot; 31 pure-memory tests |
-| records/W4_10_A2_THEME_RESOLVER_ACCEPTANCE_2026-12-06.md | W4.10-A2 | Pure-data resolver acceptance, exact test scope and limitations |
-| runtime/theme_adapters.py / tests/test_theme_adapters.py | W4.10-A3/A4 | Explicit Color/Typography/Geometry adapters plus deterministic Motion/State semantic adapters; CPU/in-memory SceneGraph integration |
-| records/W4_10_A3_THEME_TOKEN_ADAPTERS_ACCEPTANCE_2026-12-06.md | W4.10-A3 | Adapter acceptance, compatibility guarantees, test scope and limitations |
-| records/W4_10_A4_MOTION_AND_STATE_SEMANTICS_ACCEPTANCE_2026-12-06.md | W4.10-A4 | Bounded Reduced Motion decisions and nine non-color semantic state contracts; 144 selected pure/in-memory tests |
-| runtime/theme_preview.py / tests/test_theme_preview.py | W4.10-A5 | Bounded SceneGraph/SoftwareRasterizer Theme CPU preview; contrast fixtures, fake font metrics, version/LKG/stale/backpressure tests |
-| records/W4_10_A5_CPU_THEME_PREVIEW_ACCEPTANCE_2026-12-06.md | W4.10-A5 | Ten-file explicit pure/in-memory regression matrix; 209 passed; exact limitations |
-| plans/MAINSPACE_SPATIAL_DESKTOP_PLAN.md | W4.10a | 空間式桌面工作包切片、依賴、owner 與驗收標準 |
-| records/W4_10A_A_SPATIAL_COMPOSITION_CONTRACT_AUDIT_2026-12-06.md | W4.10a-A | L0–L5、X 雙軸、Start Folder、拖放交接與 OS/App 邊界的 SPECIFIED/OPEN/CONFLICT 靜態稽核 |
-| docs/SPATIAL_COMPOSITION_COORDINATE_AND_OWNERSHIP_CONTRACT.md | W4.10a-A1 | SystemRail/SystemTray、通知 canonical owner/projections、logical coordinate/responsive 與 component owner 契約 |
-| docs/SPATIAL_CANONICAL_OWNER_MATRIX.md | W4.10a remediation | Canonical state-domain owner matrix、input routing authority 與 atomic composition-generation transaction |
-| plans/MAINSPACE_WINDOW_MANAGER_PLAN.md | W4.11 | WindowManager contract、G1/G2 model/replay、runtime release boundaries and acceptance sequence |
-| plans/MAINSPACE_ACCESSIBILITY_PLAN.md | W4.12 | Accessibility semantic tree/navigation/assistive pipeline; A0–A7.1 accepted; A7.2 static final readiness review next; A3.2 live adapters privacy-gated |
-| docs/ACCESSIBILITY_NAVIGATION_ARCHITECTURE.md | W4.12-A4.1 | Independent cursor owner/traversal/fallback architecture |
-| records/W4_12_A4_1_ACCESSIBILITY_NAVIGATION_ACCEPTANCE_2026-12-07.md | W4.12-A4.1 | 32 focused and 194 selected regression tests; bounded cursor acceptance |
-| docs/ACCESSIBILITY_NAVIGATION_CURSOR_SCOPE.md | W4.12-A4.0 | Accessibility navigation cursor/focus/input boundary review |
-| docs/ACCESSIBILITY_NAVIGATION_CURSOR_SCOPE.md | W4.12-A4.0 | Navigation cursor/focus/input/action/audio boundary review |
-| docs/ACCESSIBILITY_ASSISTIVE_ACTION_SCOPE.md | W4.12-A5.0 | Target-owner action API inventory, revalidation rules and A5.1 exact allowlist |
-| docs/ACCESSIBILITY_ASSISTIVE_ACTION_ARCHITECTURE.md | W4.12-A5.1/A5.3 | Bounded action bridge protocol, typed policy/target ports and activation adapter integration boundary |
-| docs/ACCESSIBILITY_WINDOW_ACTIVATION_ADAPTER_SCOPE.md | W4.12-A5.2 | Exact WindowRef resolver source, policy/owner generation mapping, follow-up request boundary and A5.3 allowlist |
-| docs/ACCESSIBILITY_ASSISTIVE_OUTPUT_SCOPE.md | W4.12-A6.0 | AnnouncementIntent/Theme/Audio/Privacy boundary, quotas and A6.1 exact allowlist |
-| docs/ACCESSIBILITY_ANNOUNCEMENT_ARCHITECTURE.md | W4.12-A6.1 | Bounded STATIC_PUBLIC announcement intent, fixed severity, dedup/coalescing and read/ack queue |
-| docs/ACCESSIBILITY_INTEGRATION_ACCEPTANCE_SCOPE.md | W4.12-A7.0 | Test-only multi-owner integration boundary, 13 deterministic scenarios and A7.1 allowlist |
-| docs/ACCESSIBILITY_INTEGRATION_ACCEPTANCE_ARCHITECTURE.md | W4.12-A7.1 | Deterministic multi-owner integration topology, test evidence and explicit privacy/focus/workspace/audio/platform exclusions |
-| docs/INPUT_ROUTER_SCOPE.md | W4.13-A0 | InputRouter owner boundary, routing precedence, risk inventory and A1–A4 allowlist |
-| docs/INPUT_EVENT_CONTRACT.md | W4.13-A1 | Immutable normalized input/1 event/device/stream/receipt schema and privacy/dependency boundary |
-| plans/MAINSPACE_HARDWARE_DRIVER_RESEARCH_PLAN.md | W6.1-R | Research-only upstream hardware/driver/firmware/dependency dossiers; no hardware operations |
-| docs/ACCESSIBILITY_READINESS_AND_GAPS.md | W4.12-A7.2 | Final maturity decision, implementation traceability, owner matrix, residual gates G1–G10 and dependency recommendations |
-| docs/INPUT_ROUTER_SCOPE.md | W4.13-A0 | Static InputRouter owner/source review, frozen routing precedence, input/1 requirements and A1–A4 gates |
-| records/W4_13_A0_INPUT_ROUTER_SCOPE_ACCEPTANCE_2026-12-07.md | W4.13-A0 | Static acceptance, legacy focus/grab conflicts, device/replay/backpressure/privacy boundaries |
-| runtime/accessibility_window_activation.py | W4.12-A5.3 | Exact snapshot resolver, canonical PolicyCapabilityAdapter mapping and WindowManager ACTIVATE target adapter |
-| records/W4_12_A5_0_ACCESSIBILITY_ACTION_SCOPE_ACCEPTANCE_2026-12-07.md | W4.12-A5.0 | Static action/target-owner review acceptance |
-| records/W4_12_A5_1_ACCESSIBILITY_ACTION_BRIDGE_ACCEPTANCE_2026-12-07.md | W4.12-A5.1 | Typed bridge protocol/reference implementation acceptance; 13 focused tests |
-| records/W4_12_A5_2_WINDOW_ACTIVATION_ADAPTER_SCOPE_ACCEPTANCE_2026-12-07.md | W4.12-A5.2 | Static resolver/WindowManager activation API feasibility review; A5.3 allowlist |
-| records/W4_12_A5_3_WINDOW_ACTIVATION_ADAPTER_ACCEPTANCE_2026-12-07.md | W4.12-A5.3 | Real in-process WindowRef resolver, PolicyCapabilityAdapter and WindowManager activation; 10 focused tests |
-| records/W4_12_A6_0_ASSISTIVE_OUTPUT_SCOPE_ACCEPTANCE_2026-12-07.md | W4.12-A6.0 | Static AnnouncementIntent/Audio/Theme/Privacy scope review; A6.1 allowlist |
-| records/W4_12_A6_1_ANNOUNCEMENT_INTENT_ACCEPTANCE_2026-12-07.md | W4.12-A6.1 | Bounded in-process STATIC_PUBLIC AnnouncementIntent queue; 20 focused tests |
-| records/W4_12_A7_0_ACCESSIBILITY_INTEGRATION_SCOPE_ACCEPTANCE_2026-12-07.md | W4.12-A7.0 | Static test-only multi-owner integration scope review; A7.1 allowlist |
-| records/W4_12_A7_1_ACCESSIBILITY_INTEGRATION_ACCEPTANCE_2026-12-07.md | W4.12-A7.1 | 5 focused integration tests, 321 selected regression tests; bounded in-process acceptance |
-| records/W4_12_A7_2_ACCESSIBILITY_READINESS_ACCEPTANCE_2026-12-07.md | W4.12-A7.2 | Static final readiness review; W4.12 accepted at bounded in-process software reference maturity; A3.2/platform gates remain |
-| tests/test_accessibility_integration_acceptance.py | W4.12-A7.1 | Test-only composition of semantic tree, navigation, ACTIVATE, workspace/focus boundaries and announcement freshness |
-| docs/ACCESSIBILITY_SEMANTIC_TREE_MODEL.md | W4.12-A2 | pure in-memory semantic tree validation/replay model |
-| docs/ACCESSIBILITY_SEMANTIC_TREE_CONTRACT.md | W4.12-A1 | semantic-tree/1 immutable schema, privacy envelope and quotas |
-| docs/ACCESSIBILITY_RUNTIME_SCOPE.md | W4.12-A0 | Accessibility semantic owner/privacy boundary static review |
-| docs/WINDOW_MANAGER_ARCHITECTURE_CONTRACT.md | W4.11-A | Window identity/state/geometry/visibility/workspace membership/focus integration/restore/failure and G1/G2 oracles |
-| records/W4_11_A_WINDOW_MANAGER_CONTRACT_ACCEPTANCE_2026-12-06.md | W4.11-A | WindowManager canonical contract acceptance、legacy conflict ledger、15 invariants/20 scenarios與安全界線 |
-| records/W4_11_B_WINDOW_MANAGER_G1_MODEL_ACCEPTANCE_2026-12-06.md | W4.11-B | Pure in-memory WindowManager reference model、G1 explicit tests 57 passed 與安全界線 |
-| docs/WINDOW_MANAGER_G2_REPLAY_MODEL.md | W4.11-C | Fake-owner topology、deterministic replay ordering、acknowledgement and failure boundaries |
-| records/W4_11_C_WINDOW_MANAGER_G2_REPLAY_ACCEPTANCE_2026-12-06.md | W4.11-C | G2 fake-owner replay 27 passed、84 combined G1+G2、AST boundary audit and safety |
-| docs/WINDOW_MANAGER_RUNTIME_RELEASE_GATE.md | W4.11-D0 | Static source findings, canonical owner topology, capability IDs, exact runtime scope and release checklist |
-| records/W4_11_D0_WINDOW_MANAGER_RUNTIME_RELEASE_GATE_2026-12-06.md | W4.11-D0 | Runtime boundary review accepted; D1 is now accepted; W4.11-D2B remains blocked pending D2A scope approval |
-| records/W4_11_D1_WINDOW_MANAGER_REQUEST_CAPABILITY_SCHEMA_ACCEPTANCE_2026-12-06.md | W4.11-D1 | wm-model/2 request/capability binding, owner generations, replay cursor and 71 model tests |
-| docs/WINDOW_MANAGER_D2_RUNTIME_SCOPE.md | W4.11-D2A | Exact bounded in-process runtime API, RLock serialization, owner boundary and source/test allowlist |
-| records/W4_11_D2A_WINDOW_MANAGER_RUNTIME_SCOPE_ACCEPTANCE_2026-12-06.md | W4.11-D2A | Exact software-only scope accepted; external owner/backend/hardware integration remains excluded |
-| records/W4_11_D2B_WINDOW_MANAGER_RUNTIME_ACCEPTANCE_2026-12-06.md | W4.11-D2B | Bounded in-process façade, 29 runtime tests, 127 combined explicit regressions and safety boundary |
-| docs/WINDOW_MANAGER_OWNER_INTEGRATION_READINESS.md | W4.11-D2C | Canonical owner readiness matrix, missing runtime services, dependency order and integration gate |
-| records/W4_11_D2C_WINDOW_MANAGER_OWNER_READINESS_ACCEPTANCE_2026-12-06.md | W4.11-D2C | Static source audit accepted; actual cross-owner integration remains blocked |
-| docs/SPATIAL_OWNER_CONTRACT_EXTRACTION_SCOPE.md | W4.11-D3A0 | Neutral spatial type set, import direction, compatibility and D3A1 exact source/test allowlist |
-| records/W4_11_D3A0_SPATIAL_OWNER_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md | W4.11-D3A0 | Pure-software extraction scope accepted; no code or owner integration |
-| docs/SPATIAL_OWNER_CONTRACTS.md | W4.11-D3A1 | Neutral `spatial/1` immutable identity/projection values and canonical owner boundaries |
-| records/W4_11_D3A1_SPATIAL_OWNER_CONTRACTS_ACCEPTANCE_2026-12-06.md | W4.11-D3A1 | Shared type extraction, compatibility identity checks, 12 new tests and 139 combined regressions |
-| docs/WORKSPACE_SERVICE_SCOPE.md | W4.11-D3B0 | Canonical Workspace ownership, create/select/reorder scope, close/delete exclusion and D3B1 allowlist |
-| records/W4_11_D3B0_WORKSPACE_SERVICE_SCOPE_ACCEPTANCE_2026-12-06.md | W4.11-D3B0 | Workspace owner scope accepted; no code; membership-drain prerequisite for close/delete |
-| docs/WORKSPACE_SERVICE_ARCHITECTURE.md | W4.11-D3B1 | Bounded canonical Workspace owner, request/decision model, immutable snapshot and selection acknowledgement |
-| records/W4_11_D3B1_WORKSPACE_SERVICE_ACCEPTANCE_2026-12-06.md | W4.11-D3B1 | 36 Workspace tests, 175 combined explicit regressions and implementation evidence boundary |
-| docs/DISPLAY_MAPPING_PROVIDER_SCOPE.md | W4.11-D3C0 | DisplayMapping canonical owner, logical coordinate/safe-inset model, generation/invalidation and D3C1 exact allowlist |
-| records/W4_11_D3C0_DISPLAY_MAPPING_PROVIDER_SCOPE_ACCEPTANCE_2026-12-06.md | W4.11-D3C0 | Static source review, accepted logical-only provider scope and hardware exclusions |
-| docs/DISPLAY_MAPPING_PROVIDER_ARCHITECTURE.md | W4.11-D3C1 | Canonical logical mapping owner, immutable snapshots, safe-area geometry and generation/replay semantics |
-| records/W4_11_D3C1_DISPLAY_MAPPING_PROVIDER_ACCEPTANCE_2026-12-06.md | W4.11-D3C1 | 53 provider tests, 192 combined explicit regressions and software-only evidence boundary |
-| docs/CAPABILITY_POLICY_OWNER_SCOPE.md | W4.11-D3D0 | Canonical PolicyModule authority, exact grants, generation fencing and D3D1 allowlist |
-| records/W4_11_D3D0_CAPABILITY_POLICY_SCOPE_ACCEPTANCE_2026-12-06.md | W4.11-D3D0 | Static policy audit, accepted typed adapter scope and fail-closed grant semantics |
-| docs/CAPABILITY_POLICY_OWNER_ARCHITECTURE.md | W4.11-D3D1 | Canonical PolicyModule grant authority, typed consumer adapter and generation/revocation semantics |
-| records/W4_11_D3D1_CAPABILITY_POLICY_ACCEPTANCE_2026-12-06.md | W4.11-D3D1 | 30 policy tests, 261 combined explicit regressions and in-memory evidence boundary |
-| docs/FOCUS_POLICY_OWNER_SCOPE.md | W4.11-D3E0 | FocusPolicy ownership, WindowRef-only target gap, Shell focus target and D3E0A prerequisite |
-| records/W4_11_D3E0_FOCUS_POLICY_SCOPE_REVIEW_2026-12-06.md | W4.11-D3E0 | Static FocusPolicy review and explicit shared-target implementation blocker |
+## 2026-12-09 — W7.10-D6.5.1 recovery implementation progress
 
-| records/W4_10A_A1_COORDINATE_SYSTEM_SURFACE_OWNERSHIP_2026-12-06.md | W4.10a-A1 | System surface、notification、coordinate、responsive 與 owner matrix acceptance record |
-| docs/SPATIAL_STATE_AND_FOCUS_CONTRACT.md | W4.10a-B | 正交 workspace/overlay/focus/attention/lifecycle state、focus arbitration/restoration 與失效回退語意契約 |
-| records/W4_10A_B_STATE_AND_FOCUS_CONTRACT_2026-12-06.md | W4.10a-B | State & Focus semantic contract acceptance、OPEN 項目與無 runtime/hardware 驗收界線 |
-| docs/SPATIAL_COMPONENT_CONTRACTS.md | W4.10a-C | 邏輯組件 canonical owner、input/output、lifecycle、error/fallback、capability 與依賴方向契約 |
-| docs/SPATIAL_VISIBILITY_AND_MOTION_POLICY.md | W4.10a-D | Visibility/opacity/contrast、attention、motion、Reduced Motion/Transparency、pinning 與資源壓力降級政策 |
-| records/W4_10A_D_VISIBILITY_AND_MOTION_POLICY_2026-12-06.md | W4.10a-D | Visibility & Motion policy acceptance、交叉契約一致性、OPEN 項目與安全界線 |
-| docs/SPATIAL_ACCESSIBILITY_AND_PRIVACY_CONTRACT.md | W4.10a-E | Semantic tree/navigation parity、privacy classification、consent stages、redaction/revocation contract |
-| records/W4_10A_E_ACCESSIBILITY_AND_PRIVACY_ACCEPTANCE_2026-12-06.md | W4.10a-E | Accessibility & Privacy acceptance、交叉契約一致性、OPEN 項目與安全界線 |
-| docs/SPATIAL_RESOURCE_AND_CONTINUITY_CONTRACT.md | W4.10a-F | Spatial Desktop 與既有 Presentation P1–P6b/Theme 資源、LKG、privacy freshness、failure/degradation/recovery 整合契約 |
-| docs/SPATIAL_DESKTOP_TEST_AND_ACCEPTANCE_MODEL.md | W4.10a-G | Shared invariants、29 個 G fault-injection scenarios、A1/B/C/D/E/F/H/I traceability（含 H/I per-invariant rows）、G0–G4 maturity 與 audited upstream test allowlist |
-| docs/SPATIAL_CONVERSATION_TIMELINE_CONTRACT.md | W4.10a-H | Timeline/Composer canonical ownership、chronology、fade/virtualization、IME、privacy/accessibility/continuity semantic contract |
-| records/W4_10A_H_CONVERSATION_TIMELINE_ACCEPTANCE_2026-12-06.md | W4.10a-H | H contract acceptance、12 invariants、18 deterministic scenarios 與 documentation-only boundary |
-| docs/SPATIAL_START_NAVIGATOR_CONTRACT.md | W4.10a-I | X 雙軸／四分支、hit/depth/wheel、activation/focus、Start Folder/SystemTray 與 modality equivalence semantic contract |
-| records/W4_10A_I_SPATIAL_START_ACCEPTANCE_2026-12-06.md | W4.10a-I | I contract acceptance、12 invariants、20 deterministic scenarios 與 conversational-help W4.10b requirement seed |
-| records/W4_10A_G_TEST_AND_ACCEPTANCE_MODEL_2026-12-06.md | W4.10a-G | Test & Acceptance Model acceptance、AST audit、非 runtime 驗收範圍與 A 級安全界線 |
-| records/W4_10A_F_RESOURCE_AND_CONTINUITY_ACCEPTANCE_2026-12-06.md | W4.10a-F | Resource & Continuity acceptance、既有 owner 對齊、OPEN 項目與 A 級安全界線 |
-| records/W4_10A_C_COMPONENT_CONTRACTS_ACCEPTANCE_2026-12-06.md | W4.10a-C | Component Contracts acceptance、兩項 owner ambiguity resolution、OPEN 項目與安全界線 |
-| plans/MAINSPACE_GRAPH_TEXT_PLAN.md | W3.12、W4.18、W5.11 | Graph Text schema/runtime、Human Workbench 與 Unified AI adapter 的分期與驗收；不自行宣告 NEXT |
-| docs/PERSISTENT_SYSTEM_INSTANCE_AND_VIRTUALIZED_RESIDENCY.md | W2.21（PROPOSAL / UNSCHEDULED） | 邏輯系統實例持續存在、虛擬化駐留、checkpoint／recovery；不改全域 NEXT |
-| docs/SYSTEM_AUTOSAVE_AND_CHECKPOINT_POLICY.md | W2.21（PROPOSAL / UNSCHEDULED） | 自動週期 checkpoint：預設 30 分鐘、一般模式 10–60 分鐘可調、專家模式依已驗證平台 profile；不宣稱 durable backend 已完成 |
-| docs/DEMO_READINESS_AND_PROJECT_PLAN_AUDIT_2026-12-08.md | W7.10（PROPOSAL / UNSCHEDULED） | 常見應用 Runnable Demo 的成熟度、阻礙與依賴順序；不改全域 NEXT |
-| docs/SHELL_CRITICAL_SURFACE_AUTHORITY_CONTRACT.md | W4.15-A3.12.5 | Shell critical/recovery/security surfaces 的 canonical authority、required manifest、failsafe 與 LKG invalidation 契約；no Runtime implementation |
-| docs/COMPOSITOR_AGGREGATE_RESOURCE_PROFILE_AND_MEASUREMENT_PLAN.md | W4.15-A3.12.6 | Aggregate compositor allocation/lifetime inventory, static ceilings and target-specific measurement protocol; no guessed profile values |
-| records/W4_15_A3_12_7_SHORT_GATE_END_TO_END_READINESS_STATIC_REVIEW_2026-12-08.md | W4.15-A3.12.7 | End-to-end source readiness findings; migration NOT READY; identifies profile/ledger cycle cut |
-| docs/PRE_DEMO_STANDING_AUTHORIZATION_POLICY.md | W0.6 / W7.10 boundary | User-granted standing authorization for registered pre-Demo work and explicit excluded operations |
-| docs/PRODUCT_COMPETITIVENESS_AND_ECOSYSTEM_SURVIVAL_MODEL.md | 產品策略／競爭假設 | 比較應用內 AI Agent（IDE／Office／創意工具）、外部 AI + VM 與 Mainspace 原生路徑；定義增量價值、生存／生態假設及可證偽指標；不改全域 NEXT |
-| docs/COMPOSITOR_INTEGRATION_CONTRACT.md | W4.15-A1–A2.6 | Backend-neutral compositor 契約；A2.6 已實作並接受單視窗 CPU SoftwareCompositor；多視窗、system surfaces、asset/text 與 backend completion/recovery、硬體均 deferred |
-| docs/COMPOSITOR_CROSS_OWNER_FRESHNESS_PROTOCOL.md | W4.15-A2.4–A2.6 | 四個 compositor input owner 的 mutation inventory、Gate API、鎖順序、Presentation reservation/callback protocol 與 bounded failure；A2.6 已於限定軟體範圍實作並接受 |
-| records/W4_15_A2_5_COMPOSITOR_FRESHNESS_IMPLEMENTATION_READINESS_REVIEW_2026-12-08.md | W4.15-A2.5 | 實作 readiness 結論、四 Owner mutation audit、Gate API、Presentation reservation、精確 Runtime/test 白名單與驗收矩陣 |
-| records/W4_15_A2_6_COMPOSITION_FRESHNESS_AND_SOFTWARE_COMPOSITOR_ACCEPTANCE_2026-12-08.md | W4.15-A2.6 | Shared Gate、Presentation callback/lease lifecycle、AssetAsync serialization、single-window CPU SoftwareCompositor 的精確 allowlist、190 項 selected tests、限制與後續缺口 |
-| records/W4_15_A3_0_MULTI_WINDOW_SYSTEM_SURFACE_STATIC_SCOPE_REVIEW_2026-12-08.md | W4.15-A3.0 | AppInstanceRef/frame identity、visual stack authority、system surfaces、asset/glyph lifetime、Accessibility/InteractionScene revision binding 靜態審查；無 Runtime/test allowlist |
-| docs/STATE_CONTRACT_EXTRACTION_SCOPE.md | 未排程候選 STATE-CONTRACT-A0 | 跨域 owner／identity／generation／revision／sequence／fence／provenance 靜態盤點範圍；PROPOSAL only，不授權 Runtime 遷移 |
-| docs/SYSTEM_RESOURCE_PRIORITY_AND_PRESENTATION_CONTINUITY.md | W0.1、W4.2–W4.6 | OS/Presentation/App 優先權不變式 |
-| docs/MAINSPACE_STORAGE_FABRIC_ARCHITECTURE.md | W2.7–W2.16 | Storage Fabric 架構規格 |
-| docs/TRANSLATION_ABI_BOUNDARY_CONTRACT.md | W6.2–W6.4 | Guest/Host ABI 邊界規格 |
-| docs/APP_COMPATIBILITY_VALIDATION_PLAN.md | W3.5–W3.8、W4、W6、W7.9、W8 | Mainspace 原生、Linux/Win32 HLE/syscall、DBT、Wine-like、VM guest 與硬體應用相容性分層驗收；目前 SPECIFIED/PLANNED，未執行應用相容性普查 |
-| docs/PROJECT_DOCUMENTATION_GOVERNANCE.md | W0.4 | 文件分區與成熟度語意 |
-| docs/RESMGR_OWNERSHIP_AND_LOCK_PROTOCOL.md | W1.11 | ResMgr owner、lock order、callback 與跨程序邊界草案；未完成前不代表接受 |
-| docs/RESMGR_DURABLE_OPERATION_AUTHORITY_CONTRACT.md | W1.11 | Durable operation authority、WAL、fencing、projection、compensation、checkpoint/recovery 與 crash matrix；SPECIFIED，未實作 |
-| research/IMPLEMENTATION_GAP_REPORT.md | W0.3、W3–W8 | 設計/實作差距來源；定期對照本表 |
-| research/MAINSPACE_CODE_AUDIT_2026-12-05.md | W0.1、W1、W6 | 安全與程式碼缺口證據 |
-| research/HARDWARE_ACCESS_INVENTORY.md | W0.1、W6、W7、W8 | 硬體存取入口證據 |
-| plans/MAINSPACE_HARDWARE_DRIVER_RESEARCH_PLAN.md | W6.1-R（跨波次研究） | 外部硬體規格、上游 driver/firmware、依賴、版本/hash/license/provenance dossier；research-only，不授權硬體操作 |
-| plans/MAINSPACE_TRANSLATION_AND_HARDWARE_BRINGUP_PLAN.md | W6、W8 | HLE/syscall/DBT/device backend 與專用硬體 bring-up 分期；T4 adapter 消費 W6.1-R 外部研究證據 |
-| research/MAINSPACE_TRANSLATION_AND_HARDWARE_T0_AUDIT_2026-12-05.md | W6.1 | T0 靜態盤點證據 |
-| research/MAINSPACE_STORAGE_FABRIC_SF0_AUDIT_2026-12-05.md | W2.7 | SF0 靜態盤點證據 |
-| research/MAINSPACE_FS_OBJECT_SERVICE_AUDIT_2026-12-05.md | W1.10–W2.3 | FS/Object 現況證據 |
-| research/RESMGR_LOCK_ORDER_AUDIT_2026-12-05.md | W1.11 | ResMgr lock/callback 證據 |
-| research/RESMGR_FACADE_OWNERSHIP_AUDIT_2026-12-05.md | W1.11-G1 | 8 個 child views、AST lock coverage 與 G1 acceptance evidence |
-| research/MAINSPACE_STATIC_IMPORT_MAP_2026-12-05.md | W0.3、W1.13 | import/data/lifecycle 邊界證據 |
-| research/unified_ai/SOURCE_MANIFEST.md | W5.1 | 原版來源 commit/path 清單 |
-| records/ | 對應所有工作包 | 唯一完成事實與驗收證據，不另立計畫 |
+- Implemented strict account v1/v2 owner, explicit v1-to-v2 migration on recovery enrollment, atomic expected-record replacement, one-time 256-bit recovery code, scrypt verifier, prepared single-use reset, account-generation rotation and stale-plan rejection.
+- Implemented private status/enrollment and public bootstrap-CSRF reset routes; Host checkpoint/close precedes account commit. After successful teardown, failed/uncertain account publication revokes prior sessions and clears cookie/provider owner state.
+- UI provides one-time code display and recovery reset; clears recovery code/password inputs on submit, when returning to login, when closing Settings and when locking the session. Stale-plan test asserts exact LocalIdentityConflictError.
+- Latest exact selected regression: tests/test_local_identity.py + tests/test_demo_server.py — 50 passed in 8.91s; py_compile, extracted UI node --check, and git diff --check passed.
+- Owner-level tests cover migration, enrollment, rotation, single use, identity preservation, stale plans and uncertain directory-fsync commit. New HTTP recovery route integration tests remain missing; D6.5.1 is NOT ACCEPTED.
+- Evidence: records/W7_10_D6_5_1_RECOVERY_OWNER_IMPLEMENTATION_PROGRESS_2026-12-09.md.
 
-若新增任何 plan/spec/research/record，必須同時更新本登錄表或明確標記為不屬於執行路線。不得留下未被主計畫接管的有效計畫。
 
----
+## 2026-12-09 — W7.10 Demo release baseline defined
 
-## 6. 原始設計 Phase 0–7 與新主序列的對照
+- Defined three separate release tracks in `docs/MAINSPACE_DEMO_RELEASE_DEFINITION.md`: Demo A Local Runnable System; Demo B AI-integrated System; Demo C Public Demonstration Candidate. This is scope/acceptance definition only, not a release acceptance.
+- Demo A is local-first and does not require cloud, external AI, AWS E0, VM, hardware boot or kernel/driver integration. Its account/recovery boundary must be honest: D6.5.1 recovery is not accepted; excluding recovery from an A candidate requires both UI and public route to be demonstrably disabled/fail-closed, not merely hidden.
+- Demo B requires D6.3 actual OS SecretStore write/read/delete acceptance, explicit data disclosure consent and user-authorized provider invocation. No plaintext or alternate fallback.
+- Demo C adds browser E2E, installation/update/rollback, accessibility/localization and release audit.
+- Recorded current gates for settings placeholders, checkpoint-vs-backup/durability, fixed bundled apps, same-UID isolation, resource governance and hardware integration. No runtime/tests changed; no release accepted.
+- Sole global NEXT remains D6.5.1. The baseline creates no second NEXT; D6.5.2 remains gated. Evidence: `records/W7_10_DEMO_RELEASE_BASELINE_DEFINITION_2026-12-09.md`.
+- Added a 22-row source-backed cross-cutting gap matrix with release track, canonical owner/source, evidence maturity, classification and closure condition. It distinguishes Demo A blockers from Demo B SecretStore/AI blockers and Demo C public-release requirements; no runtime/tests changed. Evidence: records/W7_10_DEMO_CROSS_CUTTING_RELEASE_GAP_MATRIX_2026-12-09.md.
 
-design/13-roadmap.md 保留原始產品方向，但它不是目前實作順序。對照如下：
+- Supporting Demo A acceptance documentation prepared (not executed): docs/MAINSPACE_DEMO_A_ACCEPTANCE_RUNBOOK.md; evidence records/W7_10_DEMO_A_ACCEPTANCE_RUNBOOK_PREPARED_2026-12-09.md. The 22-row gap matrix RG-01 now links this runbook. This is not a second work package; the sole NEXT remains D6.5.1.
 
-| 原始設計階段 | 現在由哪些工作包承接 | 必要修正 |
-|---|---|-----|
-| Phase 0 打樁/契約/顯示骨架 | W0、W1、W3、W4 | 不可把 Linux kernel config、真實 KVM 或硬體自檢當日用主機首階段 |
-| Phase 1 FS/Mem/Gate/Sticky | W1、W2 | 先完成 ownership、quota、backend 與安全邊界 |
-| Phase 2 資源自治/儲存/記憶體 | W1、W2、W4 | 以 synthetic/in-memory 驗證，再逐步整合 |
-| Phase 3 Wine/HLE | W6.5–W6.7 | HLE 語意與隔離先於實際應用相容性承諾 |
-| Phase 4 L5 | W0、W6、W7 | L5 kernel integration 僅未來 VM/專用環境核准 |
-| Phase 5 Decomposer/DBT | W6.8–W6.9 | 先評估成熟 DBT，不把 trap 插入等同可執行翻譯 |
-| Phase 5.5 AI 顧問 | W5.5、W5.6（U4/U5） | AI 建議不得直接取得系統/硬體權限 |
-| Phase 5.6 AI 工作界面/契約生成 | W1.12、W3.5、W5 | 依實際 ABI/schema 建立生成器，不提前假設 catalog 完整 |
-| Phase 5.7 硬體能力帳 | W0、W2.13、W6、W8 | 未量測能力標 UNKNOWN/DECLARED，不讀取未核准硬體來源 |
-| Phase 6 跨 ISA | W6.8–W6.9 | 成熟引擎與 conformance 先於效能目標 |
-| Phase 7 L4/KVM/VFIO | W6.12–W8 | 最後且不在日用主機；VFIO passthrough 需獨立核准 |
 
-原始 Roadmap 的性能數字、啟動時間、FPS、cycles 等均屬目標假設；除非有指定硬體、工作負載、測量方式與可重現結果，不得當成已達成承諾。
+## 2026-12-09 — D6.5.1 follow-up source review: installation-wide process ownership gap
 
----
+- Reviewed `runtime/local_identity.py`, `ui/server.py`, the D6 identity architecture and current recovery contract.
+- Confirmed the HTTP adapter is single-threaded **per process**, and `LocalAccountOwner` / `_AtomicAccountStore` synchronization is also process-local (`threading.RLock`). The account update sequence performs read/expected-record comparison followed by `os.replace`; that comparison and replacement are not one cross-process compare-and-swap transaction.
+- The server constructor does not acquire an installation-wide exclusive instance lock for `state_root`; the CLI accepts another loopback port. Therefore, two server processes can be started against the same state root even though each process is internally single-threaded.
+- Consequence: each process owns a separate in-memory AuthSessionOwner/session map. A recovery reset in process A cannot revoke sessions held by process B. Concurrent prepared recovery resets from the same account revision can both pass their process-local expected-record check and publish sequentially; the later replacement may overwrite the earlier password reset while both processes retain independently valid session state. This defeats the intended installation-wide reset/session-revocation guarantee under multi-process use.
+- Classification: **confirmed source-level concurrency/ownership gap; deployment precondition currently implicit**, not an HTTP test failure and not proof that the normal single-process Demo flow is currently exploitable.
+- Required closure decision before D6.5.1 acceptance: either (a) enforce and test one exclusive server process per installation/state root with a safe cross-platform lock and stale-lock recovery policy, or (b) design genuinely cross-process account CAS plus installation-wide session revocation. Do not add a Linux-only lock and claim cross-platform support. This needs a narrowly revised implementation/acceptance decision and corresponding concurrency/failure tests.
+- No runtime changes were made in this review. The frozen D6.5.1 allowlist remains unchanged pending that decision. Existing HTTP recovery route/failure-injection tests are still missing; D6.5.1 remains NOT ACCEPTED and D6.5.2 remains gated.
+- No browser E2E, SecretStore/provider operation, external API call, package/system/cloud/hardware/VM/kernel/driver work, commit or push.
 
-## 7. design/ 原始卷冊覆蓋索引
 
-每一卷都已映射到主工作包，避免只追蹤新建立的專項計畫而漏掉原始 OS 設計：
+## 2026-12-09 — D6.5.1 installation-wide instance ownership decision
 
-| 設計卷 | 主計畫承接位置 | 追蹤重點 |
-|---|---|-----|
-| 01 Principles | 全域限制 1.2–1.3、W0–W8 | 不變式、使用者體驗與安全優先權 |
-| 02 Layers | W3、W6、W8 | L1–L5 邊界、VM/guest 與硬體層級 |
-| 03 Mainspace | W1、W3 | Object/Handle/Job/namespace、主空間執行語意 |
-| 04 Resources | W1、W2.18–W2.19、W4 | 容量恆等式、ResMgr、感測與決策記錄 |
-| 05 Storage | W2.1–W2.16 | CAS、分層、快照、GC、遷移、故障域 |
-| 06 Memory | W2.17–W2.20 | 六個池、reserve/commit、reclaim、zram/swap、OOM、VM/GPU memory |
-| 07 Adapter | W6 | HLE、syscall、binary translation、GPU/Audio/Input/Storage adapters |
-| 08 Kernel | W0、W6、W7、W8 | kernel feature boundary、L5、namespace、Landlock、seccomp |
-| 09 Contract | W1、W6 | Gate ABI、method/error/rights compatibility、translation wire contract |
-| 10 Security | W0、W1、W3、W6、W7 | trust、policy、capability、sandbox、fail-closed、audit |
-| 11 Runtime | W3、W4、W7 | supervisor、session、display/input、scheduler、suspend/resume、health |
-| 12 Components | W3、W4、W6 | 元件責任與依賴，不允許跨邊界暗中持有權限 |
-| 13 Roadmap | 本文件第 6 節 | 原始 Phase 0–7 與目前 W0–W8 的對照 |
-| 14 Observability | W3.11、W7 | diagnostics/events/metrics/journal/miss heatmap/trace |
-| 15 Risks | 所有工作包 DoD 與 W7/W8 gates | 風險、回退、失效模式、測試邊界 |
-| 16 Glossary | 文件治理與所有契約 | 統一術語，不另立執行工作 |
-| 17 Agent Surface | W3、W5、W6 | AI advisor、bindings/catalog/manifest/trial/decomposer 的權限邊界 |
-| 18 Hardware | W0、W2.19–W2.20、W6、W8 | hardware ledger、capability inventory、device lifecycle |
-| 19 Runtime Lifecycle | W3.10、W7、W8 | 啟停、復原、版本切換、Early OS lifecycle |
+- Selected the minimal product-aligned cut: one exclusive Demo Server owner per canonical state root, using POSIX `fcntl.flock` / Windows `msvcrt.locking` plus an in-process canonical-path guard. No PID stale-lock heuristic, lock-file unlink, third-party dependency, database or cross-host lock service.
+- Lock lifecycle: acquire before listener bind/state use; rollback on constructor failure; release only after listener close, successful Host teardown and session revocation. Cleanup failure retains lock until process exit. Local filesystems only; hostile same-UID processes and network filesystems are outside this guarantee.
+- Design: `docs/D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md`; source review: `records/W7_10_D6_5_1_INSTANCE_LOCK_SOURCE_REVIEW_2026-12-09.md`. Additive D6.5.1 allowlist revision permits only `ui/server.py`, `tests/test_demo_server.py` and associated evidence/docs.
+- Implementation and Windows/macOS verification remain pending. Existing recovery HTTP/failure-injection tests also remain missing. Sole NEXT remains D6.5.1; D6.5.2 stays gated.
 
-## 8. 不得遺漏的跨系統驗收清單
 
-在 W7 整合前逐項關閉：
-
-- [ ] Boot、shutdown、crash recovery、safe mode、rollback。
-- [ ] Mainspace Object/Handle/Job/Policy/Finalizer ownership 與 cross-job/tenant/persona 隔離。
-- [ ] Gate ABI golden bytes、method IDs、rights bits、error codes、legacy API compatibility。
-- [ ] ResMgr reservation/commit/release/accounting、callback lock boundary、跨程序一致性。
-- [ ] FS RootCapability、stable FileDescription、aggregate quota、path traversal/TOCTOU、finalizer close-once。
-- [ ] CAS durability、atomic metadata publication、root pin/lease/GC、snapshot/COW、schema migration、crash recovery。
-- [ ] Storage placement/failure domain、容量保留、遷移 transaction、驗證/rollback、UNKNOWN telemetry。
-- [ ] Graph dependency closure、version pinning、artifact hash/trust、loader、registry atomic switch、GC roots。
-- [ ] Graph Application Supervisor 與 OS Runtime Supervisor 分離；process isolation 不可由 in-process model 冒充。
-- [ ] OS CPU/RAM/IO/thread budgets、pressure transitions、recovery、OOM/degradation policy。
-- [ ] Memory reserve/commit、overcommit、六個 memory pools、reclaim levels、zram/unified swap、pagefile projection、OOM victim/freeze、latency-critical protection。
-- [ ] Hardware health/telemetry provenance、freshness、confidence、UNKNOWN handling、decision journal、diagnostic/event/metric retention and redaction。
-- [ ] Presentation last-known-good、frame deadline、window/workspace、theme/typography、asset decoder/license、animation。
-- [ ] Input focus/grab/timestamp/hotplug/accessibility semantic tree。
-- [ ] Audio format/clock/latency/buffer/mixer/ducking/device loss。
-- [ ] GPU command validation、capability negotiation、fence/reset/device loss；不宣稱 GPU 支援直到後端驗證。
-- [ ] Unified AI State、neural dynamics、learning update、memory records/retrieval、model adapters、lifecycle cancellation/resource isolation。
-- [ ] Translator ABI、buffer/handle/error/capability mapping、thread/TLS/signal/time semantics、deterministic trace。
-- [ ] HLE/syscall/DBT/GPU/audio/input/storage adapters 的版本與 conformance matrix。
-- [ ] Device Broker grant/revoke、queue/fence/cancel/reset/quiesce/shutdown。
-- [ ] 資安：default-deny、unknown fail-closed、secret handling、provenance、license、audit trace。
-- [ ] 測試分層：pure/mock、synthetic/replay、VM kernel integration、專用硬體，證據不可互相替代。
-- [ ] 視覺美術、音效、動態效果、字型、無障礙與本地化作為正式產品工作流驗收。
-
----
-
-## 9. 變更控制
-
-1. 每次只推進一個可驗收工作包；同波次平行工作必須先確認沒有共用 mutable owner/lock。
-2. 新增工作包先分配全域 ID、依賴、驗收與主計畫位置，再建立專項文件。
-3. 子計畫不得把自己的「下一步」覆蓋本文件的 NEXT；如有新證據，先提案更新主計畫。
-4. 工作包完成時同步更新本文件、PROJECT_STATUS.md、對應 records/README.md；研究發現同步更新 research index。
-5. 修改契約時同步更新消費者、版本、遷移策略、golden tests 與 dependency map。
-6. 不得未盤點依賴就搬移/刪除/重命名模組。
-7. 不得把 mock/synthetic 結果升格為 kernel/hardware verified。
-8. 不自動 commit/push；不改寫 Git 歷史、不更改 Repository 可見性。
-
-## 10. 本次整併紀錄
-
-初始整併時只統一計畫權威與排序、建立文件登錄表及跨系統驗收清單；該次沒有刪除子計畫、搬移 runtime 或執行測試/硬體操作。後續工作包的實際變更與驗收另由對應 records/research 證據記錄；遇到舊文件狀態衝突時以本表的明確證據與成熟度標籤為準。
-
-
-- W4.13-A3.3.1 latest test-only update: 54 real-owner integration tests; 133 focused composition tests; 469 selected regression tests. A deterministic stream-generation race now applies old-stream END and next-generation BEGIN after Adapter validates the old exact receipt but before Router admission; the old retained receipt is still admitted and publishes capture. This extends the known TOCTOU family beyond Device/Provider/Seat identity replacement. No Runtime/shared-contract changes; A3.3.1 remains IN PROGRESS pending the scoped interface design/disposition of stale replay and admission atomicity.
-
-- W4.13-A3.3.1 generation-replacement fence-prefix update: a DeviceRef replacement with active POINTER capture and TOUCH stream now exercises ordered two-fence cleanup where the first prefix is acknowledged, then Router BACKPRESSURE on the second cancellation holds the upstream high-water exactly at the first fence. Exact-fact retry plus SceneOwner DUPLICATE and Router cancellation/ack permits only then reclaiming the second fence. Latest selected counts: 55 integration, 134 focused composition, 470 selected regression. No Runtime/shared-contract changes; A3.3.1 remains IN PROGRESS.
-
-- W4.13-A3.3.1 ProviderRef replacement / Router acknowledgement interaction: two active modality streams produce two provider-replacement fences while SceneOwner local fence capacity is one. The exact upstream fence application path clears bindings directly and does not allocate SceneOwner-local retirement fences. Router acknowledgement BACKPRESSURE on the second fence retains its exact accepted cancellation and prevents upstream prefix reclamation; ack-only retry completes the prefix. Latest selected counts: 56 integration, 135 focused composition, 471 selected regression. No Runtime/shared-contract changes; A3.3.1 remains IN PROGRESS.
-
-- W4.13-A3.3.1 SeatRef replacement / cancellation-acknowledgement retry: two old device streams produce ordered SeatStateFence facts. After the first prefix is acknowledged, Router accepts the second cancellation but its acknowledgement returns BACKPRESSURE. Re-reading from the acknowledged prefix yields the identical second fence; the upstream acknowledgement cursor remains at the first fence. Ack-only retry completes Router acknowledgement before the second upstream prefix is reclaimed. Router acceptance already removes the queued/live stream; only the exact cancellation acknowledgement remains pending. Latest selected counts: 57 integration, 136 focused composition, 472 selected regression. No Runtime/shared-contract changes; A3.3.1 remains IN PROGRESS.
-
-- W4.13-A3.3.1 SeatRef replacement / upstream prefix-acknowledgement retry: two ordered fences; the first prefix is reconciled and reclaimed. For the second, SceneOwner cleanup and Router cancellation/acknowledgement complete, but SeatInputStateOwner prefix acknowledgement returns BACKPRESSURE. The exact second fence remains readable; upstream high-water remains at the first fence. Replaying downstream owners returns DUPLICATE with unchanged state, then an upstream-only retry reclaims the second prefix. Latest selected counts: 61 integration, 140 focused composition, 476 selected regression. No Runtime/shared-contract changes; A3.3.1 remains IN PROGRESS.
-
-
-- W4.13-A3.3.1 three-fence middle-prefix Router acknowledgement BACKPRESSURE: SeatRef replacement across three active POINTER streams emits three ordered immutable fences. The first is reconciled and reclaimed. The middle fence is reconciled in SceneOwner and accepted by Router, but Router acknowledgement is forced to BACKPRESSURE; the third fence remains unread. Directly acknowledging the unread third fence is rejected, and a read cursor jump beyond the delivered high-water is rejected. Re-reading from the acknowledged prefix returns the exact middle fence. Ack-only Router retry permits reclamation of the middle prefix, after which the third fence can be read, reconciled and reclaimed. Latest counts: 59 integration, 138 focused composition, 474 selected regression. No Runtime/shared-contract changes; A3.3.1 remains IN PROGRESS.
-
-
-- W4.13-A3.3.1 three-fence middle-prefix Router cancellation-submission BACKPRESSURE: SeatRef replacement across three active POINTER streams emits three ordered fences. After the first prefix is reconciled and reclaimed, SceneOwner clears the middle binding but Router cancellation submission is forced to BACKPRESSURE. No Router cancellation record is retained and the two remaining Router streams/deliveries/captures remain live. The third upstream fence remains unread and cannot be acknowledged or skipped. Re-reading from the acknowledged prefix returns the exact middle fence. Exact cancellation submission retry, Router acknowledgement and upstream prefix reclamation succeed before the third fence is read and reconciled. Latest counts: 60 integration, 139 focused composition, 475 selected regression. No Runtime/shared-contract changes; A3.3.1 remains IN PROGRESS.
-
-
-- W4.13-A3.3.1 three-fence middle-prefix upstream acknowledgement BACKPRESSURE: SeatRef replacement across three active POINTER streams emits three ordered fences. The first prefix is reconciled and reclaimed. The middle fence is fully reconciled in SceneOwner and Router cancellation is accepted and acknowledged, then SeatInputStateOwner prefix acknowledgement is forced to BACKPRESSURE. Router has no pending cancellation and the stream is already removed; the exact middle upstream fence and unread third fence remain. Direct acknowledgement of the unread third fence is rejected; exact middle-fence re-read succeeds. Downstream SceneOwner/Router replay returns DUPLICATE without state changes. An upstream-only acknowledgement retry reclaims the middle prefix before the third fence can be read and reconciled. Latest counts: 61 integration, 140 focused composition, 476 selected regression. No Runtime/shared-contract changes; A3.3.1 remains IN PROGRESS.
-
-
-- W4.13-A3.3.1 test 62 — multi-DeviceRef SeatRef replacement capacity recovery: a SeatRef owns two live POINTER streams from distinct DeviceRefs (one DeviceRef generation 1, one generation 2), while the upstream fence ledger has capacity one. Replacing the SeatRef requires two fences and returns BACKPRESSURE atomically; the complete Seat snapshot/revision, fence cursors/ledger, SceneOwner revision/captures and Router state remain unchanged. A real POINTER END is then routed through SeatInputStateOwner, Adapter, Router and SceneOwner, freeing one obligation. Retrying the exact same SeatRef generation candidate succeeds and emits the remaining exact fence. Injected Router cancellation-submission BACKPRESSURE retains that fence; exact replay and Router acceptance/acknowledgement precede upstream prefix reclamation. Latest counts: 62 integration, 141 focused composition, 477 selected regression. No Runtime/shared-contract changes.
-
-
-- W4.13-A3.3.1 test 63 — mixed-modality SeatRef replacement capacity recovery across sibling devices: one DeviceRef carries an active POINTER stream and a sibling DeviceRef with a distinct generation carries an active TOUCH stream. With upstream fence capacity one, SeatRef replacement requiring both stream fences returns BACKPRESSURE atomically, preserving Seat snapshot/revision, fence ledger, SceneOwner bindings/revision and Router state. A real TOUCH END on the second device is then routed through SeatInputStateOwner, Adapter, Router and SceneOwner. Retrying the exact same SeatRef candidate succeeds; only the still-active POINTER stream is fenced, while the ended TOUCH stream is not. Both old device receipts are revoked, the new Seat snapshot inherits no old device contributions, and exact SceneOwner cleanup, Router cancellation/acknowledgement and upstream prefix reclamation complete in order. Latest counts: 63 integration, 142 focused composition, 478 selected regression. No Runtime/shared-contract changes.
-
-## 跨階段問題治理規則（執行與收尾）
-
-1. 執行階段中，對新發現的疑點、缺陷、風險及測試缺口先保留證據與重現條件，並標記確認程度；不因單一跨階段問題反覆打斷當前工作。
-2. 階段收尾時進行一次完整問題盤點，合併重複項，重新核驗證據與影響範圍，區分確認缺陷、待驗證疑點、覆蓋缺口及已接受限制，避免誤報與漏檢。
-3. 盤點後按依賴關係、風險、責任層級及修復先後，將問題排序到正確的後續階段／工作切片，附上建議方案、修改白名單與驗收條件。
-4. 不得藉此擴大當前階段的修改範圍。需要跨界修改時，集中到後續階段的整批方案再請求授權；只有當前工作無法安全繼續或涉及不可逆風險時，才即時停下確認。
-
-## 2026-12-07 — W4.13-A3.3.1 latest continuation (test 64)
-
-A3.3.1 remains **IN PROGRESS** (test-only allowlist: `tests/test_input_pipeline_integration.py`). Test 64 composes a single SeatRef generation replacement over three DeviceRefs and three active streams: POINTER on DeviceRef 1, POINTER on DeviceRef 2, TOUCH on DeviceRef 3. It verifies deterministic exact SeatStateFence stream order across modalities/devices and full ordered reconciliation through SceneOwner → Router cancellation submission/acknowledgement → SeatInputStateOwner prefix reclamation. Final captures, touch bindings, Router queues/live streams and upstream fences are empty. Latest verification: **64 integration / 143 focused composition / 479 selected regression tests passed**; py_compile and git diff --check passed. No runtime/shared-contract changes; no commit/push. Cross-stage issue consolidation is now governed by the phase-closure rule above. Existing open interface findings remain recorded and will be revalidated and collectively triaged at A3.3.1 closure.
-
-## 2026-12-07 — W4.13-A3.3.1 latest continuation (test 65)
-
-Tests 65–67 extend middle-prefix failure recovery to a three-DeviceRef, mixed-modality SeatRef replacement (two POINTER streams and one TOUCH stream), covering Router cancellation acknowledgement BACKPRESSURE, cancellation submission BACKPRESSURE, and upstream SeatInputStateOwner prefix acknowledgement BACKPRESSURE after downstream reconciliation. In each case the final POINTER fence remains unread; exact middle-fence replay, unread-tail acknowledgement rejection/cursor-jump protection, retry of only the failed operation, and ordered final-prefix reclamation are verified. The upstream-ack case also confirms downstream replay is idempotent (DUPLICATE) without SceneOwner revision or Router-stat changes. Test 68 adds head-fence Router cancellation-submission BACKPRESSURE before any prefix is reclaimed. Tests 69–70 add head-fence Router cancellation-acknowledgement and upstream prefix-acknowledgement BACKPRESSURE, each with two later facts pending. Tests 71–73 add the corresponding three failure points at the tail after the first two prefixes have been reclaimed. The complete three-device mixed-modality matrix now exercises head, middle and tail positions. The owner-level delivered-prefix versus orchestration-order boundary is explicitly documented: later delivered fences are technically acknowledgeable by the owner, so orchestration must prevent premature acknowledgement. Latest verification: **73 integration / 152 focused composition / 488 selected regression tests passed**; py_compile and git diff --check passed. No runtime/shared-contract changes; no commit/push. A3.3.1 remains IN PROGRESS.
-
-
-## 2026-12-07 — W4.13-A3.3.1 phase closure audi
-
-The test-only real-owner integration matrix is complete at bounded in-process maturity: **73 integration / 152 focused composition / 488 selected regression tests passed**; targeted py_compile and git diff --check passed. Tests 65–73 complete the three-DeviceRef POINTER/POINTER/TOUCH SeatRef replacement matrix across head, middle and tail positions for Router cancellation submission BACKPRESSURE, Router cancellation acknowledgement BACKPRESSURE, and upstream SeatInputStateOwner prefix-acknowledgement BACKPRESSURE.
-
-The phase-closure audit consolidates four findings: F-01 confirmed SeatRef generation versus SeatInputStateOwner instance-generation conflation; F-02 retained receipt from superseded stream generation is not rejected before Router (compensated fail-closed, but not early stale rejection); F-03 Device/Provider/Seat/Stream generation revocation can race exact receipt validation and Router admission; F-04 downstream completion ordering is an orchestration responsibility, not enforced by SeatInputStateOwner's delivered-prefix acknowledgement API. Evidence, classifications, impact, residual maturity and proposed follow-up are in records/W4_13_A3_3_1_PHASE_CLOSURE_AUDIT_2026-12-07.md.
-
-**Disposition:** A3.3.1 test matrix COMPLETE (73/152/488); end-to-end interface acceptance BLOCKED, not ACCEPTED. A3.3.2 interface-boundary design COMPLETE (design only; no runtime/shared-contract/test changes). F-01–F-04 design decisions and ordered slices are recorded in `records/W4_13_A3_3_2_INTERFACE_BOUNDARY_DESIGN_2026-12-07.md`. Next candidate is A3.3.3.0 F-01 static implementation scope/allowlist review, pending separate authorization. Each implementation slice requires its own allowlist and explicit authorization. No commit/push.
-
-
-## 2026-12-07 — W4.13-A3.3.3.0 F-01 scope review
-
-Static scope review complete. Proposed implementation allowlist is four runtime files (`input_contracts.py`, `seat_input_state.py`, `input_adapter_contracts.py`, `input_adapters.py`) and six test files (`test_input_v2_contracts.py`, `test_seat_input_state.py`, `test_input_adapter_contracts.py`, `test_input_adapters.py`, `test_interaction_scene.py`, `test_input_pipeline_integration.py`). Design uses an immutable `OwnerIdentityStamp(owner_id, generation, instance_id)`; SeatRef stays independent; owner-issued receipts and spatial evidence bind the exact owner instance; missing bindings fail closed at Adapter admission. Full compatibility, acceptance and non-scope rules are in `records/W4_13_A3_3_3_0_F01_IDENTITY_SCOPE_REVIEW_2026-12-07.md`. **Implementation is not authorized.**
-
-
-## 2026-12-07 — W4.13-A3.3.3.1 F-01 implementation acceptance
-
-F-01 identity-domain correction is ACCEPTED within the bounded in-process synthetic Adapter boundary. Implemented immutable OwnerIdentityStamp(owner_id, generation, instance_id), independent SeatRef and state-owner provenance binding, owner-issued receipt binding, spatial-point instance binding, and Adapter fail-closed checks. The SeatRef generation 2 / Owner generation 1 case routes successfully; old SeatRef and foreign same-ID/same-generation Owner instance evidence are rejected before downstream mutation. Verification: **190 authorized-file tests, 155 focused composition tests and 505 selected regressions passed**; all ten allowlisted files compile and git diff --check passes. Exact files and residual maturity boundaries are in records/W4_13_A3_3_3_1_F01_IDENTITY_IMPLEMENTATION_ACCEPTANCE_2026-12-07.md. F-02/F-03/F-04 were not implemented; no commit/push.
-
-## 2026-12-07 — W4.13-A3.3.3.2 F-02 static scope review
-
-Static source/API review complete; no Runtime/shared-contract/test changes. Confirmed that the Owner's private stream high-water and active maps do not by themselves distinguish a stream retired by its exact END/CANCEL from one retired by resync/fence. The proposed API therefore includes a bounded current-generation retirement fact tied to the existing non-evictable (DeviceRef, stream_id) identity. Because Adapter receives its receipt after apply_event(), BEGIN/UPDATE inspect as CURRENT_ACTIVE; END/CANCEL may pass only with exact current terminal event ID/sequence, not merely because the stream is inactive. Superseded or fenced receipts fail before Scene/Router mutation. Exact two-runtime/three-test-file proposed allowlist and acceptance matrix: records/W4_13_A3_3_3_2_F02_STREAM_INSPECTION_SCOPE_REVIEW_2026-12-07.md. Implementation is NOT AUTHORIZED. F-03 query-to-admission race remains explicitly open.
-
-
-## 2026-12-08 — W4.13-A3.3.3.3 F-02 implementation acceptance
-
-F-02 is ACCEPTED within the bounded in-process synthetic Adapter boundary. Added typed immutable `inspect_stream_generation()` and bounded exact terminal/fenced retirement metadata in `runtime/seat_input_state.py`; Adapter now rejects superseded/fenced/unknown/inactive streamed POINTER/TOUCH receipts before Scene preparation or Router admission, while accepting exact current BEGIN/UPDATE and terminal END/CANCEL evidence. Exact two-Runtime/three-test allowlist is recorded in `records/W4_13_A3_3_3_3_F02_STREAM_INSPECTION_IMPLEMENTATION_ACCEPTANCE_2026-12-08.md`. Verification: **132 direct F-02 tests / 197 six-file F-01+F-02 tests / 162 focused composition tests passed**; ten allowlisted files compile and `git diff --check` passes. F-02 does not solve query-to-admission TOCTOU. An accidental repository-wide `pytest -q` entered prohibited `tests/l5`; the run ended 2377 passed/1 failed and is explicitly excluded from acceptance evidence, with containment/correction recorded in `records/TEST_BOUNDARY_DEVIATION_2026-12-08_F02_FULL_PYTEST.md`.
-
-## 2026-12-08 — W4.13-A3.3.3.4 F-03 atomic admission static scope review
-
-Static review confirms four deterministic TOCTOU injections: SeatRef, DeviceRef, ProviderRef and InputStreamRef generation changes can occur after Adapter receipt validation and before Router admission. F-02 inspection remains read-only. A SeatInputStateOwner-only reservation is insufficient because InputRouter independently owns provider/device registration, event sequence/replay, stream high-water, queue and capture state. Proposed F-03 therefore uses paired bounded reservations acquired in fixed order (SeatInputStateOwner then InputRouter), coordinated by SyntheticInputAdapter and retained through Scene commit or exact cancellation compensation; Scene's own exact revision validation remains authoritative. Proposed implementation allowlist: `runtime/seat_input_state.py`, `runtime/input_router.py`, `runtime/input_adapters.py`, and `tests/test_seat_input_state.py`, `tests/test_input_router.py`, `tests/test_input_adapters.py`, `tests/test_input_pipeline_integration.py`. Full protocol, mutation conflict matrix, acceptance and exclusions: `records/W4_13_A3_3_3_4_F03_ATOMIC_ADMISSION_STATIC_SCOPE_REVIEW_2026-12-08.md`. **Implementation is NOT AUTHORIZED.** F-04 remains separate; A3.3 end-to-end acceptance remains BLOCKED.
-
-
-## 2026-12-08 — W4.15-A2.6 bounded compositor implementation acceptance
-
-W4.15-A2.6 **ACCEPTED within bounded in-process CPU software reference scope**. Implemented CompositionFreshnessGate and exact injection into WindowManagerService, ShellCompositionCoordinator, DisplayMappingProvider and PresentationSupervisor; Presentation local RLock plus two-phase per-app begin/poll reservations and callback/lease release outside Gate/owner locks; independent AssetAsyncCoordinator lock; non-canonical CompositorDomain; and single-window SoftwareCompositor with explicit scene extent, mapping transform, safe/window/target/command clipping, CPU PixelSurface and one Software Output LKG. Verification: **190 selected tests passed across eight explicitly enumerated test files**; exact eight Runtime/eight test files py_compile; git diff --check passed. No full pytest, tests/l5, VM, hardware, display backend or physical device. Known limitations: application_id-only frame join (not exact AppInstanceRef), multi-window visual order, system surfaces, assets/text, Accessibility/InteractionScene same-revision binding, cross-process recovery and physical backend remain deferred. Full evidence: records/W4_15_A2_6_COMPOSITION_FRESHNESS_AND_SOFTWARE_COMPOSITOR_ACCEPTANCE_2026-12-08.md.
-
-後續範圍提案（與第 4 節唯一 NEXT 相同）：W4.15-A3.0 先靜態處理 exact app-instance/frame identity、trusted visual stack order、system surface geometry/order/accessibility/input relationship、asset/glyph lease atomicity 與 Accessibility/InteractionScene revision binding；未核准前不實作更廣的 compositor。
-
-## 2026-12-08 — W4.15-A3.1 cross-domain binding contract design
-
-W4.15-A3.1 **ACCEPTED — documentation-only**. Defined exact AppInstanceRef + per-instance frame source revision, optional exact WindowRef association, Shell-owned VisualSurfaceCatalogSnapshot with total order, first-class system/recovery/security surfaces, frame-bound prepared image/glyph resource bundle and separate resource/output leases, reservation/prepare/revalidation protocol, CompositionBundle revision vector, and distinct InteractionScene/SemanticTree projections with privacy boundary. No Runtime/test allowlist; no tests or py_compile. Full design: docs/COMPOSITOR_CROSS_DOMAIN_BINDING_CONTRACT.md; acceptance: records/W4_15_A3_1_CROSS_DOMAIN_BINDING_CONTRACT_DESIGN_2026-12-08.md.
-
-Historical follow-up proposal at the time of the A3.1 acceptance: W4.15-A3.2 — Cross-Domain Composition Implementation Readiness Static Review. It remains subject to the single active NEXT in Section 4 and separate authorization.
-
-## 2026-12-08 — W4.15-A3.0 multi-window/system-surface static scope review
-
-W4.15-A3.0 **ACCEPTED — static source/contract review only**. Exact source identity, visual stack authority, system surface rendering, prepared asset/glyph lifetime and Accessibility/InteractionScene revision coherence were inspected. Confirmed: WindowProjection carries AppInstanceRef but PresentationSupervisor remains keyed by application_id and SceneFrame has no instance identity; Shell projections are identity-sorted; InteractionScene stack_order is for hit testing and no production Shell catalog producer exists; Presentation system/fallback surfaces lack a renderable stable identity/content/geometry/order contract; PreparedFrameAssets contains immutable image bytes but lacks a named atomic compositor capture bundle, while glyph masks lack frame-scoped ownership; SemanticTree and InteractionScene have independent revisions and no exact common composition binding. **No Runtime/test allowlist**; no tests or py_compile were run. Full evidence: records/W4_15_A3_0_MULTI_WINDOW_SYSTEM_SURFACE_STATIC_SCOPE_REVIEW_2026-12-08.md.
-
-後續候選提案（與第 4 節唯一 NEXT 相同）：W4.15-A3.1 為文件契約設計，處理 exact app/frame identity、Shell-owned visual surface catalog、InteractionScene projection、system/recovery surfaces、prepared asset/glyph bundle lifetime 與 accessibility revision binding；A3.2 readiness review 必須先於任何實作提案。
-
-## Candidate document — Cross-domain State Contract Extraction Scope
-
-Proposal only: docs/STATE_CONTRACT_EXTRACTION_SCOPE.md defines the read-only A0 inventory boundary, semantic classification, import constraints and acceptance criteria. It is not scheduled or authorized and does not change global NEXT. Its purpose is to establish whether a minimal neutral shared vocabulary exists before proposing any Runtime migration. Review disposition: records/EXTERNAL_MAINSPACE_ARCHITECTURE_REVIEW_DISPOSITION_2026-12-08.md.
-
-## 2026-12-08 — 外部架構評析核對與跨域狀態契約候選
-
-已核對外部代理對 Mainspace 的架構評析，排除 AI 開發工具與 runtime AI 邊界混淆、把既有應用說成完全不存在、把 W4.13 已接受成果判為未完成，以及把 Wine 重用／I1-I18／I24 推論寫成既定缺陷等誤報。確認值得後續研究的方向為「可追溯的狀態權威」、Graph Text 人機共用同一份 canonical state、相容性 wrong-but-looks-hit／保守退化率、Guest 資源治理矩陣、核心觀測契約，以及安全 CI。另記錄產品採用假設：設計上人機共用，但因既有 OS 習慣與介面成本，日常入口可能實際由 AI／Agent 主導；需保留人類直接使用、檢視、接管能力，並以實際採用資料驗證，不預設為 AI-only 架構。完整核對與文件處置：records/EXTERNAL_MAINSPACE_ARCHITECTURE_REVIEW_DISPOSITION_2026-12-08.md。
-
-**候選 STATE-CONTRACT-A0 尚未排程／授權**：先靜態盤點 owner／identity／generation／revision／sequence／fence／provenance 語義，再決定是否抽取中立 leaf contract；不得先批次遷移。此候選不覆蓋目前唯一全域 NEXT W4.14-A1。PROJECT_STATUS.md 精簡與 CI 均列為 W0 治理後續，不在本輪直接實作。
-
-本次另修正 W1.13 表格的局部 NEXT 標記：W1.13 仍為 PARTIAL，但其 P6b.3 remainder 不再標成全域 NEXT；全域排序仍以本節唯一 NEXT 為準。無 Runtime／測試變更、無全 repo pytest、無 tests/l5、無 commit／push。
-
-
-## 2026-12-08 — W4.14-A1 bounded Audio engine implementation
-
-W4.14-A1 **ACCEPTED（bounded in-process deterministic mock/software reference only）**。依授權 2 Runtime + 2 Test 白名單新增 typed AudioDeviceRef/AudioStreamRef/AudioFormat/AudioClockSnapshot/AudioBuffer/typed receipts，完成 exact generation binding、sample format/rate/channel allowlist、global bounded frame queue、sequence/frame continuity、exact/ conflicting replay handling、BACKPRESSURE、deterministic frame clock、pause/resume、per-stream consumed/underrun/overrun/latency accounting、device loss generation revoke 與 fresh-generation recovery/reopen。保留 AudioMixer mute/master gain/priority preemption/speech ducking 行為；無 decoder、TTS、Accessibility fan-out 或實體音訊。**29 selected tests passed**（Audio contracts + Audio + Presentation regression）；四檔 py_compile、git diff --check passed。完整驗收與非目標：records/W4_14_A1_AUDIO_ENGINE_IMPLEMENTATION_ACCEPTANCE_2026-12-08.md。W6.1-R3 Audio research、W4.16/W8 real backend 仍 gated。無全 repo pytest、無 tests/l5、無硬體操作、無 commit/push。
-
-
-## 2026-12-09 — W4.15-A3.12.41 OwnerMutationGate Protocol v2 implementation acceptance
-
-- **ACCEPTED（narrow Runtime/test slice）**：Protocol v2 現在以 caller-facing ContextManager signatures 宣告 hold/mandatory/deadline_exceeded；具體 Gate 新增 Condition-guarded mandatory admission/context counts，close() 僅在 holder、queues、intent map 與兩種 counts 全部 quiescent 時原子 DRAINING→CLOSED，否則 fail-closed 並維持 DRAINING。
-- Duplicate joiners、capacity waiters、execute=False context receipt inspection 均被納入 shutdown lifetime；True executor 先釋放 exact ticket 再結束 context。既有容量、ordinary FIFO/mandatory priority、direct low-level compatibility 與 legacy aliases 保持。
-- 明確測試集 **26 passed**（tests/test_owner_mutation.py、tests/test_composition_freshness.py）；三個指定 Python 檔 py_compile PASS；git diff --check PASS。確定性等待測試只使用 test-local Condition proxy/Events。
-- 沒有 Graph/Frame/Compositor integration、assembly root、Native Probe、E0、hardware、numeric profile、package install、commit/push。Graph lifecycle receipts/capability integration 仍 NOT READY。完整 evidence：records/W4_15_A3_12_41_OWNER_MUTATION_GATE_V2_IMPLEMENTATION_ACCEPTANCE_2026-12-09.md。
-- 唯一 NEXT：W4.15-A3.12.42 獨立 Source/API Review 與 Graph Integration Boundary Reconciliation（docs-only/static）。
-
-
-## 2026-12-09 — W4.15-A3.12.42 Gate v2 independent review / Graph integration boundary
-
-- **ACCEPTED（documentation-only/static）**：A3.41 Gate v2 符合 A3.40；mandatory_admissions、mandatory_contexts、duplicate/capacity waiter lifetime 與 fail-closed close linearization 均通過獨立 source review。Legacy CompositionFreshness alias 保持同一實作。
-- 精確複驗：Gate + Graph 四檔 pytest **43 passed**；指定四檔 py_compile PASS。沒有 broad pytest、stress、benchmark、hung callback、package install 或 E0 workload。
-- Graph 整合仍 **NOT READY**：沒有 Gate injection、operation tokens/receipts、bounded per-instance ledger、canonical AppInstanceRef、close state machine 或 close_all barrier receipt；G-RACE-01 factory-cancellation close race、G-RACE-02 FAILED-state close/STOP race 仍在；factory metadata cleanup、BaseException settlement、rollback/resource handoff、callback termination 與 measured aggregate profile 也未解決。
-- A3.38/ A3.37 歷史文件中「Gate Protocol v2 尚缺」的狀態已加 supersession note；不改寫當時的歷史證據。Graph lifecycle NOT READY 判定仍有效。
-- 唯一 NEXT：W4.15-A3.12.43 disposable E0 target availability/no-op control-plane readiness review（docs-only/static）；不 provision、不 workload、不選數值 quota。完整證據：docs/OWNER_MUTATION_GATE_V2_GRAPH_INTEGRATION_READINESS_REVIEW.md。
-
-
-## 2026-12-09 — W4.15-A3.12.43 E0 target availability / control-plane review
-
-- **ACCEPTED（documentation-only/static discovery）**：目前沒有已驗證可用的 disposable E0 target。Repository worktree/tracked inventory 未找到 CI workflow、Docker/Compose、tox/nox/Makefile runner 或 E0 manifest；root pyproject 只有 package/pytest metadata。
-- GitHub private repository catcatAI/Mainspace；對 exact local HEAD fb03eff92ea26ef9e9c89a9fc9dfa46a01c01009，push / pull_request workflow runs 均空、combined status 無 entries。這不代表 Actions disabled，也不能排除外部 CI。
-- 開發主機為互動式 GNOME/Linux；檢查的 user cgroup ancestors CPU/memory 均 unlimited；僅 broad user slice 有 pids.max=36647。systemd-run、bwrap、unshare 存在，但沒有因此建立 isolation/teardown 證明；Docker/Podman/nerdctl/ctr 與常見 daemon sockets 不存在。
-- No-op target lifecycle/teardown check **未執行**，因沒有 admitted target。沒有 VM/container/runner provisioning、package install、host/cgroup/network 修改、stress/hung callback、benchmark 或 numeric quota selection。
-- E0 target **NOT READY**；Graph Runtime/measurement workload 持續 blocked。唯一 NEXT：A3.12.44 disposable E0 provisioning proposal + explicit authorization package（docs-only）；任何實際 provisioning/no-op execution 需另行明確批准。
-
-
-## 2026-12-09 — W4.15-A3.12.44 disposable E0 target provisioning proposal
-
-- **ACCEPTED（documentation-only proposal）**：比較 GitHub-hosted standard runner、AWS CodeBuild on-demand VPC build、AWS EC2 disposable VM 與 persistent self-hosted runner。
-- 條件式首選：AWS EC2 Linux disposable VM in Taipei ap-east-2，外部 controller 建立、監控與終止；private subnet/no public IP/no ingress/no general internet route；source 由 controller 固定 SHA/hash 後送入 S3；target 僅有最小化 S3 endpoint path 和 workload role；controller credentials 不進 VM。未選 instance size 或 numeric quota。
-- AWS ap-east-2 為 opt-in；EC2 types 與 SSM endpoint 有列示。CodeBuild endpoint list 沒列出 Taipei，故候選地點須在香港/新加坡並處理跨區資料位置；CodeBuild on-demand machines build 後由服務銷毀。GitHub hosted VM 是 ephemeral，但標準 runner 不滿足本案 network default-deny；larger runner 私有網路受 Team/Enterprise eligibility 限制。
-- 沒有驗證 AWS account、permissions、quota、budget 或 GitHub plan；不推定可用。實際 provisioning 需 P0 read-only account/cost preflight、P1 infrastructure apply approval、P2 no-op teardown approval 分別通過。
-- 沒有 region enablement、IAM/VPC/network 修改、資源建立、instance launch、source upload、no-op process、workload、stress、benchmark 或費用產生；沒有 Runtime/tests/build changes。
-- 唯一 NEXT：A3.12.45 owner-supplied AWS account/quota/cost preflight + IaC review（read-only）；無帳戶證據則停下等 owner 決定，不自動換 provider。完整方案與官方來源：docs/DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_AND_AUTHORIZATION_PACKAGE.md。
+- D6.5.1 instance-lock follow-up: static review found current `DemoHTTPServer.__init__` uses `Path.absolute()` and constructs account/session/profile owners before HTTPServer bind. Added design Section 9 requiring canonical non-strict resolution (including existing parent symlink/junction aliases), registry + OS lock before any identity owner/state use, descriptor-level regular-file validation, persistent open descriptor, and rollback tests for each constructor stage. Documentation only; runtime/tests unchanged; no test evidence. D6.5.1 remains NOT ACCEPTED.

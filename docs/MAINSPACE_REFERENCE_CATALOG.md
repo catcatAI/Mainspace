@@ -305,3 +305,13 @@
 6. 所有候選採納均須經過除錯、依賴／循環分析、資料隔離與安全檢查、資源／生命週期分析及 Mainspace owner 對照。
 7. 不直接搬運程式碼。先寫明「採納／改造／拒絕」，再以最小範圍原生實作與可反證驗收證明。
 8. 本目錄只作研究導航與決策索引；Master Plan 是唯一工作排序權威，PROJECT_STATUS 是目前狀態快照，records 保存詳細證據。
+
+
+### R-PLATFORM-001 — Python Standard-Library File Lock APIs
+
+- **Official sources:** [Python 3.12 fcntl](https://docs.python.org/3.12/library/fcntl.html) and [Python 3.12 msvcrt](https://docs.python.org/3.12/library/msvcrt.html).
+- **Maturity:** Official API documentation reviewed; not an implementation or filesystem-behavior verification.
+- **Relevant behavior:** POSIX `fcntl.flock` supports exclusive and nonblocking flags; a failed nonblocking lock raises `OSError` (portable contention handling must account for EACCES/EAGAIN). Windows `msvcrt.locking` locks a byte range starting at the current file position; `LK_NBLCK` fails immediately if the region cannot be locked.
+- **Mainspace use:** W7.10-D6.5.1 installation instance lock; use only the platform-appropriate standard-library API, seek to the documented byte offset before Windows locking, and fail closed on unsupported/error cases.
+- **Limits:** API documentation does not prove lock semantics on every filesystem, SMB/NFS/network mounts, cloud-sync folders or every OS build. Verify Linux, Windows and macOS separately; current Linux host evidence cannot mark other platforms VERIFIED.
+- **Decision/evidence:** `docs/D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md`; `records/W7_10_D6_5_1_INSTANCE_LOCK_SOURCE_REVIEW_2026-12-09.md`.

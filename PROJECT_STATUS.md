@@ -1,11 +1,11 @@
 # Mainspace Project Status
 
-**基準日期：2026-12-08**
+**基準日期：2026-12-09**
 **狀態原則：** 只記錄已由程式、測試或可追溯研究支持的狀態。
 
 > **排序權威提醒：** 本文件較早段落包含各工作包完成當時的歷史性「下一步」描述；目前全專案唯一 NEXT 只以 plans/MAINSPACE_MASTER_EXECUTION_PLAN.md 第 4 節為準。
 >
-> **目前唯一 NEXT 候選：W4.15-A3.12.45 — E0 Provider Account / Quota / Cost Preflight and Provisioning Authorization Review（PROPOSED，read-only、需 owner 提供帳戶證據）。** A3.12.44 已 ACCEPTED（proposal only）：比較 GitHub-hosted runner、AWS CodeBuild on-demand VPC、AWS EC2 disposable VM；條件式首選 AWS EC2 台北 ap-east-2，採 private subnet/no public IP/no ingress/no general internet route、S3 endpoint 限定 source/artifact、VM 外部 controller 終止。台北區為 opt-in，EC2 instance family 與 SSM endpoint 有列示；CodeBuild endpoint list 沒列出台北，若採用須在香港/新加坡並審查跨區資料位置。GitHub hosted runner 雖為 ephemeral VM，但標準 runner 未滿足 E0 network default-deny；larger runner 私有網路受 Team/Enterprise eligibility 限制。AWS account、權限、quota、budget、GitHub plan 均未驗證；沒有選 instance size/numeric quota。下一步只做 read-only account/region/quota/cost preflight 與 IaC review；不 enable region、不建立資源、不改 IAM/VPC/network、不 launch、不上傳 source、不跑 no-op、不花費。若無帳戶證據，停下等 owner 決定，不自動換 provider。E0 target / Graph Runtime 仍 NOT READY。證據：docs/DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_AND_AUTHORIZATION_PACKAGE.md、records/W4_15_A3_12_44_DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_2026-12-09.md。
+> **目前唯一 NEXT 候選：W7.10-D6.5.1 — Offline Account Recovery Owner、Routes 與安裝實例獨占權（IMPLEMENTATION IN PROGRESS；NOT ACCEPTED）。** Recovery owner/UI 已實作 v1/v2 帳戶記錄、明確升級、atomic expected-record replacement、256-bit 一次性復原碼、scrypt verifier、單次 reset、Host cleanup 後提交、generation 遞增與 Session 撤銷；復原碼在關閉 Settings、鎖定 Session 時清除。最新指定 owner/server regression 為 **52 passed（9.41s）**，指定 py_compile、git diff --check 通過；owner 測試涵蓋遷移、enrollment/rotation、single-use、stale plan、uncertain commit，以及 malformed code／invalid new password 節流。Recovery HTTP route/failure-injection tests 仍缺。追加 source review 確認多個 Server process 共用 state root 會破壞安裝層級 session revocation/CAS 保證，已選定每個 canonical state root 僅允許一個 Server 的 OS file lock 方案（POSIX fcntl.flock／Windows msvcrt.locking）；設計見 docs/D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md。**鎖尚未實作或驗證。** 最新 lifecycle review 又確認 main() 與常用 pytest fixture 目前先 server_close()、後 Host cleanup；不可單純在 server_close() 釋鎖，必須改為統一 shutdown coordinator 並同步更新 fixture。直接 server_close() 只關 listener、不可釋鎖；只有 listener close、Host checkpoint/teardown 成功（或從未啟動）且 Session 撤銷全部成功，coordinator 才能釋鎖。清理失敗需鎖存，demo_host 缺席不代表清理成功；constructor/bind rollback 獨立處理。細節與失敗測試見 docs/D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md 第 8 節。HTTP test 修改曾遭 execution safety gate 阻擋，不得繞過；在沒有受支援的測試修改路徑前，不做無法驗收的 lock runtime 變更。D6.5.1 不可驗收或進入 D6.5.2。進度：records/W7_10_D6_5_1_RECOVERY_OWNER_IMPLEMENTATION_PROGRESS_2026-12-09.md；鎖設計／生命週期 source review：records/W7_10_D6_5_1_INSTANCE_LOCK_SOURCE_REVIEW_2026-12-09.md。D6.5.3 browser E2E 獨立排程；D6.3 OS Vault round-trip 是 Demo B 發布阻擋條件。W7.10 Demo A/B/C 範圍與跨模組 release gates 是規劃基線，不代表任何 Demo 已驗收。
 
 ## 已完成（軟體範圍）
 
@@ -817,3 +817,211 @@ Tests 65–67 extend three-DeviceRef mixed-modality SeatRef replacement (POINTER
 - W6.1-R 只讀硬體／driver／firmware 研究可提前；W6.14 實體硬體 bring-up 延至 W7.10 後 W8，W6.15 Early OS 延至 W8 後。
 - W4.15-A3.12.6 ACCEPTED（docs-only）：新增 aggregate allocation/lifetime inventory 與量測計畫；確認無 aggregate ledger/profile、OutputLease 與 SceneFrame early command bound。沒有 host measurement 或 Runtime/test 修改。
 - 唯一 NEXT 更新為 W4.15-A3.12.7 corrected end-to-end readiness static review。
+
+
+## 2026-12-09 — Demo-first priority change
+
+- 使用者指示「先把 Demo 搞定」；全域優先順序已由 E0 provider preflight 改為 W7.10 Local Runnable Software Demo。
+- D0 rebaseline ACCEPTED：本機、離線核心、bundled trusted NATIVE apps；localhost UI 暫作 presentation adapter；首批計算器、文字文件編輯器、Demo workspace 檔案／資源管理器。
+- AWS/雲端/外部 disposable E0 VM 不再阻塞 Demo；A3.12.44 保留為未來選配。W7.3 synthetic E0 與 external E0 VM 不可混為一談。
+- 未完成 W1.11-G2/W2.16 前，只能聲稱本機 checkpoint serialization/publication，不宣稱 power-loss durable/cross-process recovery。Autosave 預設 30 分鐘、一般模式 10–60 分鐘可調，重要 user commit 即時保存。
+- 沒有 Runtime/tests/host/cloud/VM/Guest/kernel/device/hardware 操作。
+- 唯一 NEXT：W7.10-D1 Local Demo Application and Workspace Contract / Exact Source Readiness Review。詳細 rebaseline：docs/LOCAL_RUNNABLE_DEMO_SCOPE_AND_EXECUTION_REBASELINE.md。
+
+
+## 2026-12-09 — W7.10-D1 source/API review
+
+- D1 ACCEPTED（source/API review + contract design；Runtime implementation NOT STARTED）。Graph/CAS/Registry 有可用基礎，但缺 bundled app static factory allowlist、typed descriptor 與完整 capability binding。
+- 已記錄 GraphApplicationSupervisor concurrency races；首版單執行緒 adapter 序列化生命周期，不以 UI workaround 宣稱 Graph lifecycle 已修復。
+- 已記錄 FsService path-based TOCTOU 缺口、UI ThreadingHTTPServer/POST/CSRF 缺口、journal/checkpoint 缺 durability/serialization/hash/unique generation。
+- 唯一 NEXT D1.2：neutral bundled app descriptor/capability contract，exact allowlist 兩檔。詳見 docs/LOCAL_DEMO_APPLICATION_AND_WORKSPACE_CONTRACT.md。
+
+
+## 2026-12-09 — W7.10-D1.2 acceptance
+
+- 新增 runtime/demo_contracts.py / tests/test_demo_contracts.py；neutral immutable descriptor/factory key/capability/workspace reference/checkpoint envelope contracts.
+- 20 focused tests passed; exact py_compile, standard-library-only AST import audit and git diff --check passed.
+- 唯一 NEXT D1.3：dedicated dirfd/no-follow DemoWorkspace owner, exact two-file allowlist.
+
+
+## 2026-12-09 — W7.10-D1.3 acceptance
+
+- 新增 runtime/demo_workspace.py / tests/test_demo_workspace.py；retained dirfd/no-follow bounded workspace owner。
+- 36 exact contract/workspace tests passed; py_compile, AST import boundary and git diff --check passed.
+- 唯一 NEXT D2.0：local composition root / localhost presentation adapter source readiness review.
+
+
+## 2026-12-09 — W7.10-D2.0 source readiness
+
+- D2.0 ACCEPTED（documentation-only/static）。確認 per-request Supervisor reconstruction、Graph app shutdown ordering、CAS/Registry pin handoff、Graph lifecycle serialization requirement、HTTP request security gaps、W4 owner integration gap。
+- 唯一 NEXT D2.1：新增 runtime/demo_host.py / tests/test_demo_host.py；不改 UI 或 Graph owners。詳見 docs/LOCAL_DEMO_COMPOSITION_ROOT_AND_HTTP_ADAPTER_DESIGN.md。
+
+
+## 2026-12-09 — W7.10-D2.1 acceptance
+
+- 新增 runtime/demo_host.py / tests/test_demo_host.py；single process-lifetime composition root、thread-affinity、startup unwind、shutdown ordering、registry binding.
+- 52 focused tests passed; exact py_compile and git diff --check passed.
+- 唯一 NEXT D2.2：single-thread loopback HTTP adapter with bounded request/CSRF/Host/Origin and fixed routes.
+
+
+## 2026-12-09 — W7.10-D2.2 acceptance
+
+- Single-threaded 127.0.0.1 HTTP adapter, one process-lifetime MainspaceDemoHost, strict Host/Origin/CSRF/body/JSON schemas, fixed routes and temporary browser workspace UI.
+- 77 selected Demo + compatibility tests passed; py_compile, HTML audit, Node syntax, git diff --check passed.
+- Historical status at initial D0/D1 planning time: app catalog was empty; later D3/D4/D5 records supersede this snapshot.
+- 唯一 NEXT D3.0 first-party bundled application registration / Graph adapter source readiness review.
+
+
+## 2026-12-09 — W7.10-D3.0 source readiness
+
+- D3.0 ACCEPTED（documentation-only/static）。Engineering Calculator needs persistent CAS builder; Registry/GraphRuntime lease chain defined; app factory requires context injection and dispatcher start operation; trust helper is not sandbox; descriptor schema v2 requires entry_node_id.
+- 唯一 NEXT D3.1：static bundle bootstrap + persistent Graph calculator registration; Editor/File Manager deferred to D3.2.
+
+
+## 2026-12-09 — W7.10-D3.1 acceptance
+
+- 第一個 first-party Graph app Engineering Calculator 已註冊並可從本機 UI launch/calculate/stop。
+- Descriptor v2、persistent CAS/Registry、artifact manifest identity、GraphRuntime lease、capability view accepted.
+- Historical D3.1 acceptance-time note: 94 selected tests passed; D3.2 and D4 were then pending. Later D3.2/D4/D5 acceptance records supersede this note.
+
+
+## 2026-12-09 — W7.10-D3.2 acceptance
+
+- Text Editor/File Manager 已正式註冊為 Graph apps，與 Calculator 共三個內建應用；共用 user workspace、能力分離。100 combined selected tests passed。D4 checkpoint/autosave 是唯一 NEXT；D5 整合驗收尚未完成。
+
+
+## 2026-12-09 — W7.10-D5 Local Demo complete
+
+- Mainspace Local Demo D0–D5 **ACCEPTED** as a software-launched local pilot. Real Runtime/Host started; three apps exercised; Workspace and checkpoint survived clean restart.
+- Final combined selected suite: 119 passed. Real loopback first-run/restart smoke passed; a third run verified changed-workspace detection/no-rollback/manual reconciliation; all shutdowns exit 0.
+- Not a hardware-booted OS, not general app compatibility, not hostile-code OS sandbox, and not power-loss durable/cross-process checkpoint.
+- No cloud/AWS/VM/Guest/kernel/driver/device/hardware resources were used.
+
+
+## 2026-12-09 — D5.1 帳戶與設定缺口稽核
+
+- D0–D5 保留為已驗收 local runtime pilot；不得宣稱已具完整登入、註冊或 API Key 管理。
+- D6.0–D6.5 已納入主計畫，涵蓋 local account/session、所有 API 路由驗證、UserProfile/PersonalPair/Workspace/settings owner binding、Provider SecretStore、Settings/onboarding、recovery/security/browser E2E。
+- 不可把 CSRF token 當登入，不可把 SessionManager 或 Wire peer UID 當網頁帳戶；API Key 不得明文進 Workspace/Checkpoint/log/browser。
+
+
+## 2026-12-09 — D6.0 帳戶與認證架構審查
+
+- D6.0 架構文件完成，未改動 runtime；唯一 NEXT 改為 D6.1。
+- D6.1–D6.5 的 owner/route/credential/UI/security 分段與明確排除項已寫入主計畫。
+
+
+## 2026-12-09 — W7.10-D6.1 local account/profile/auth session owners
+
+- D6.1 **ACCEPTED — owner layer only**. Added local account/profile/PersonalAI/PersonalPair identity, atomic first-run record, versioned scrypt verifier and bounded revocable in-memory sessions. Existing resource SessionManager unchanged.
+- Exact selected tests: tests/test_local_identity.py + tests/test_session.py — 29 passed; py_compile passed. No HTTP routes/UI/provider vault yet.
+- Wider gap audit recorded route/owner binding, legacy workspace migration, SecretStore/consent, recovery, account deletion/export, backup/restore, installer/update, app sandbox, undo/trash, accessibility and resource/bandwidth gaps with phase owners.
+- Sole NEXT: W7.10-D6.2. Evidence in records/W7_10_D6_1_LOCAL_ACCOUNT_PROFILE_AND_AUTH_SESSION_IMPLEMENTATION_ACCEPTANCE_2026-12-09.md and records/W7_10_D6_CROSS_CUTTING_DEMO_READINESS_GAP_AUDIT_2026-12-09.md.
+
+
+## 2026-12-09 — W7.10-D6.2 HTTP auth/profile source readiness
+
+- Source readiness review completed; exact implementation allowlist frozen before runtime changes.
+- Server composition currently starts private DemoHost before listener and exposes private GET routes without authentication; POST uses CSRF only. D6.2 will add locked bootstrap, public register/login, HttpOnly cookie, session-bound CSRF, private route middleware and profile-owned Workspace/App/Checkpoint.
+- Legacy anonymous workspace/checkpoints remain untouched; explicit migration is not automatic. No D6.2 runtime code changed in this readiness step.
+- Sole NEXT remains D6.2 implementation. Evidence: records/W7_10_D6_2_HTTP_AUTH_AND_PROFILE_BINDING_SOURCE_READINESS_2026-12-09.md and records/W7_10_D6_2_IMPLEMENTATION_ALLOWLIST_2026-12-09.md.
+
+
+## 2026-12-09 — W7.10-D6.2 authenticated HTTP/profile owner binding
+
+- D6.2 **ACCEPTED**：locked startup、bootstrap/register/login allowlist、bootstrap CSRF、HttpOnly/Max-Age session cookie、session-bound CSRF、exact Host/Origin、所有 private GET/POST auth gate、logout teardown/revoke-all。
+- Profile Workspace root、WorkspaceRef owner/generation、Graph supervisor owner/generation、Checkpoint root 均綁定 owner-issued profile generation；stable logical namespace 保留 user；CAS/Registry installation-level shared。舊匿名 workspace/checkpoints 不遷移、不覆寫，只回報 boolean legacy-data flag。
+- 指定測試 88 passed；py_compile、git diff --check 通過；真實 MainspaceDemoHost loopback onboarding/login/logout smoke 與新 server instance locked-restart test 通過。
+- UI/Settings 仍 D6.4；SecretStore/provider API key 仍 D6.3；recovery/browser/security acceptance 仍 D6.5。沒有 commit/push。
+- 證據：records/W7_10_D6_2_HTTP_AUTH_AND_PROFILE_BINDING_IMPLEMENTATION_ACCEPTANCE_2026-12-09.md。
+
+
+## 2026-12-09 — W7.10-D6.3 provider credential source review
+
+- 源碼審查 ACCEPTED、實作 allowlist FROZEN。Mainspace 目前只有本機 ONNX/llama 顧問推論，尚無外部 Provider/SecretStore owner。Unified-AI-Project 舊 key manager 的明文 JSON/env/YAML fallback 與 Google URL query key pattern 不採用。
+- 本機 GNOME Secret Service 可回應，default collection metadata 為 unlocked；Python keyring/SecretStorage 未安裝。未讀取/寫入/刪除金鑰，未改動 keyring collection，未安裝依賴。
+- D6.3 將使用 keyring 明確 OS backend、fail closed、無明文 fallback；Provider metadata profile-scoped、credential write-only；存有 API Key 不等於外部資料揭露同意。
+- 真實 OS vault round-trip 需要另行明確授權。無外部 Provider API 呼叫。
+- 證據：records/W7_10_D6_3_PROVIDER_SECRETSTORE_SOURCE_READINESS_2026-12-09.md、records/W7_10_D6_3_IMPLEMENTATION_ALLOWLIST_2026-12-09.md。
+
+
+## 2026-12-09 — W7.10-D6.3 SecretStore code slice
+
+- 已在凍結 allowlist 內完成 SecretStore/ProviderConnectionOwner/HTTP credential routes；明確 OS backend、fail closed、無 plaintext/env fallback、profile metadata、write-only Key API；無外部 Provider invocation。
+- D6.1/D6.2/D6.3 指定測試 102 passed；py_compile、git diff --check 通過。keyring 25.7.0／SecretStorage 3.5.0 已依授權安裝到 /tmp/mainspace-d6-3-vault-packages，未修改系統 Python；明確 Linux backend 載入與 D-Bus 連線成功。實際 vault write/read/delete 命令被安全閘阻擋，未執行、無 vault 項目異動；不得繞過。系統 Python 未加 PYTHONPATH 時仍 fail closed。
+- D6.3 尚未 ACCEPTED，待可支援的驗收途徑完成臨時 vault round-trip。沒有真實 API Key、沒有外部 API 呼叫。
+- 證據：records/W7_10_D6_3_PROVIDER_SECRETSTORE_IMPLEMENTATION_PROGRESS_2026-12-09.md。
+
+
+## 2026-12-09 — Demo A acceptance runbook prepared
+
+- Prepared `docs/MAINSPACE_DEMO_A_ACCEPTANCE_RUNBOOK.md` from D0–D5 real-host evidence, D6.2 auth/profile acceptance, D6.4 UI acceptance and current D6.5.1 recovery gap.
+- The runbook defines a unique empty /tmp data root, loopback-only launch, first-run registration/login/logout/reload, three bundled-app workflows, checkpoint/clean shutdown/fresh-process restart, Settings truthfulness, secret redaction and evidence maturity boundaries.
+- Explicit release gate: D6.5.1 must pass HTTP route/failure-injection acceptance, or an A candidate must prove both recovery UI and public routes are disabled/fail-closed. Current recovery implementation is not accepted; the runbook does not claim it works.
+- Updated the 22-row gap matrix: RG-01 now records the runbook as prepared but not executed. Documentation indexes updated.
+- No full runbook execution, runtime/test changes, recovery HTTP test changes, provider vault mutation, browser E2E, hardware/VM/kernel/driver work, commit or push.
+- Sole global NEXT remains D6.5.1. Runbook is supporting acceptance documentation, not a second work package. Evidence: `records/W7_10_DEMO_A_ACCEPTANCE_RUNBOOK_PREPARED_2026-12-09.md`.
+
+
+## 2026-12-09 — D6.5.1 stale recovery-reset conflict handling
+
+- Source review found the recovery-reset route caught `LocalIdentityConflictError` under its parent `LocalIdentityStoreError`, returning generic 503 for a stale prepared-reset CAS conflict.
+- Updated `ui/server.py` within the frozen D6.5.1 allowlist: stale account-state conflict after successful Host teardown now returns 409 `account_state_changed`; uncertain publication remains 503 `account_update_outcome_uncertain`; other store failures remain 503. All these post-teardown failure paths revoke sessions, clear CSRF/active/provider-owner state, rotate bootstrap CSRF and clear the session cookie.
+- Exact validation: `py_compile` on runtime/server/two selected test files passed; `tests/test_local_identity.py` + `tests/test_demo_server.py`: **50 passed in 8.63s**; `git diff --check` passed; master plan has exactly one NEXT candidate.
+- This does not add HTTP evidence: the 409 branch and recovery lifecycle still lack dedicated HTTP/fault-injection tests. D6.5.1 remains NOT ACCEPTED; D6.5.2 remains gated. Updated progress record and RG-03 matrix evidence.
+- No browser E2E, provider/SecretStore operation, external API call, package/system change, hardware/VM/kernel/driver work, commit or push.
+
+
+## 2026-12-09 — D6.5.1 recovery UI outcome clarity
+
+- Corrected `ui/index.html` so a successful recovery-reset POST is reported as committed even if the subsequent bootstrap refresh fails; the latter now gets a distinct reload-and-login message. This prevents a false recovery-failure message after the one-time code may already have been consumed.
+- Extracted inline UI script and `node --check` passed; `git diff --check` passed; master plan still has exactly one NEXT candidate.
+- This is source/UI validation only, not browser E2E or HTTP lifecycle evidence. D6.5.1 remains NOT ACCEPTED; D6.5.2 remains gated. Details in `records/W7_10_D6_5_1_RECOVERY_OWNER_IMPLEMENTATION_PROGRESS_2026-12-09.md`.
+- No HTTP tests, provider/SecretStore operations, package/system/hardware/VM/kernel/driver work, commit or push.
+
+
+## 2026-12-09 — D6.5.1 recovery throttling hardening
+
+- Fixed a source-reviewed gap where malformed recovery-code syntax failed before the recovery throttle counter. Malformed, disabled and verifier-mismatch attempts now share the same failure accounting; added FakeClock coverage for threshold and cooldown.
+- Exact selected regression: tests/test_local_identity.py + tests/test_demo_server.py — **51 passed in 9.01s**; exact py_compile and git diff --check passed.
+- D6.5.1 remains NOT ACCEPTED: HTTP recovery route/failure-injection coverage is still missing and cannot be bypassed through alternate execution paths. Sole NEXT remains D6.5.1; D6.5.2 remains gated.
+- Evidence: records/W7_10_D6_5_1_RECOVERY_OWNER_IMPLEMENTATION_PROGRESS_2026-12-09.md.
+
+
+## 2026-12-09 — D6.5.1 recovery attempt-throttle hardening
+
+- Fixed a second attempt-accounting bypass: invalid new-password input previously failed before recovery throttle accounting. Invalid password input now counts alongside malformed codes, disabled recovery and verifier mismatches; FakeClock test verifies threshold and cooldown.
+- Exact selected regression: tests/test_local_identity.py + tests/test_demo_server.py — **52 passed in 9.41s**; exact py_compile and git diff --check passed.
+- D6.5.1 remains NOT ACCEPTED because recovery HTTP route/failure-injection coverage is still missing. Sole NEXT remains D6.5.1; D6.5.2 remains gated.
+- Evidence: records/W7_10_D6_5_1_RECOVERY_OWNER_IMPLEMENTATION_PROGRESS_2026-12-09.md.
+
+
+## 2026-12-09 — D6.5.1 follow-up source review: installation-wide process ownership gap
+
+- Reviewed `runtime/local_identity.py`, `ui/server.py`, the D6 identity architecture and current recovery contract.
+- Confirmed the HTTP adapter is single-threaded **per process**, and `LocalAccountOwner` / `_AtomicAccountStore` synchronization is also process-local (`threading.RLock`). The account update sequence performs read/expected-record comparison followed by `os.replace`; that comparison and replacement are not one cross-process compare-and-swap transaction.
+- The server constructor does not acquire an installation-wide exclusive instance lock for `state_root`; the CLI accepts another loopback port. Therefore, two server processes can be started against the same state root even though each process is internally single-threaded.
+- Consequence: each process owns a separate in-memory AuthSessionOwner/session map. A recovery reset in process A cannot revoke sessions held by process B. Concurrent prepared recovery resets from the same account revision can both pass their process-local expected-record check and publish sequentially; the later replacement may overwrite the earlier password reset while both processes retain independently valid session state. This defeats the intended installation-wide reset/session-revocation guarantee under multi-process use.
+- Classification: **confirmed source-level concurrency/ownership gap; deployment precondition currently implicit**, not an HTTP test failure and not proof that the normal single-process Demo flow is currently exploitable.
+- Required closure decision before D6.5.1 acceptance: either (a) enforce and test one exclusive server process per installation/state root with a safe cross-platform lock and stale-lock recovery policy, or (b) design genuinely cross-process account CAS plus installation-wide session revocation. Do not add a Linux-only lock and claim cross-platform support. This needs a narrowly revised implementation/acceptance decision and corresponding concurrency/failure tests.
+- No runtime changes were made in this review. The frozen D6.5.1 allowlist remains unchanged pending that decision. Existing HTTP recovery route/failure-injection tests are still missing; D6.5.1 remains NOT ACCEPTED and D6.5.2 remains gated.
+- No browser E2E, SecretStore/provider operation, external API call, package/system/cloud/hardware/VM/kernel/driver work, commit or push.
+
+
+## 2026-12-09 — D6.5.1 instance-lock design decision
+
+- Selected one exclusive Demo Server process per canonical state root to close cross-process session-revocation and account-reset races. POSIX `fcntl.flock` / Windows `msvcrt.locking`, same-process canonical-path guard; permanent lock file, no PID stale-lock logic or unlink.
+- Defined acquire-before-bind, constructor rollback, release-after-listener/Host/session cleanup, and retain-lock-on-cleanup-failure semantics. Local filesystem only; no hostile same-UID or network-filesystem guarantee.
+- Design: `docs/D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md`; source review: `records/W7_10_D6_5_1_INSTANCE_LOCK_SOURCE_REVIEW_2026-12-09.md`. Allowlist revision limited to existing server/test files plus docs/records.
+- Decision only; implementation/tests and Windows/macOS verification pending. D6.5.1 remains NOT ACCEPTED; recovery HTTP tests remain missing; D6.5.2 gated.
+
+
+- D6.5.1 instance-lock follow-up: static review found current `DemoHTTPServer.__init__` uses `Path.absolute()` and constructs account/session/profile owners before HTTPServer bind. Added design Section 9 requiring canonical non-strict resolution (including existing parent symlink/junction aliases), registry + OS lock before any identity owner/state use, descriptor-level regular-file validation, persistent open descriptor, and rollback tests for each constructor stage. Documentation only; runtime/tests unchanged; no test evidence. D6.5.1 remains NOT ACCEPTED.
+
+
+## 2026-12-09 — D6.5.1 CLI shutdown coordinator source review
+
+- Source review confirmed `/api/shutdown` requests CLI loop exit; the CLI finally block owns teardown and must be replaced by one coordinator.
+- Startup Host cleanup can fail before `demo_host` publication while `host_cleanup_failed` is latched. The coordinator must honor that latch even when `demo_host is None`.
+- Listener-close exceptions in the current sequential finally can skip later cleanup. Coordinator must still attempt independent safe Host/session cleanup, report failure, and retain the lock.
+- Design Section 10 and source/progress records updated. Documentation only; runtime/tests unchanged; no tests run. D6.5.1 NOT ACCEPTED; D6.5.2 remains gated. Existing test-file execution safety gate remains binding.

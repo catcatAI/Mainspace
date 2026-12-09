@@ -319,3 +319,43 @@
 - `W4_15_A3_12_42_OWNER_MUTATION_GATE_V2_GRAPH_INTEGRATION_READINESS_REVIEW_2026-12-09.md` — A3.12.42 Gate v2 independent source/API review and Graph lifecycle integration boundary; 43 focused tests passed; Graph remains NOT READY.
 - `W4_15_A3_12_43_DISPOSABLE_E0_TARGET_AVAILABILITY_REVIEW_2026-12-09.md` — A3.12.43 disposable E0 target availability/no-op control-plane static review; target NOT READY; no provisioning or workload.
 - `W4_15_A3_12_44_DISPOSABLE_E0_TARGET_PROVISIONING_PROPOSAL_2026-12-09.md` — A3.12.44 E0 provider comparison and explicit authorization boundary; conditional EC2 Taipei proposal; no provisioning.
+- `W7_10_D0_LOCAL_DEMO_FIRST_EXECUTION_REBASELINE_2026-12-09.md` — W7.10 Demo-first scope/dependency rebaseline; local-only trusted bundled apps, no cloud prerequisite.
+- `W7_10_D1_LOCAL_DEMO_APP_WORKSPACE_SOURCE_READINESS_2026-12-09.md` — W7.10-D1 source/API review; confirms Graph lifecycle, FsService, UI and checkpoint gaps; exact D1.2/D1.3 allowlists.
+- `W7_10_D1_2_DEMO_APP_DESCRIPTOR_CONTRACT_IMPLEMENTATION_2026-12-09.md` — D1.2 neutral bundled-app descriptor/capability/workspace-ref/checkpoint-envelope implementation; 20 focused tests.
+- `W7_10_D1_3_DEMO_WORKSPACE_OWNER_IMPLEMENTATION_2026-12-09.md` — D1.3 bounded dirfd/no-follow DemoWorkspace owner; 36 combined contract/workspace tests passed.
+- `W7_10_D2_0_LOCAL_DEMO_COMPOSITION_HTTP_SOURCE_READINESS_2026-12-09.md` — D2 source/API review; identifies per-request Supervisor reconstruction and missing host/UI integration; exact D2.1/D2.2 allowlists.
+- `W7_10_D2_1_MAINSPACE_DEMO_HOST_COMPOSITION_IMPLEMENTATION_2026-12-09.md` — D2.1 long-lived host, owner thread affinity, startup unwind/shutdown ordering; 52 combined focused tests passed.
+- `W7_10_D2_2_0_GRAPH_PRODUCTION_IMPORTER_INVENTORY_RECONCILIATION_2026-12-09.md` — D2.2.0 explicit W1.13-B1 production Graph importer inventory update for MainspaceDemoHost.
+- `W7_10_D2_2_LOCALHOST_HTTP_ADAPTER_IMPLEMENTATION_2026-12-09.md` — D2.2 loopback-only, single-threaded HTTP adapter, CSRF/Host/Origin/body bounds and workspace UI; 77 selected tests.
+- `W7_10_D3_0_BUNDLED_APP_REGISTRATION_SOURCE_READINESS_2026-12-09.md` — D3 source review of Engineering Calculator, CAS/Registry/Graph factory and capability gaps; exact D3.1/D3.2 split.
+- `W7_10_D3_1_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen exact D3.1 source/test allowlist for descriptor v2 and persistent Graph Calculator registration.
+- `W7_10_D3_1_PERSISTENT_GRAPH_CALCULATOR_BUNDLE_ACCEPTANCE_2026-12-09.md` — D3.1 schema v2, persistent Graph Calculator bundle, CAS/Registry identity, app context/capability view and UI; 94 selected tests.
+- `W7_10_D3_2_TEXT_EDITOR_FILE_MANAGER_ACCEPTANCE_2026-12-09.md` — D3.2 Text Editor/File Manager, capability separation and shared user workspace; 100 combined selected tests.
+- `W7_10_D4_CHECKPOINT_AUTOSAVE_ACCEPTANCE_2026-12-09.md` — bounded local checkpoint publication, workspace content manifest, 30-minute autosave and recovery status; 120 combined selected tests.
+- `W7_10_D5_LOCAL_DEMO_INTEGRATION_ACCEPTANCE_2026-12-09.md` — real local launch, three Graph apps, checkpoint, clean shutdown/restart and Workspace persistence; D0–D5 Demo accepted.
+- `W7_10_D5_1_IDENTITY_ACCOUNT_CREDENTIAL_AND_SETTINGS_GAP_AUDIT_2026-12-09.md` — source-backed account/login/API-key/settings gap audit; D6 required before end-user Demo completion.
+- `W7_10_D6_0_LOCAL_ACCOUNT_AUTHENTICATION_AND_SECRETSTORE_ARCHITECTURE_REVIEW_2026-12-09.md` — D6 architecture/source-readiness review; D6.1 is the sole next implementation candidate.
+- `W7_10_D6_1_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen exact D6.1 implementation scope before runtime changes.
+- `W7_10_D6_1_LOCAL_ACCOUNT_PROFILE_AND_AUTH_SESSION_IMPLEMENTATION_ACCEPTANCE_2026-12-09.md` — D6.1 local account/profile/pair and revocable session owner acceptance; 29 selected tests.
+- `W7_10_D6_CROSS_CUTTING_DEMO_READINESS_GAP_AUDIT_2026-12-09.md` — cross-cutting end-user Demo gap register, phase ownership and post-Demo limitations.
+- `W7_10_D6_2_HTTP_AUTH_AND_PROFILE_BINDING_SOURCE_READINESS_2026-12-09.md` — D6.2 route inventory, cookie/CSRF boundary, profile owner mapping and legacy-data handling review.
+- `W7_10_D6_2_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen exact D6.2 source/test allowlist before runtime changes.
+- `W7_10_D6_2_HTTP_AUTH_AND_PROFILE_BINDING_IMPLEMENTATION_ACCEPTANCE_2026-12-09.md` — D6.2 locked HTTP auth, route/CSRF enforcement, profile-owned Workspace/Graph/checkpoint binding; 88 selected tests and real loopback smoke.
+- `W7_10_D6_3_PROVIDER_SECRETSTORE_SOURCE_READINESS_2026-12-09.md` — D6.3 Mainspace/Unified-AI provider source audit, Linux Secret Service availability and OS-backend decision.
+- `W7_10_D6_3_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.3 file/route/test allowlist and live-keyring mutation boundary.
+- `W7_10_D6_3_PROVIDER_SECRETSTORE_IMPLEMENTATION_PROGRESS_2026-12-09.md` — D6.3 explicit OS-backend SecretStore, profile-scoped provider metadata and write-only HTTP credential routes; 102 selected tests, live vault round-trip pending authorization.
+- `W7_10_D6_4_ONBOARDING_SETTINGS_UI_SOURCE_READINESS_2026-12-09.md` — D6.4 source review and exact UI-only implementation scope.
+- `W7_10_D6_4_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.4 file/behavior allowlist.
+- `W7_10_D6_4_ONBOARDING_SETTINGS_UI_IMPLEMENTATION_ACCEPTANCE_2026-12-09.md` — D6.4 onboarding/login/logout and Settings UI bounded slice acceptance; 104 selected tests; browser E2E remains D6.5.
+- `W7_10_D6_5_RECOVERY_LEGACY_BROWSER_SOURCE_READINESS_2026-12-09.md` — D6.5 source audit and split into recovery, copy-only legacy import and browser E2E slices.
+- `W7_10_D6_5_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — D6.5.0 docs-only allowlist; future runtime slices require separate allowlists.
+- `W7_10_D6_5_0_RECOVERY_LEGACY_CONTRACT_REVIEW_2026-12-09.md` — D6.5.0 accepted docs-only recovery and legacy import contract review, including owner/atomicity/limits and future slice gates.
+- `W7_10_D6_5_1_RECOVERY_OWNER_SOURCE_READINESS_2026-12-09.md` — D6.5.1 exact account-store/session/HTTP/UI source review and recovery implementation scope.
+- `W7_10_D6_5_1_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.5.1 recovery owner/routes/UI/test allowlist.
+- `W7_10_D6_5_1_RECOVERY_OWNER_IMPLEMENTATION_PROGRESS_2026-12-09.md` — D6.5.1 recovery implementation and exact remaining acceptance gaps.
+- `W7_10_DEMO_RELEASE_BASELINE_DEFINITION_2026-12-09.md` — W7.10 Demo A/B/C release baseline decision; documentation-only, no release acceptance.
+- `W7_10_DEMO_CROSS_CUTTING_RELEASE_GAP_MATRIX_2026-12-09.md` — 22 source-backed cross-cutting Demo release gaps, track classification, evidence maturity and closure conditions.
+- `W7_10_DEMO_A_ACCEPTANCE_RUNBOOK_PREPARED_2026-12-09.md` — Demo A clean-state manual acceptance runbook prepared from D0–D6 evidence; not executed, no release accepted.
+- `W7_10_D6_5_1_INSTANCE_LOCK_SOURCE_REVIEW_2026-12-09.md` — D6.5.1 confirmed multi-process ownership gap and selected installation-wide exclusive instance-lock design; no runtime acceptance.
+- `W7_10_D3_2_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D3.2 Text Editor and File Manager exact runtime/example/test allowlist.
+- `W7_10_D4_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D4 checkpoint schema v2, workspace manifest and serialized autosave allowlist.

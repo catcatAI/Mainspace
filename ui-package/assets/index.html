@@ -193,7 +193,8 @@ body:not(.shell-active) #message { position: static; background: none; border: n
 .pending-chip.is-failed { border-color: var(--ms-danger); }
 .pending-chip button { padding: 1px 7px; }
 #conversation-dock.convo-drop-accept { outline: 2px dashed var(--ms-accent); outline-offset: -6px; }
-#context-dock { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: 45; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--ms-panel); border: 1px solid var(--ms-border-strong); border-radius: 999px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+#context-dock { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: 58; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--ms-panel); border: 1px solid var(--ms-border-strong); border-radius: 999px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); pointer-events: none; }
+#context-dock button { pointer-events: auto; }
 #context-dock[hidden] { display: none; }
 #system-tray { position: fixed; right: 16px; bottom: 86px; width: min(380px, 92vw); max-height: 70vh; overflow-y: auto; z-index: 65; }
 #system-tray[hidden] { display: none; }
@@ -728,7 +729,36 @@ Object.assign(I18N_EN, {
   '拖曳檔案到對話輸入區可加入待提交附件（不會自動送出）；或用每個檔案旁的加入按鈕。': 'Drag files to the conversation composer to add pending attachments (never auto-sent); or use each file\'s add button.',
 });
 for (const key of Object.keys(I18N_EN)) { if (!(I18N_EN[key] in I18N_REVERSE)) I18N_REVERSE[I18N_EN[key]] = key; }
+Object.assign(I18N_EN, {
+  "找不到指定的檔案或資料夾。": "The file or folder was not found.",
+  "路徑中的某一層不是資料夾。": "A path component is not a folder.",
+  "同名項目已存在。": "An item with that name already exists.",
+  "該路徑是資料夾，不是檔案。": "That path is a folder, not a file.",
+  "超過大小或數量上限。": "The size or count limit was exceeded.",
+  "資料夾不是空的；本版不支援遞迴刪除。": "The folder is not empty; recursive delete is not supported in this version.",
+  "權限不足，操作被拒絕。": "Not permitted; the operation was rejected.",
+  "檔案不是有效的 UTF-8 文字。": "The file is not valid UTF-8 text.",
+  "資料格式不正確。": "The data format is not valid.",
+  "操作未完成：": "Operation not completed: ",
+  "上層資料夾不存在。請先在檔案總管建立資料夾，或改用根目錄檔名。": "The parent folder does not exist. Create it in the File Manager first, or use a file name at the root."
+});
 function t(zh) { return currentLang === "en" && Object.prototype.hasOwnProperty.call(I18N_EN, zh) ? I18N_EN[zh] : zh; }
+function appErrorText(raw) {
+  const text = String(raw || "");
+  if (/no such file or directory|entry not found|not found/i.test(text)) return t("找不到指定的檔案或資料夾。");
+  if (/not a directory/i.test(text)) return t("路徑中的某一層不是資料夾。");
+  if (/already exists|file exists/i.test(text)) return t("同名項目已存在。");
+  if (/not empty/i.test(text)) return t("資料夾不是空的；本版不支援遞迴刪除。");
+  if (/is a directory/i.test(text)) return t("該路徑是資料夾，不是檔案。");
+  if (/exceeds|too large|limit/i.test(text)) return t("超過大小或數量上限。");
+  if (/permission|denied|not permitted/i.test(text)) return t("權限不足，操作被拒絕。");
+  if (/not valid UTF-8/i.test(text)) return t("檔案不是有效的 UTF-8 文字。");
+  if (/invalid base64/i.test(text)) return t("資料格式不正確。");
+  return t("操作未完成：") + text;
+}
+function isMissingParent(raw) {
+  return /no such file or directory|entry not found/i.test(String(raw || ""));
+}
 function applyTranslations() {
   document.documentElement.lang = currentLang;
   const select = document.getElementById("lang-select");
@@ -2381,14 +2411,18 @@ async function invokeTextEditor(operation, payload) {
   const response = await request("/api/apps/invoke", "POST", {
     instance_id: activeTextEditorInstance, operation, payload
   });
-  if (response.result && response.result.ok === false) throw new Error(response.result.error);
+  if (response.result && response.result.ok === false) {
+    const failure = new Error(appErrorText(response.result.error));
+    failure.missingParent = isMissingParent(response.result.error);
+    throw failure;
+  }
   return response.result;
 }
 async function invokeFileManager(operation, payload) {
   const response = await request("/api/apps/invoke", "POST", {
     instance_id: activeFileManagerInstance, operation, payload
   });
-  if (response.result && response.result.ok === false) throw new Error(response.result.error);
+  if (response.result && response.result.ok === false) throw new Error(appErrorText(response.result.error));
   return response.result;
 }
 async function saveTextEditorBuffer() {
@@ -2410,7 +2444,9 @@ async function saveTextEditorBuffer() {
     await loadStatus();
     return true;
   } catch (error) {
-    byId("text-editor-result").textContent = t("自動保存失敗：") + error.message;
+    byId("text-editor-result").textContent = error.missingParent
+      ? t("上層資料夾不存在。請先在檔案總管建立資料夾，或改用根目錄檔名。")
+      : t("自動保存失敗：") + error.message;
     return false;
   } finally {
     textEditorSaveInFlight = false;
@@ -2498,22 +2534,28 @@ byId("file-manager-new-dir").addEventListener("click", async () => {
   } catch (error) { showMessage(error.message); }
 });
 byId("file-manager-rename").addEventListener("click", async () => {
-  const source = prompt(t("來源檔案／資料夾路徑（相對於 workspace）")); if (!source) return;
-  const target = prompt(t("目標路徑（相對於 workspace）")); if (!target) return;
+  const fieldValue = byId("file-manager-path").value.trim();
+  const source = fieldValue || prompt(t("來源檔案／資料夾路徑（相對於 workspace）")); if (!source) return;
+  const target = prompt(t("目標路徑（相對於 workspace）"), source); if (!target) return;
   try {
     const split = value => value.split("/").filter(Boolean);
     await invokeFileManager("workspace.rename", {
       source_components: split(source), target_components: split(target)
     });
+    byId("file-manager-path").value = split(target).slice(0, -1).join("/");
     byId("file-manager-list").click(); await loadWorkspace(); await loadStatus();
+    showMessage(t("已重新命名。"));
   } catch (error) { showMessage(error.message); }
 });
 byId("file-manager-delete").addEventListener("click", async () => {
-  const path = prompt(t("刪除檔案或空資料夾路徑（相對於 workspace）")); if (!path) return;
+  const fieldValue = byId("file-manager-path").value.trim();
+  const path = fieldValue || prompt(t("刪除檔案或空資料夾路徑（相對於 workspace）")); if (!path) return;
   if (!confirm(t("確定刪除？資料夾必須為空。"))) return;
   try {
     await invokeFileManager("workspace.delete", { components: path.split("/").filter(Boolean) });
+    byId("file-manager-path").value = path.split("/").filter(Boolean).slice(0, -1).join("/");
     byId("file-manager-list").click(); await loadWorkspace(); await loadStatus();
+    showMessage(t("已刪除。"));
   } catch (error) { showMessage(error.message); }
 });
 byId("file-manager-stop").addEventListener("click", async () => {

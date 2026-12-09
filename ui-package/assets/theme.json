@@ -1,0 +1,88 @@
+{
+  "color_scheme": "dark",
+  "density": {
+    "comfortable": {
+      "control_padding": "8px 12px",
+      "font_size_px": 16,
+      "panel_padding_px": 16
+    },
+    "compact": {
+      "control_padding": "5px 8px",
+      "font_size_px": 14,
+      "panel_padding_px": 10
+    }
+  },
+  "profiles": {
+    "high-contrast": {
+      "color.accent": "#ffff00",
+      "color.background": "#000000",
+      "color.border": "#ffffff",
+      "color.border-strong": "#ffff00",
+      "color.button": "#1a1a1a",
+      "color.button-border": "#ffffff",
+      "color.canvas-dot": "#666666",
+      "color.danger": "#cc0000",
+      "color.header": "#111111",
+      "color.input": "#000000",
+      "color.link": "#66ccff",
+      "color.muted": "#d4d4d4",
+      "color.on-accent": "#000000",
+      "color.panel": "#000000",
+      "color.pill": "#222222",
+      "color.primary": "#0033cc",
+      "color.rail": "#000000",
+      "color.success": "#006400",
+      "color.surface": "#111111",
+      "color.text": "#ffffff",
+      "color.warning-bg": "#7a5c00"
+    },
+    "light": {
+      "color.accent": "#b45309",
+      "color.background": "#f4f6fb",
+      "color.border": "#c3cedd",
+      "color.border-strong": "#8fa3bd",
+      "color.button": "#e2e8f0",
+      "color.button-border": "#9fb0c3",
+      "color.canvas-dot": "#b9c6da",
+      "color.danger": "#b91c1c",
+      "color.header": "#dbe4f0",
+      "color.input": "#ffffff",
+      "color.link": "#1d4ed8",
+      "color.muted": "#43536b",
+      "color.on-accent": "#ffffff",
+      "color.panel": "#ffffff",
+      "color.pill": "#e2e8f0",
+      "color.primary": "#1d4ed8",
+      "color.rail": "#e6ebf2",
+      "color.success": "#166534",
+      "color.surface": "#eef1f7",
+      "color.text": "#14202f",
+      "color.warning-bg": "#fef3c7"
+    }
+  },
+  "tokens": {
+    "color.accent": "#fbbf24",
+    "color.background": "#0b1220",
+    "color.border": "#26364d",
+    "color.border-strong": "#344963",
+    "color.button": "#1d3049",
+    "color.button-border": "#3a506d",
+    "color.canvas-dot": "#1d2c44",
+    "color.danger": "#7f1d1d",
+    "color.header": "#12203a",
+    "color.input": "#07101d",
+    "color.link": "#a5c8ff",
+    "color.muted": "#9aabc2",
+    "color.on-accent": "#111827",
+    "color.panel": "#111c2e",
+    "color.pill": "#1c2b40",
+    "color.primary": "#1d4ed8",
+    "color.rail": "#0a1220",
+    "color.success": "#14532d",
+    "color.surface": "#0d1828",
+    "color.text": "#e5edf8",
+    "color.warning-bg": "#78350f",
+    "shape.panel_radius_px": 12,
+    "typography.font_family": "system-ui, sans-serif"
+  }
+}

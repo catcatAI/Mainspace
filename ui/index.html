@@ -5,24 +5,110 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mainspace — Local Demo</title>
 <style nonce="__CSP_NONCE__">
-:root { color-scheme: dark; font-family: system-ui, sans-serif; }
-body { margin: 0; padding: 24px; background: #0b1220; color: #e5edf8; }
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  --ms-bg: #0b1220;
+  --ms-panel: #111c2e;
+  --ms-surface: #0d1828;
+  --ms-input: #07101d;
+  --ms-border: #26364d;
+  --ms-border-strong: #344963;
+  --ms-text: #e5edf8;
+  --ms-muted: #9aabc2;
+  --ms-accent: #fbbf24;
+  --ms-success: #14532d;
+  --ms-primary: #1d4ed8;
+  --ms-primary-hover: #3b82f6;
+  --ms-danger: #7f1d1d;
+  --ms-link: #a5c8ff;
+  --ms-on-accent: #111827;
+  --ms-on-primary: #ffffff;
+  --ms-rail: #0a1220;
+  --ms-header: #12203a;
+  --ms-button: #1d3049;
+  --ms-button-border: #3a506d;
+  --ms-pill: #1c2b40;
+  --ms-warning-bg: #78350f;
+  --ms-canvas-dot: #1d2c44;
+  --ms-pad-panel: 16px;
+  --ms-pad-control: 8px 12px;
+  --ms-font-size: 16px;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --ms-bg: #f4f6fb;
+  --ms-panel: #ffffff;
+  --ms-surface: #eef1f7;
+  --ms-input: #ffffff;
+  --ms-border: #c3cedd;
+  --ms-border-strong: #8fa3bd;
+  --ms-text: #14202f;
+  --ms-muted: #43536b;
+  --ms-accent: #b45309;
+  --ms-success: #166534;
+  --ms-primary: #1d4ed8;
+  --ms-primary-hover: #3b82f6;
+  --ms-danger: #b91c1c;
+  --ms-link: #1d4ed8;
+  --ms-on-accent: #ffffff;
+  --ms-rail: #e6ebf2;
+  --ms-header: #dbe4f0;
+  --ms-button: #e2e8f0;
+  --ms-button-border: #9fb0c3;
+  --ms-pill: #e2e8f0;
+  --ms-warning-bg: #fef3c7;
+  --ms-canvas-dot: #b9c6da;
+}
+[data-theme="high-contrast"] {
+  color-scheme: dark;
+  --ms-bg: #000000;
+  --ms-panel: #000000;
+  --ms-surface: #111111;
+  --ms-input: #000000;
+  --ms-border: #ffffff;
+  --ms-border-strong: #ffff00;
+  --ms-text: #ffffff;
+  --ms-muted: #d4d4d4;
+  --ms-accent: #ffff00;
+  --ms-success: #006400;
+  --ms-primary: #0033cc;
+  --ms-primary-hover: #0033cc;
+  --ms-danger: #cc0000;
+  --ms-link: #66ccff;
+  --ms-on-accent: #000000;
+  --ms-rail: #000000;
+  --ms-header: #111111;
+  --ms-button: #1a1a1a;
+  --ms-button-border: #ffffff;
+  --ms-pill: #222222;
+  --ms-warning-bg: #7a5c00;
+  --ms-canvas-dot: #666666;
+}
+[data-density="compact"] {
+  --ms-pad-panel: 10px;
+  --ms-pad-control: 5px 8px;
+  --ms-font-size: 14px;
+}
+body { margin: 0; padding: 24px; font-size: var(--ms-font-size); background: var(--ms-bg); color: var(--ms-text); }
 main { max-width: 1100px; margin: 0 auto; }
 h1 { margin: 0 0 6px; font-size: 1.7rem; }
-.subtle { color: #9aabc2; margin: 0 0 20px; }
-.panel { background: #111c2e; border: 1px solid #26364d; border-radius: 12px; padding: 16px; margin: 14px 0; }
+.subtle { color: var(--ms-muted); margin: 0 0 20px; }
+.panel { background: var(--ms-panel); border: 1px solid var(--ms-border); border-radius: 12px; padding: var(--ms-pad-panel); margin: 14px 0; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .top-row, .editor-actions { margin-top: 12px; }
-button { border: 1px solid #3a506d; border-radius: 8px; padding: 8px 12px; color: #e5edf8; background: #1d3049; cursor: pointer; }
-button.primary { background: #1d4ed8; border-color: #3b82f6; }
-button.danger { background: #7f1d1d; border-color: #b91c1c; }
+button { border: 1px solid var(--ms-button-border); border-radius: 8px; padding: var(--ms-pad-control); color: var(--ms-text); background: var(--ms-button); cursor: pointer; }
+button.primary { background: var(--ms-primary); border-color: var(--ms-primary-hover); color: var(--ms-on-primary); }
+button.danger { background: var(--ms-danger); border-color: var(--ms-danger); color: var(--ms-on-primary); }
+/* Locking is not destructive, so it must not carry the delete colour. */
+#logout { background: var(--ms-button); border-color: var(--ms-button-border); color: var(--ms-text); }
 button:disabled { opacity: .5; cursor: not-allowed; }
-input, select { background: #07101d; border: 1px solid #344963; border-radius: 8px; color: #e5edf8; padding: 9px; }
-textarea { width: 100%; min-height: 220px; box-sizing: border-box; background: #07101d; border: 1px solid #344963; border-radius: 8px; color: #e5edf8; padding: 9px; font-family: ui-monospace, monospace; }
+input, select { background: var(--ms-input); border: 1px solid var(--ms-border-strong); border-radius: 8px; color: var(--ms-text); padding: 9px; }
+textarea { width: 100%; min-height: 220px; box-sizing: border-box; background: var(--ms-input); border: 1px solid var(--ms-border-strong); border-radius: 8px; color: var(--ms-text); padding: 9px; font-family: ui-monospace, monospace; }
 .status { display: flex; gap: 10px; flex-wrap: wrap; }
-.pill { background: #1c2b40; border-radius: 999px; padding: 6px 10px; font-size: .9rem; }
-.pill.ok { background: #14532d; }
-.pill.warn { background: #78350f; }
+.pill { background: var(--ms-pill); border-radius: 999px; padding: 6px 10px; font-size: .9rem; }
+.pill.ok { background: var(--ms-success); }
+.pill.warn { background: var(--ms-warning-bg); }
 .columns { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(300px, 2fr); gap: 14px; }
 @media (max-width: 720px) { .columns { grid-template-columns: 1fr; } body { padding: 14px; } }
 ul { padding-left: 20px; }
@@ -30,21 +116,169 @@ ul { padding-left: 20px; }
 .auth-card label, .settings-card label { display: block; margin: 12px 0 5px; }
 .auth-card input, .settings-card input, .settings-card select { width: 100%; box-sizing: border-box; }
 .auth-card .row, .settings-card .row { margin-top: 14px; }
-#auth-error, #settings-message { min-height: 1.4em; color: #fbbf24; }
+#auth-error, #settings-message { min-height: 1.4em; color: var(--ms-accent); }
 .settings-heading { justify-content: space-between; }
 .settings-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.settings-card { background: #0d1828; border: 1px solid #26364d; border-radius: 10px; padding: 14px; }
-.notice { color: #fbbf24; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; align-items: start; }
+.settings-card { background: var(--ms-surface); border: 1px solid var(--ms-border); border-radius: 10px; padding: 14px; }
+.settings-card p, .settings-card li, .settings-card pre { overflow-wrap: anywhere; }
+#settings-account { white-space: pre-line; }
+.notice { color: var(--ms-accent); }
 #account-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 10px 0 16px; }
 li { margin: 6px 0; }
 .file { display: flex; gap: 8px; align-items: center; }
 .file button { text-align: left; }
-#message { min-height: 1.4em; color: #a5c8ff; }
+#message { position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%); z-index: 55; max-width: min(680px, 90vw); margin: 0; padding: 8px 14px; border-radius: 999px; background: var(--ms-panel); border: 1px solid var(--ms-border-strong); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); color: var(--ms-link); font-size: 13px; min-height: 0; }
+#message:empty { display: none; }
+body:not(.shell-active) #message { position: static; background: none; border: none; box-shadow: none; transform: none; padding: 0; font-size: inherit; }
+.lang-row { justify-content: flex-end; align-items: center; gap: 8px; }
+.lang-row label { display: inline; }
+.skip-link { position: absolute; left: -9999px; top: 0; background: var(--ms-accent); color: var(--ms-on-accent); padding: 8px 14px; border-radius: 0 0 8px 8px; z-index: 50; }
+.skip-link:focus { left: 8px; }
+:focus-visible { outline: 3px solid var(--ms-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+.spatial-shell { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
+#spatial-main { grid-row: 1; }
+#system-rail { grid-row: 2; }
+.spatial-shell[hidden] { display: none; }
+#system-rail { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--ms-rail); border-top: 1px solid var(--ms-border); position: relative; overflow-x: auto; overflow-y: hidden; }
+#system-rail::before { content: ""; position: absolute; top: -1px; left: 6%; right: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--ms-accent) 35%, var(--ms-primary)); opacity: 0.8; pointer-events: none; }
+#system-rail button { clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); padding: 9px 16px; }
+#start-open { background: var(--ms-primary); color: var(--ms-on-primary); position: relative; z-index: 2; flex: none; }
+#system-rail button { font-size: 13px; white-space: nowrap; }
+.rail-mark { width: 40px; height: 40px; margin: 0 6px 0 0; flex: none; border-radius: 50%; background: var(--ms-success); color: var(--ms-text); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }
+#rail-apps-slot .panel { border: none; box-shadow: none; padding: 0; margin: 0; background: transparent; }
+#rail-apps-slot .panel > h2, #rail-apps-slot .panel > .subtle { display: none; }
+#rail-apps-slot ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: row; flex-wrap: nowrap; gap: 6px; }
+#rail-apps-slot button { text-align: left; font-size: 13px; flex: none; }
+#rail-account-slot { display: flex; flex-direction: row; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+#rail-account-slot .lang-row { margin: 0; }
+#rail-account-slot .lang-row label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#rail-account-slot .lang-row select { max-width: 116px; }
+#rail-account-slot .pill { font-size: 12px; padding: 4px 8px; }
+#system-rail button { padding: 8px 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#ms-icon-sprite { position: absolute; }
+#axis-svg { overflow: hidden; }
+#spatial-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+#status-slot .panel { border: none; box-shadow: none; padding: 0; margin: 0; background: transparent; }
+#workspace-canvas { position: relative; flex: 1; overflow: hidden; min-height: 320px; }
+#axis-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#capsule-layer { position: absolute; inset: 0; }
+.axis-node { position: absolute; display: inline-flex; align-items: center; gap: 6px; transform: translate(-50%, -50%); z-index: 4; background: var(--ms-panel); border: 1px solid var(--ms-border-strong); border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--ms-text); white-space: nowrap; }
+.axis-node .icon { width: 18px; height: 18px; }
+.axis-node:hover:not(:disabled) { border-color: var(--ms-accent); }
+.capsule { position: absolute; width: min(560px, 94%); max-height: calc(100% - 12px); display: flex; flex-direction: column; background: var(--ms-surface); border: 1px solid var(--ms-border-strong); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.capsule[hidden] { display: none; }
+.capsule-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: var(--ms-pad-control); cursor: grab; touch-action: none; user-select: none; border-bottom: 1px solid var(--ms-border); background: var(--ms-header); border-radius: 12px 12px 0 0; }
+.capsule-header:active { cursor: grabbing; }
+.capsule-body { overflow-y: auto; padding: 12px; }
+.capsule-body .panel { border: none; box-shadow: none; padding: 0; margin: 0; background: transparent; }
+.capsule-body .panel > h2 { display: none; }
+#conversation-dock { position: absolute; left: 0; top: 0; bottom: 0; width: min(330px, 88vw); z-index: 40; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px 24px; background: color-mix(in srgb, var(--ms-surface) 92%, transparent); backdrop-filter: blur(6px); border-right: 1px solid var(--ms-border); }
+#conversation-dock[hidden] { display: none; }
+#conversation-list { overflow-y: auto; flex: 1; margin: 0; padding: 6px 0 6px 26px; list-style: none; --ms-fade-distance: 72px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--ms-fade-distance)); mask-image: linear-gradient(to bottom, transparent 0, black var(--ms-fade-distance)); }
+#conversation-list:focus-within { --ms-fade-distance: 24px; }
+@media (prefers-reduced-transparency: reduce) {
+  #conversation-list { -webkit-mask-image: none; mask-image: none; border-top: 2px solid var(--ms-accent); }
+}
+.convo-entry { position: relative; margin: 12px 0; overflow-wrap: anywhere; }
+.convo-entry::before { content: ""; position: absolute; left: -16px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--ms-panel); border: 2px solid var(--ms-accent); }
+.convo-time { color: var(--ms-muted); font-size: 12px; margin-left: 8px; }
+#pending-attachments { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#pending-attachments:empty { display: none; }
+.pending-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ms-border-strong); border-radius: 999px; padding: 3px 6px 3px 10px; font-size: 13px; background: var(--ms-panel); }
+.pending-chip.is-failed { border-color: var(--ms-danger); }
+.pending-chip button { padding: 1px 7px; }
+#conversation-dock.convo-drop-accept { outline: 2px dashed var(--ms-accent); outline-offset: -6px; }
+#context-dock { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: 45; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--ms-panel); border: 1px solid var(--ms-border-strong); border-radius: 999px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+#context-dock[hidden] { display: none; }
+#system-tray { position: fixed; right: 16px; bottom: 86px; width: min(380px, 92vw); max-height: 70vh; overflow-y: auto; z-index: 65; }
+#system-tray[hidden] { display: none; }
+#axis-x-layer, #axis-y-layer { opacity: 0.5; transition: opacity 0.25s ease; }
+#axis-svg[data-active-axis="x"] #axis-x-layer, #axis-svg[data-active-axis="y"] #axis-y-layer { opacity: 1; }
+#axis-svg[data-active-axis="x"] #axis-y-layer, #axis-svg[data-active-axis="y"] #axis-x-layer { opacity: 0.22; }
+.folder-file-chip { cursor: grab; }
+.convo-line { position: absolute; left: 11px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: linear-gradient(180deg, transparent, var(--ms-accent) 18%, var(--ms-primary) 62%, transparent); opacity: 0.85; pointer-events: none; }
+.convo-head { align-items: center; }
+.convo-entry { margin: 10px 0; overflow-wrap: anywhere; }
+.convo-name { color: var(--ms-accent); }
+.convo-sparkle { color: var(--ms-primary); }
+.convo-system-text { color: var(--ms-muted); }
+.convo-empty { margin: 6px 0 0; }
+.convo-compose { display: flex; gap: 8px; align-items: flex-end; border-top: 1px solid var(--ms-border); padding-top: 10px; }
+.convo-compose textarea { flex: 1; min-height: 44px; max-height: 96px; resize: vertical; }
+.convo-enter-hint { font-size: 18px; color: var(--ms-muted); align-self: center; }
+#conversation-dock .subtle, #conversation-dock .convo-head .subtle { font-size: 12px; margin: 0; }
+#conversation-dock .convo-head { flex-wrap: wrap; }
+#start-folder { position: fixed; inset: 0; background: rgba(3, 7, 14, 0.45); display: flex; align-items: center; justify-content: flex-start; padding-left: min(348px, 34vw); z-index: 60; }
+.start-folder-card { position: relative; }
+.start-folder-card::before { content: ""; position: absolute; top: -15px; left: 18px; width: 130px; height: 16px; background: var(--ms-surface); border: 1px solid var(--ms-border-strong); border-bottom: none; border-radius: 8px 14px 0 0; transform: skewX(-18deg); }
+#start-folder[hidden] { display: none; }
+.start-folder-card { width: min(640px, 92vw); max-height: 86vh; overflow-y: auto; background: var(--ms-surface); border: 1px solid var(--ms-border-strong); border-radius: 16px; padding: 20px; }
+.start-folder-card ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+#settings-panel { position: fixed; top: 16px; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(1060px, 94vw); overflow-y: auto; z-index: 70; }
+@media (max-width: 760px) {
+  .spatial-shell { grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
+  #system-rail { flex-wrap: wrap; overflow-x: visible; padding: 8px 10px; row-gap: 6px; }
+  #system-rail button { clip-path: none; }
+  #axis-svg, #workspace-canvas .axis-node { display: none; }
+  .rail-mark { margin: 0 4px 0 0; }
+  #rail-apps-slot ul { flex-direction: row; flex-wrap: wrap; }
+  #rail-account-slot { margin-left: 0; }
+  #conversation-dock { width: min(300px, 92vw); }
+  /* The wrapped rail is taller, so keep the temporary toast off it. */
+  body.shell-active #message { top: 10px; bottom: auto; }
+}
+@media (max-width: 760px) and (min-width: 0px) {
+  #account-label { display: none; }
+}
+body.shell-active { padding: 0; overflow: hidden; }
+body.shell-active #main-content { max-width: none; padding: 0; }
+.icon { width: 18px; height: 18px; vertical-align: -3px; flex: none; }
+button:hover:not(:disabled) { border-color: var(--ms-border-strong); filter: brightness(1.18); }
+button:active:not(:disabled) { filter: brightness(0.92); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+input, textarea { cursor: text; }
+select { cursor: pointer; }
+[aria-pressed="true"] { background: var(--ms-primary); color: var(--ms-on-primary); }
+.capsule:focus-within { border-color: var(--ms-accent); box-shadow: 0 0 0 2px var(--ms-accent), 0 10px 30px rgba(0, 0, 0, 0.45); }
+.capsule-header:active { cursor: grabbing; }
+body { background-image: linear-gradient(180deg, var(--ms-bg), var(--ms-surface)); background-attachment: fixed; }
 </style>
 </head>
 <body>
-<main>
+<svg id="ms-icon-sprite" width="0" height="0" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M9 13h6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 8.5-8.5 8.38 8.38 0 0 1 8.5 8.5z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M1 14h6"/><path d="M17 8h6"/><path d="M7 18h10"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v7"/><path d="M18.4 6.6a8 8 0 1 1-12.8 0"/></symbol>
+  <symbol id="i-calc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7"/><circle cx="8.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="16.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="16.5" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 22 20H2Z"/><path d="M12 10v4"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></symbol>
+  <symbol id="i-app" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/></symbol>
+</svg>
+
+<main id="main-content" tabindex="-1">
+  <a class="skip-link" href="#main-content">跳至主要內容</a>
+  <div class="row lang-row">
+    <label for="lang-select">語言</label>
+    <select id="lang-select">
+      <option value="zh-Hant">繁體中文</option>
+      <option value="en">English</option>
+    </select>
+  </div>
   <section class="panel auth-card" id="auth-panel" aria-labelledby="auth-title">
     <h1 id="auth-title">Mainspace 本機帳戶</h1>
     <p class="subtle" id="auth-description">正在檢查本機安裝狀態…</p>
@@ -76,16 +310,72 @@ li { margin: 6px 0; }
     <p id="auth-error" role="status" aria-live="polite"></p>
     <p class="subtle">帳戶資料保存在本機。此登入不是雲端帳戶；目前不提供電子郵件或遠端重設密碼。</p>
   </section>
-  <div id="app-shell" hidden>
-  <h1>Mainspace 本機 Demo</h1>
-  <div id="account-bar">
-    <span id="account-label" class="pill">已登入</span>
-    <div class="row">
-      <button id="settings-open">系統設定</button>
-      <button id="logout" class="danger">登出／鎖定</button>
+  <div id="app-shell" class="spatial-shell" hidden>
+  <div id="spatial-main">
+    <h2 class="sr-only">Mainspace 工作空間</h2>
+    <div id="workspace-canvas" aria-label="工作區畫布" tabindex="-1">
+      <svg id="axis-svg" aria-hidden="true">
+        <defs></defs>
+        <g id="axis-x-layer"></g>
+        <g id="axis-y-layer"></g>
+        <g id="axis-center"></g>
+      </svg>
+      <div id="capsule-layer"></div>
     </div>
+    <section id="conversation-dock" aria-label="對話" hidden>
+      <div class="convo-line" aria-hidden="true"></div>
+      <div class="row convo-head">
+        <svg class="icon convo-sparkle" aria-hidden="true"><use href="#i-sparkle"/></svg>
+        <strong>對話</strong>
+        <span class="subtle">僅本會話顯示，未儲存</span>
+        <button id="conversation-close" type="button">收起</button>
+      </div>
+      <ol id="conversation-list"></ol>
+      <p id="conversation-empty" class="subtle convo-empty">尚無訊息。輸入訊息或加入工作區檔案後送出。</p>
+      <ul id="pending-attachments" aria-label="待提交附件"></ul>
+      <div class="convo-compose">
+        <svg class="icon convo-sparkle" aria-hidden="true"><use href="#i-sparkle"/></svg>
+        <label class="sr-only" for="conversation-input">輸入訊息（送出至已同意的 Provider）</label>
+        <textarea id="conversation-input" maxlength="16384" placeholder="輸入訊息（送出至已同意的 Provider）"></textarea>
+        <span class="convo-enter-hint" aria-hidden="true">⏎</span>
+        <button id="conversation-send" class="primary" type="button">送出</button>
+      </div>
+      <p class="subtle">送出需要系統設定中的 Provider 同意與已儲存憑證；附加檔案只在送出時讀取，未同意不傳送。</p>
+    </section>
   </div>
-  <section class="panel" id="settings-panel" hidden>
+  <nav id="system-rail" aria-label="系統導覽">
+    <div class="rail-mark" aria-hidden="true">M</div>
+    <button id="start-open" type="button"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg> 開始</button>
+    <div id="rail-apps-slot" aria-label="執行中的應用程式"></div>
+    <button id="workspace-toggle" type="button" aria-pressed="false" aria-label="工作區" title="工作區"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="sr-only">工作區</span></button>
+    <button id="checkpoint-toggle" type="button" aria-pressed="false" aria-label="保存" title="保存"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span class="sr-only">保存</span></button>
+    <button id="conversation-toggle" type="button" aria-pressed="true" aria-label="對話" title="對話"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span class="sr-only">對話</span></button>
+    <button id="tray-open" type="button" aria-pressed="false" aria-label="系統匣" title="系統匣"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="sr-only">系統匣</span></button>
+    <button id="overview-toggle" type="button" aria-label="總覽" title="總覽"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span class="sr-only">總覽</span></button>
+    <div id="rail-account-slot">
+      <span id="account-label" class="pill">已登入</span>
+      <button id="settings-open" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg> 系統設定</button>
+      <button id="logout" class="danger" type="button"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> 登出／鎖定</button>
+    </div>
+  </nav>
+  <p id="message" role="status" aria-live="polite"></p>
+  <section id="system-tray" class="panel" aria-label="系統匣" hidden>
+    <div class="row">
+      <strong>系統匣</strong>
+      <span class="subtle">即時系統狀態投影</span>
+      <button id="tray-close" type="button">關閉</button>
+    </div>
+    <div id="status-slot"></div>
+    <ul id="tray-status-list"><li>載入中…</li></ul>
+    <p class="subtle">本機軟體執行環境。核心不需要雲端；目前使用瀏覽器作為暫時顯示介面。</p>
+  </section>
+  <div id="context-dock" hidden>
+    <span id="context-dock-label" role="status"></span>
+    <button id="context-add-attachment" type="button">加入至對話</button>
+    <button id="context-open-workspace" type="button">聚焦工作區</button>
+    <button id="context-delete" type="button">刪除選取項目</button>
+  </div>
+  <section class="panel" id="settings-panel" role="dialog" aria-modal="true" aria-label="Mainspace 系統設定" hidden>
     <div class="row settings-heading">
       <h2>Mainspace 系統設定</h2>
       <button id="settings-close">返回工作空間</button>
@@ -120,29 +410,66 @@ li { margin: 6px 0; }
           <button id="provider-delete" class="danger" disabled>刪除 API Key</button>
         </div>
         <ul id="provider-status"><li>載入中…</li></ul>
-        <p class="subtle">保存 Key 不代表同意傳送資料，也不會自動呼叫 Provider。Live OS Vault 驗收尚未完成，因此目前可能無法使用。</p>
+        <p class="subtle">保存 Key 不代表同意傳送資料，也不會自動呼叫 Provider。Linux Secret Service 已通過 live round-trip 驗證；其他平台尚未驗證，驗證完成前無法保存。</p>
+        <div class="row"><strong>資料揭露同意</strong></div>
+        <label for="consent-purpose">用途（例如：摘要我指定的工作區檔案）</label>
+        <input id="consent-purpose" type="text" maxlength="128" />
+        <label><input id="consent-scope-read" type="checkbox" checked /> 允許讀取我指定的工作區檔案作為上下文</label>
+        <label><input id="consent-scope-write" type="checkbox" /> 允許提議寫入工作區（本版不會自動寫入）</label>
+        <label for="consent-duration">有效期</label>
+        <select id="consent-duration">
+          <option value="3600">1 小時</option>
+          <option value="86400" selected>24 小時</option>
+          <option value="604800">7 天</option>
+        </select>
+        <div class="row"><button id="consent-grant" class="primary">建立同意</button></div>
+        <ul id="consent-list"><li>載入中…</li></ul>
+        <p class="subtle">同意只授權符合下方呼叫的用途、Provider 與範圍；建立同意不會傳送任何資料。可隨時撤銷，撤銷或到期後呼叫會被拒絕。</p>
+        <div class="row"><strong>Provider 呼叫</strong></div>
+        <label for="provider-prompt">提示</label>
+        <textarea id="provider-prompt" maxlength="16384" placeholder="輸入要交給 Provider 的文字…"></textarea>
+        <label for="provider-context-path">上下文檔案路徑（可留空；需要 workspace.read 同意）</label>
+        <input id="provider-context-path" type="text" maxlength="512" placeholder="例如 docs/note.txt" />
+        <div class="row"><button id="provider-invoke" class="primary">呼叫 Provider</button></div>
+        <pre id="provider-invoke-result" role="status" aria-live="polite"></pre>
+        <p class="subtle">呼叫僅在同意有效且已儲存憑證時才會送到對應 Provider；未設定憑證或同意失效時會直接拒絕，不會自動寫入工作區。</p>
+        <label for="provider-write-path">提案寫入路徑（確認後才寫入，需 workspace.write 同意）</label>
+        <input id="provider-write-path" type="text" maxlength="512" placeholder="例如 proposals/reply.txt" />
+        <div class="row"><button id="provider-write-confirm" disabled>確認寫入提案</button></div>
       </section>
       <section class="settings-card">
         <h3>隱私與外部操作同意</h3>
-        <p class="notice">尚未實作：Canonical Consent／Policy Owner 與逐項資料揭露流程尚未完成。此處不提供會產生錯誤安全感的開關。</p>
+        <p id="consent-summary" role="status">同意狀態載入中…</p>
+        <div class="row"><button id="consent-goto-provider" type="button">前往 Provider 同意設定</button></div>
+        <p class="subtle">Provider 資料揭露同意在同一張 Provider 卡片的「資料揭露同意」區建立（用途/範圍/有效期），可隨時撤銷；未同意不傳送任何資料。一般 Canonical Consent／Policy Owner 與逐項資料揭露流程仍在規劃中。</p>
       </section>
       <section class="settings-card">
-        <h3>應用程式權限</h3>
-        <p class="notice">尚未實作：App Permission Owner／可撤銷能力授權尚未接入。</p>
-      </section>
-      <section class="settings-card">
-        <h3>儲存與工作空間</h3>
-        <p class="notice">目前僅提供既有 Workspace／Checkpoint 功能；跨磁碟虛擬儲存與完整儲存偏好 Owner 尚未完成。</p>
+        <h3>舊工作區匯入</h3>
+        <p id="legacy-import-status" role="status">正在檢查舊工作區…</p>
+        <p id="legacy-import-summary" role="status"></p>
+        <div class="row">
+          <button id="legacy-import-preview">預覽舊工作區</button>
+          <button id="legacy-import-run" class="primary" disabled>匯入舊工作區</button>
+          <button id="legacy-import-cancel" disabled>取消預覽</button>
+        </div>
+        <p class="subtle">只複製一份到你的個人工作空間（legacy-imports），不會移動、刪除或修改原始舊工作區；舊檢查點不會被匯入；連結、特殊檔案或超出上限會拒絕匯入。匯入不會在登入或註冊時自動發生。</p>
       </section>
       <section class="settings-card">
         <h3>外觀、語言與無障礙</h3>
-        <p class="notice">尚未實作：SystemSettingsOwner／UserSettingsOwner 與完整無障礙設定流程尚未接入。</p>
+        <p id="appearance-summary" role="status">語言選項位於系統列；容器可鍵盤移動，系統減少動效偏好會停用動畫。</p>
+        <label for="ui-profile-select">佈景主題</label>
+        <select id="ui-profile-select">
+          <option value="default">預設（深色）</option>
+          <option value="light">亮色</option>
+          <option value="high-contrast">高對比</option>
+          <option value="compact">緊湊（深色）</option>
+        </select>
+        <div class="row"><button id="lang-toggle-btn" type="button">Switch to English</button></div>
+        <p class="subtle">鍵盤：Tab 移動焦點，方向鍵移動容器，Enter/空白鍵觸發按鈕；焦點會有明確外框。</p>
       </section>
     </div>
     <p id="settings-message" role="status" aria-live="polite"></p>
   </section>
-  <p class="subtle">本機軟體執行環境。核心不需要雲端；目前使用瀏覽器作為暫時顯示介面。</p>
-
   <section class="panel">
     <div class="status">
       <span class="pill" id="host-state">Host: —</span>
@@ -153,9 +480,9 @@ li { margin: 6px 0; }
       <button id="refresh" class="primary">重新整理狀態</button>
       <button id="shutdown" class="danger">關閉 Mainspace Demo</button>
     </div>
-    <p id="message" role="status" aria-live="polite"></p>
   </section>
 
+  <div id="panel-store" hidden>
   <section class="panel" id="checkpoint-panel">
     <h2>本機保存與恢復</h2>
     <p id="checkpoint-status" class="subtle">Checkpoint 狀態載入中…</p>
@@ -211,7 +538,7 @@ li { margin: 6px 0; }
       <p class="subtle">UTF-8 純文字編輯；與 File Manager 共用使用者工作空間。輸入後約 1.2 秒自動保存；尚在計時或保存中的緩衝仍可能因瀏覽器／程序突然中止而遺失。</p>
       <label for="text-editor-path">文件路徑（相對於 workspace）</label>
       <input id="text-editor-path" type="text" placeholder="notes/example.txt" />
-      <textarea id="text-editor-content" spellcheck="false" placeholder="在此編輯文字…"></textarea>
+      <textarea id="text-editor-content" spellcheck="false" aria-label="文件內容" placeholder="在此編輯文字…"></textarea>
       <div class="row editor-actions">
         <button id="text-editor-new">新增</button>
         <button id="text-editor-open">開啟</button>
@@ -238,7 +565,7 @@ li { margin: 6px 0; }
       <pre id="file-manager-result" aria-live="polite"></pre>
     </section>
 
-    <section class="panel">
+    <section class="panel" id="workspace-panel">
       <h2>Demo 工作資料空間</h2>
       <div class="row">
         <button id="up">上一層</button>
@@ -257,16 +584,205 @@ li { margin: 6px 0; }
     </section>
   </div>
   </div>
+  </div>
+  <div id="start-folder" hidden role="dialog" aria-label="開始">
+    <div class="start-folder-card">
+      <div class="row">
+        <strong>開始</strong>
+        <button id="start-close" type="button">關閉</button>
+      </div>
+      <p class="subtle">選擇要開啟的內容（在畫布上以容器的形式呈現）。</p>
+      <ul id="start-apps"></ul>
+      <h4>工作區檔案</h4>
+      <ul id="start-files"></ul>
+      <p class="subtle">拖曳檔案到對話輸入區可加入待提交附件（不會自動送出）；或用每個檔案旁的加入按鈕。</p>
+      <div class="row">
+        <button id="start-workspace" type="button">工作區</button>
+        <button id="start-checkpoint" type="button">保存與恢復</button>
+        <button id="start-conversation" type="button">對話</button>
+      </div>
+    </div>
+  </div>
 </main>
 
 <script nonce="__CSP_NONCE__">
 "use strict";
+let currentLang = "zh-Hant";
+try { const storedLang = localStorage.getItem("mainspace-lang"); if (storedLang === "en" || storedLang === "zh-Hant") currentLang = storedLang; } catch (_) {}
+const I18N_EN = {"跳至主要內容": "Skip to main content", "語言": "Language", "Mainspace 本機帳戶": "Mainspace local account", "正在檢查本機安裝狀態…": "Checking local installation status…", "顯示名稱": "Display name", "設定密碼（至少 12 個字元）": "Set password (at least 12 characters)", "建立本機帳戶": "Create local account", "本機帳戶密碼": "Local account password", "登入 Mainspace": "Sign in to Mainspace", "使用復原碼重設密碼": "Reset password with recovery code", "離線復原碼": "Offline recovery code", "新密碼（至少 12 個字元）": "New password (at least 12 characters)", "重設本機密碼": "Reset local password", "返回登入": "Back to sign in", "帳戶資料保存在本機。此登入不是雲端帳戶；目前不提供電子郵件或遠端重設密碼。": "Your account stays on this device. This is not a cloud account; email or remote password reset is not available.", "Mainspace 本機 Demo": "Mainspace Local Demo", "已登入": "Signed in", "系統設定": "System Settings", "登出／鎖定": "Sign out / Lock", "Mainspace 系統設定": "Mainspace System Settings", "返回工作空間": "Back to workspace", "設定是系統層入口；各類設定仍由其正式 Owner 管理，不以單一通用設定檔代替。": "Settings are system-level entry points; each area is still managed by its own owner instead of one generic settings file.", "帳戶與 Personal AI": "Account & Personal AI", "載入中…": "Loading…", "目前為單一安裝本機帳戶與一對一 Personal AI 配對。": "Single local installation account, paired one-to-one with a Personal AI.", "正在檢查復原設定…": "Checking recovery settings…", "目前密碼（重新驗證）": "Current password (re-authentication)", "建立／輪替離線復原碼": "Create / rotate offline recovery code", "我已安全保存，隱藏復原碼": "I saved it safely; hide recovery code", "復原碼只顯示一次。輪替會立即使舊碼失效；請離線保存。它只能重設 Mainspace 本機登入，不能復原 OS 憑證庫或 Provider API Key。": "The recovery code is shown only once. Rotating invalidates the old code immediately; store it offline. It can only reset your local Mainspace sign-in; it cannot recover OS vault or provider API keys.", "AI Provider 與 API Key": "AI Provider & API Key", "正在檢查 OS 憑證庫…": "Checking OS credential vault…", "API Key（只寫入 OS 憑證庫，不會讀回顯示）": "API Key (written only to the OS vault; never shown back)", "保存 API Key": "Save API Key", "刪除 API Key": "Delete API Key", "保存 Key 不代表同意傳送資料，也不會自動呼叫 Provider。Linux Secret Service 已通過 live round-trip 驗證；其他平台尚未驗證，驗證完成前無法保存。": "Saving a key does not consent to sending data and never calls a provider automatically. Linux Secret Service has passed live round-trip verification; other platforms are not yet verified and cannot save until verified.", "資料揭露同意": "Data disclosure consent", "用途（例如：摘要我指定的工作區檔案）": "Purpose (e.g. Summarize files I specify)", "允許讀取我指定的工作區檔案作為上下文": "Allow reading workspace files I specify as context", "允許提議寫入工作區（本版不會自動寫入）": "Allow proposing workspace writes (never written automatically in this build)", "有效期": "Validity", "1 小時": "1 hour", "24 小時": "24 hours", "7 天": "7 days", "建立同意": "Create consent", "同意只授權符合下方呼叫的用途、Provider 與範圍；建立同意不會傳送任何資料。可隨時撤銷，撤銷或到期後呼叫會被拒絕。": "Consent authorizes only calls matching the purpose, provider, and scopes below; creating consent sends no data. Revoke any time; revoked or expired consent is denied.", "Provider 呼叫": "Provider call", "提示": "Prompt", "上下文檔案路徑（可留空；需要 workspace.read 同意）": "Context file path (optional; requires workspace.read consent)", "呼叫 Provider": "Call provider", "呼叫僅在同意有效且已儲存憑證時才會送到對應 Provider；未設定憑證或同意失效時會直接拒絕，不會自動寫入工作區。": "Calls reach the provider only with valid consent and a saved credential; without either they are refused. Nothing is written automatically into your workspace.", "提案寫入路徑（確認後才寫入，需 workspace.write 同意）": "Proposal write path (written only after confirmation; requires workspace.write consent)", "確認寫入提案": "Confirm proposal write", "隱私與外部操作同意": "Privacy & external-action consent", "Provider 資料揭露同意已在上方 Provider 卡片提供（用途／範圍／有效期／撤銷）；一般 Canonical Consent／Policy Owner 與逐項資料揭露流程尚未完成。此處不提供會產生錯誤安全感的開關。": "Provider disclosure consent is provided in the Provider card above (purpose / scopes / expiry / revocation); the general Canonical Consent / Policy Owner and per-item disclosure flow are not yet implemented. No switch here pretends otherwise.", "應用程式權限": "App permissions", "儲存與工作空間": "Storage & workspace", "目前僅提供既有 Workspace／Checkpoint 功能；跨磁碟虛擬儲存與完整儲存偏好 Owner 尚未完成。": "Only the existing Workspace/Checkpoint features are available; cross-disk virtual storage and full storage preferences are not yet complete.", "舊工作區匯入": "Legacy workspace import", "正在檢查舊工作區…": "Checking for a legacy workspace…", "預覽舊工作區": "Preview legacy workspace", "匯入舊工作區": "Import legacy workspace", "取消預覽": "Cancel preview", "只複製一份到你的個人工作空間（legacy-imports），不會移動、刪除或修改原始舊工作區；舊檢查點不會被匯入；連結、特殊檔案或超出上限會拒絕匯入。匯入不會在登入或註冊時自動發生。": "Copies one copy into your personal workspace (legacy-imports); the original legacy workspace is never moved, deleted, or modified; legacy checkpoints are never imported; links, special files, or over-limit content are refused. Import never happens automatically on sign-in or registration.", "外觀、語言與無障礙": "Appearance, language & accessibility", "本機軟體執行環境。核心不需要雲端；目前使用瀏覽器作為暫時顯示介面。": "Local software environment. The core needs no cloud; the browser is currently a temporary display surface.", "重新整理狀態": "Refresh status", "關閉 Mainspace Demo": "Shut down Mainspace Demo", "本機保存與恢復": "Local save & restore", "Checkpoint 狀態載入中…": "Loading checkpoint status…", "啟用週期自動保存": "Enable periodic autosave", "間隔": "Interval", "10 分鐘": "10 minutes", "15 分鐘": "15 minutes", "30 分鐘（預設）": "30 minutes (default)", "45 分鐘": "45 minutes", "60 分鐘": "60 minutes", "套用設定": "Apply settings", "立即建立 Checkpoint": "Save checkpoint now", "應用程式": "Applications", "只會顯示已隨 Mainspace 內建並核准的應用程式。": "Only Mainspace built-in, approved applications are shown.", "透過 Graph Application 與固定公式節點執行；結果附帶節點與計畫來源。": "Runs through Graph Applications with fixed formula nodes; results carry node and plan provenance.", "公式": "Formula", "力 F = m × a": "Force F = m × a", "壓力 p = F / A": "Pressure p = F / A", "電壓 V = I × R": "Voltage V = I × R", "功率 P = V × I": "Power P = V × I", "理想氣體 P = nRT / V": "Ideal gas P = nRT / V", "莫耳濃度 c = n / V": "Molarity c = n / V", "單位換算": "Unit conversion", "參數（以逗號分隔；單位換算格式：數值,來源單位,目標單位）": "Arguments (comma-separated; unit conversion format: value,from-unit,to-unit)", "計算": "Calculate", "停止計算器": "Stop calculator", "透過 File Manager Graph capability 管理相同的使用者工作空間。": "Manages the same workspace through File Manager Graph capabilities.", "目錄或檔案路徑（相對於 workspace；根目錄留空）": "Directory or file path (relative to workspace; blank for root)", "列出目錄": "List directory", "新增檔案": "New file", "新增資料夾": "New folder", "重新命名": "Rename", "刪除": "Delete", "停止檔案管理器": "Stop file manager", "Demo 工作資料空間": "Demo workspace files", "上一層": "Up", "新增文字檔": "New text file", "文字文件": "Text file", "目前文件內容": "Current file content", "保存文件": "Save file", "刪除選取項目": "Delete selected", "UTF-8 純文字編輯；與 File Manager 共用使用者工作空間。輸入後約 1.2 秒自動保存；尚在計時或保存中的緩衝仍可能因瀏覽器／程序突然中止而遺失。": "UTF-8 plain-text editing; shares your workspace with File Manager. Autosaves about 1.2s after typing; buffers still saving may be lost if the browser or process stops suddenly.", "文件路徑（相對於 workspace）": "File path (relative to workspace)", "新增": "New", "開啟": "Open", "保存": "Save", "字數統計": "Word count", "停止編輯器": "Stop editor", "首次啟用：建立本機帳戶與 Personal AI 配對。": "First run: create your local account and Personal AI pair.", "輸入本機帳戶密碼以解鎖你的工作空間。": "Enter your local account password to unlock your workspace.", "登入已失效，請重新登入。": "Session expired. Please sign in again.", "無法讀取本機登入狀態：": "Could not read local sign-in status: ", "已登入：": "Signed in: ", "正在建立本機帳戶…": "Creating local account…", "帳戶已建立。請使用剛設定的密碼登入。": "Account created. Please sign in with the password you just set.", "註冊未完成：": "Registration incomplete: ", "復原成功後，請使用新密碼正常登入。": "After recovery succeeds, sign in with the new password.", "正在驗證復原碼並重設密碼…": "Verifying recovery code and resetting password…", "密碼已重設。請使用新密碼登入；復原碼已失效。": "Password reset complete. Sign in with the new password; the recovery code is now invalid.", "密碼已重設，但無法刷新本機登入狀態。請重新整理頁面後使用新密碼登入。": "Password was reset, but local sign-in status could not be refreshed. Reload the page and sign in with the new password.", "無法完成復原：": "Recovery failed: ", "正在驗證本機帳戶…": "Verifying local account…", "登入失敗：": "Sign-in failed: ", "無法連接 Mainspace：": "Cannot connect to Mainspace: ", "設定狀態讀取失敗：": "Could not load settings status: ", "偵測到舊工作區。匯入前請先預覽；匯入只複製一份到你的個人工作空間，原始資料保持不動。": "Legacy workspace detected. Preview before importing; import copies one copy into your personal workspace and leaves the original untouched.", "未偵測到舊工作區，沒有可匯入的資料。": "No legacy workspace detected; nothing to import.", "預覽完成：": "Preview complete: ", " 個項目、": " item(s), ", " 位元組（清單摘要 ": " bytes (manifest digest ", "…）。尚未匯入，請確認後按「匯入舊工作區」。": "…). Not imported yet; confirm with Import legacy workspace.", "舊工作區預覽失敗：": "Legacy workspace preview failed: ", "匯入完成：": "Import complete: ", " 個項目，已複製到個人工作空間的 ": " item(s) copied to ", "。原始舊工作區保持不動。": ". The original legacy workspace is untouched.", "舊工作區匯入未完成：": "Legacy import incomplete: ", "（可再次按「匯入舊工作區」以同一預覽重試對帳，不會重複複製）。": " (retrying with the same preview reconciles instead of duplicating).", "已取消預覽，尚未匯入任何資料。": "Preview cancelled; nothing has been imported.", "取消預覽未完成：": "Cancel preview failed: ", "登出並鎖定本機工作空間？": "Sign out and lock the local workspace?", "已登出。私人工作空間目前已鎖定。": "Signed out. Your private workspace is locked.", "登出未完成：": "Sign-out incomplete: ", "離線復原已啟用（第 ": "Offline recovery enabled (generation ", " 代）。輪替會使目前復原碼失效。": "). Rotating invalidates the current recovery code.", "尚未設定離線復原碼。請先重新輸入目前密碼。": "No offline recovery code yet. Re-enter your current password first.", "請輸入目前密碼以重新驗證。": "Enter your current password to re-authenticate.", "建立新復原碼會使舊復原碼立即失效。請確認你能立即離線保存新碼。": "Creating a new recovery code invalidates the old one immediately. Confirm you can store the new code offline right away.", "新復原碼只顯示這一次；保存後請立即隱藏。": "The new recovery code is shown only once; hide it as soon as you save it.", "復原碼已建立。不要截圖上傳或存入 Mainspace 工作空間。": "Recovery code created. Do not screenshot, upload, or store it in the Mainspace workspace.", "無法建立復原碼：": "Could not create recovery code: ", "狀態讀取失敗：": "Could not read status: ", "OS 憑證庫已通過 live round-trip 驗證：": "OS credential vault passed live round-trip verification: ", "已載入": "loaded", "Provider API Key 暫不可保存：此平台的 OS Vault 尚未通過 live round-trip 驗證。": "Provider API key cannot be saved yet: this platform OS vault has not passed live round-trip verification.", " Backend 已載入，但這不代表 round-trip 成功。": " Backend is loaded, but that does not prove a successful round-trip.", " 原因：": " Reason: ", "已設定（第 ": "Configured (generation ", " 代；不顯示密鑰）": "; key never shown)", "未設定": "Not configured", "請先輸入 API Key。": "Enter an API key first.", "憑證保存請求成功；不會自動呼叫 Provider。": "Credential save request succeeded; the provider will not be called automatically.", "憑證未保存：": "Credential not saved: ", "。輸入欄已清空。": ". The input field has been cleared.", "確定刪除 ": "Delete the local API key for ", " 的本機 API Key？": "?", "刪除請求已完成。": "Delete request completed.", "刪除未完成：": "Delete incomplete: ", "尚無同意紀錄。": "No consent records yet.", "選用": "Use", "已選用同意紀錄：": "Selected consent receipt: ", "同意已撤銷。": "Consent revoked.", "撤銷未完成：": "Revoke incomplete: ", "同意已建立（尚未傳送任何資料）。": "Consent created (no data has been sent).", "建立同意失敗：": "Creating consent failed: ", "請先輸入提示。": "Enter a prompt first.", "Provider 呼叫已完成；提案可確認寫入（10 分鐘內有效）。": "Provider call complete; the proposal can be confirmed for writing (valid for 10 minutes).", "Provider 呼叫已完成。": "Provider call complete.", "Provider 呼叫未完成：": "Provider call incomplete: ", "請先輸入提案寫入路徑。": "Enter a proposal write path first.", "提案已寫入：": "Proposal written: ", " 位元組）。": " bytes).", "（": "(", "提案寫入未完成：": "Proposal write incomplete: ", "自動保存已啟用": "Autosave enabled", "自動保存已停用": "Autosave disabled", " 分鐘 · 最近成功：": " min · Last success: ", "尚無成功紀錄": "no success yet", "狀態：": "Status: ", " · 資料待建立新 Checkpoint": " · data awaiting a new checkpoint", " · 發布待完成": " · publish pending", " · 錯誤：": " · Error: ", "Checkpoint 服務不可用。": "Checkpoint service unavailable.", "Checkpoint generation ": "Checkpoint generation ", " 已發布並讀回驗證。": " published and verified by read-back.", "Checkpoint 發布失敗": "Checkpoint publish failed", "Checkpoint 失敗：": "Checkpoint failed: ", "自動保存設定已更新。": "Autosave settings updated.", "設定失敗：": "Settings update failed: ", "本機 Mainspace Host 已就緒。": "Local Mainspace host is ready.", "載入失敗：": "Load failed: ", "關閉本機 Mainspace Demo？": "Shut down the local Mainspace Demo?", "已接受關閉要求；可以關閉此分頁。": "Shutdown request accepted; you can close this tab.", "此功能提供本機 Checkpoint 發布與讀回驗證，不代表已具備斷電安全、跨程序鎖定或系統級災難恢復能力。文件內容本身在 Workspace 寫入時另行保存。": "This publishes checkpoints locally with read-back verification; it does not imply power-loss safety, cross-process locking, or disaster recovery. File contents themselves are saved when written to the workspace."};
+const I18N_PH_EN = {"貼上 API Key": "Paste API key", "輸入要交給 Provider 的文字…": "Enter text to send to the provider…", "例如 docs/note.txt": "e.g. docs/note.txt", "例如 proposals/reply.txt": "e.g. proposals/reply.txt", "在此編輯文字…": "Edit text here…", "輸入訊息（送出至已同意的 Provider）": "Message (sent to the provider you consented to)"};
+Object.assign(I18N_EN, {
+  '計算機': 'Calculator',
+  '文字編輯器': 'Text Editor',
+  '檔案總管': 'File Manager',
+  '工作區': 'Workspace',
+  '收起容器': 'Collapse panel',
+  '你': 'You',
+  '系統': 'System',
+  '正在呼叫 Provider…': 'Calling provider…',
+  '尚無可用應用程式。': 'No applications available.',
+  '開始': 'Start',
+  '對話': 'Conversation',
+  '已啟動：': 'Started: ',
+  'Mainspace 工作空間': 'Mainspace workspace',
+  '另一個 Mainspace 程序正在使用這個資料目錄。': 'Another Mainspace process is using this data folder.',
+  '請關閉那個程序，再試一次。': 'Close that process, then try again.',
+  '保存與恢復': 'Save & restore',
+  '送出需要系統設定中的 Provider 同意與已儲存憑證；附加檔案只在送出時讀取，未同意不傳送。': 'Sending needs valid consent and a saved credential from Settings; attachments are read only when you send and are never sent without consent.',
+  '已開啟 ': 'Opened ',
+  '無法以 UTF-8 文字開啟：': 'Cannot open as UTF-8 text: ',
+  '重新命名': 'Rename',
+  '輸入新名稱': 'Enter a new name',
+  '已重新命名。': 'Renamed.',
+  '刪除': 'Delete',
+  '已刪除。': 'Deleted.',
+  '新文字檔名稱': 'New text file name',
+  '新資料夾名稱': 'New folder name',
+  '已建立檔案。': 'File created.',
+  '已建立資料夾。': 'Folder created.',
+  '文件已保存至本機 Demo workspace。': 'Document saved to the local demo workspace.',
+  '確定刪除選取文件？資料夾只允許空資料夾刪除。': 'Delete the selected document? Only empty folders can be deleted.',
+  '新檔案名稱': 'New file name',
+  '來源檔案／資料夾路徑（相對於 workspace）': 'Source file/folder path (relative to workspace)',
+  '目標路徑（相對於 workspace）': 'Target path (relative to workspace)',
+  '刪除檔案或空資料夾路徑（相對於 workspace）': 'Path of the file or empty folder to delete (relative to workspace)',
+  '確定刪除？資料夾必須為空。': 'Delete? The folder must be empty.',
+  '撤銷': 'Revoke',
+  '請先指定文件路徑。': 'Enter a document path first.',
+  '已自動保存 ': 'Autosaved ',
+  '自動保存失敗：': 'Autosave failed: ',
+  '有尚未保存的變更…': 'Unsaved changes…',
+  '已建立空白文件：': 'Empty document created: ',
+  '此資料夾目前是空的。': 'This folder is empty.',
+  '內建應用程式目錄尚未完成註冊；此階段先驗證本機 Host 與工作資料空間。': 'The bundled application catalog is not registered yet; this stage verifies the local host and workspace only.',
+  'File Manager 已停止。': 'File Manager stopped.',
+  'Engineering Calculator 已停止。': 'Engineering Calculator stopped.',
+  'Text Editor 已保存文件並更新 Checkpoint。': 'Text Editor saved the document and updated the checkpoint.',
+  'Text Editor 已停止。': 'Text Editor stopped.',
+  '停止失敗：': 'Stop failed: ',
+  '單位換算需要：數值,來源單位,目標單位': 'Unit conversion needs: value,source unit,target unit',
+  '結果：': 'Result: ',
+  '節點：': 'Node: ',
+  'Plan：': 'Plan: ',
+  '計算完成。': 'Calculation complete.',
+  '計算失敗：': 'Calculation failed: ',
+  '此應用程式已在執行中。': 'This application is already running.',
+  '路徑必須是安全的相對路徑。': 'The path must be a safe relative path.',
+  'Runtime：': 'Runtime: ',
+  '使用離線復原碼': 'Use offline recovery code',
+  '工作區目前沒有檔案。': 'The workspace has no files yet.',
+  '移除附件': 'Remove attachment',
+  '（附件見下）': '(attachments below)',
+  '收起': 'Collapse',
+  '送出': 'Send',
+  '僅本會話顯示，未儲存': 'Shown only in this session; not saved',
+  '選擇要開啟的內容（在畫布上以容器的形式呈現）。': 'Choose what to open (shown as panels on the canvas).',
+  '輸入訊息（送出至已同意的 Provider）': 'Type a message (sent to the consented provider)',
+});
+Object.assign(I18N_EN, {
+  '尚無訊息。輸入訊息或加入工作區檔案後送出。': 'No messages yet. Type a message, or add workspace files, then send.',
+  '這台電腦沒有可用的 Secret Service 憑證庫。': 'This computer has no usable Secret Service credential vault.',
+  '找不到可用的憑證庫元件。': 'No usable credential vault component was found.',
+  'Profile 版本：': 'Profile generation: ',
+  'Personal AI 配對版本：': 'Personal AI pair generation: ',
+});
+const I18N_REVERSE = {};
+for (const key of Object.keys(I18N_EN)) { const v = I18N_EN[key]; if (!(v in I18N_REVERSE)) I18N_REVERSE[v] = key; }
+Object.assign(I18N_EN, {
+  '同意狀態載入中…': 'Loading consent status…',
+  '目前有效同意：': 'Active consents: ',
+  ' 筆（已撤銷與到期不計入）。': ' (revoked/expired excluded).',
+  '前往 Provider 同意設定': 'Go to provider consent settings',
+  'Provider 資料揭露同意在同一張 Provider 卡片的「資料揭露同意」區建立（用途/範圍/有效期），可隨時撤銷；未同意不傳送任何資料。一般 Canonical Consent／Policy Owner 與逐項資料揭露流程仍在規劃中。': 'Provider disclosure consent is created in the disclosure section of the same Provider card (purpose / scopes / expiry) and can be revoked any time; nothing is sent without consent. The general Canonical Consent / Policy Owner and per-item disclosure flow are still being planned.',
+  '語言選項位於系統列；容器可鍵盤移動，系統減少動效偏好會停用動畫。': 'Language is in the system rail; containers move with the keyboard, and reduced-motion preferences disable animation.',
+  '鍵盤：Tab 移動焦點，方向鍵移動容器，Enter/空白鍵觸發按鈕；焦點會有明確外框。': 'Keyboard: Tab moves focus, arrow keys move containers, Enter/Space activates buttons; focus has a visible outline.',
+});
+Object.assign(I18N_EN, {
+  '佈景主題': 'Theme profile',
+  '預設（深色）': 'Default (dark)',
+  '亮色': 'Light',
+  '高對比': 'High contrast',
+  '緊湊（深色）': 'Compact (dark)',
+});
+Object.assign(I18N_EN, {
+  '輸入訊息（送出至已同意的 Provider）': 'Type a message (sent to the consented provider)',
+});
+Object.assign(I18N_EN, {
+  '系統匣': 'System tray',
+  '即時系統狀態投影': 'Live system status projection',
+  '關閉': 'Close',
+  '總覽': 'Overview',
+  '資料夾引用：': 'Folder reference: ',
+  '（不展開）': ' (not expanded)',
+  '略過資料夾引用 ': 'Skipped folder reference(s): ',
+  ' 個（不展開）。': ' folder reference(s) (not expanded).',
+  'Host 狀態：': 'Host status: ',
+  '已設定憑證：': 'Configured credentials: ',
+  '無': 'none',
+  ' 筆': ' consent(s)',
+  '目前選取：': 'Selected: ',
+  '加入至對話': 'Add to conversation',
+  '聚焦工作區': 'Focus workspace',
+  '刪除選取項目': 'Delete selected',
+  '工作區檔案': 'Workspace files',
+  '拖曳檔案到對話輸入區可加入待提交附件（不會自動送出）；或用每個檔案旁的加入按鈕。': 'Drag files to the conversation composer to add pending attachments (never auto-sent); or use each file\'s add button.',
+});
+for (const key of Object.keys(I18N_EN)) { if (!(I18N_EN[key] in I18N_REVERSE)) I18N_REVERSE[I18N_EN[key]] = key; }
+function t(zh) { return currentLang === "en" && Object.prototype.hasOwnProperty.call(I18N_EN, zh) ? I18N_EN[zh] : zh; }
+function applyTranslations() {
+  document.documentElement.lang = currentLang;
+  const select = document.getElementById("lang-select");
+  if (select) select.value = currentLang;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+      const parent = node.parentElement;
+      if (!parent || parent.tagName === "SCRIPT" || parent.tagName === "STYLE") return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const trimmed = node.nodeValue.trim();
+    let replacement = null;
+    if (currentLang === "en" && Object.prototype.hasOwnProperty.call(I18N_EN, trimmed)) replacement = I18N_EN[trimmed];
+    if (currentLang !== "en" && Object.prototype.hasOwnProperty.call(I18N_REVERSE, trimmed)) replacement = I18N_REVERSE[trimmed];
+    if (replacement !== null) {
+      const lead = node.nodeValue.match(/^\s*/)[0];
+      const trail = node.nodeValue.match(/\s*$/)[0];
+      node.nodeValue = lead + replacement + trail;
+    }
+  }
+  for (const el of document.querySelectorAll("[placeholder]")) {
+    const current = el.placeholder;
+    if (currentLang === "en" && Object.prototype.hasOwnProperty.call(I18N_PH_EN, current)) el.placeholder = I18N_PH_EN[current];
+    else if (currentLang !== "en") {
+      const zhKey = Object.keys(I18N_PH_EN).find(key => I18N_PH_EN[key] === current);
+      if (zhKey) el.placeholder = zhKey;
+    }
+  }
+  // Generated labels are not text nodes, so rebuild them on a language change.
+  const accountLabel = document.getElementById("account-label");
+  if (accountLabel && currentDisplayName) {
+    accountLabel.textContent = t("已登入：") + currentDisplayName;
+  }
+}
+
 let csrfToken = "";
 let bootstrapCsrfToken = "";
+let legacyDataAvailable = false;
+let legacyPreviewId = null;
+let lastConsentReceiptId = "";
+let lastConsentPurpose = "";
+let lastProposalId = "";
 let currentProfile = null;
+let currentDisplayName = "";
 let authMode = "login";
 let currentComponents = [];
 let selectedComponents = null;
+let selectedKind = "file";
+let selectedSize = null;
 let activeCalculatorInstance = null;
 let activeTextEditorInstance = null;
 let activeFileManagerInstance = null;
@@ -275,7 +791,13 @@ let textEditorDirty = false;
 let textEditorSaveInFlight = false;
 
 const byId = (id) => document.getElementById(id);
-function showMessage(message) { byId("message").textContent = message; }
+let messageTimer = null;
+function showMessage(message) {
+  const el = byId("message");
+  el.textContent = message;
+  clearTimeout(messageTimer);
+  if (message) messageTimer = setTimeout(() => { el.textContent = ""; }, 10000);
+}
 async function request(path, method = "GET", body = undefined) {
   const headers = {};
   const options = { method, headers, cache: "no-store" };
@@ -292,13 +814,785 @@ async function request(path, method = "GET", body = undefined) {
   const response = await fetch(path, options);
   const data = await response.json();
   if (response.status === 401 && path !== "/api/session" && !path.startsWith("/api/auth/")) {
-    showLockedShell("登入已失效，請重新登入。");
+    showLockedShell(t("登入已失效，請重新登入。"));
   }
-  if (!response.ok || data.ok === false) throw new Error(data.error || ("HTTP " + response.status));
+  if (!response.ok || data.ok === false) {
+    const failure = new Error(data.error || ("HTTP " + response.status));
+    failure.code = data.error || "";
+    failure.data = data;
+    throw failure;
+  }
   return data;
 }
+const UI_PROFILES = {
+  "default": { theme: "dark", density: "comfortable" },
+  "light": { theme: "light", density: "comfortable" },
+  "high-contrast": { theme: "high-contrast", density: "comfortable" },
+  "compact": { theme: "dark", density: "compact" }
+};
+let currentUiProfile = "default";
+try {
+  const storedProfile = localStorage.getItem("mainspace-ui-profile");
+  if (storedProfile && UI_PROFILES[storedProfile]) currentUiProfile = storedProfile;
+} catch (_) {}
+function applyUiProfile(profileId) {
+  const def = UI_PROFILES[profileId] || UI_PROFILES.default;
+  currentUiProfile = UI_PROFILES[profileId] ? profileId : "default";
+  document.documentElement.dataset.theme = def.theme;
+  document.documentElement.dataset.density = def.density;
+  const select = byId("ui-profile-select");
+  if (select) select.value = currentUiProfile;
+  try { localStorage.setItem("mainspace-ui-profile", currentUiProfile); } catch (_) {}
+}
+function placeLangRow(inRail) {
+  const select = byId("lang-select");
+  const row = select ? select.closest(".lang-row") : null;
+  const host = inRail ? byId("rail-account-slot") : byId("main-content");
+  if (row && host && row.parentElement !== host) host.prepend(row);
+}
+function iconUse(iconId) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", iconId);
+  svg.appendChild(use);
+  return svg;
+}
+const APP_ICONS = {
+  "org.mainspace.engineering-calculator": "#i-calc",
+  "org.mainspace.text-editor": "#i-pen",
+  "org.mainspace.file-manager": "#i-folder"
+};
+const APP_TITLES = {
+  "org.mainspace.engineering-calculator": "計算機",
+  "org.mainspace.text-editor": "文字編輯器",
+  "org.mainspace.file-manager": "檔案總管"
+};
+const CAPSULES = {};
+const CAPSULE_PREV_HIDDEN = new Map();
+let capsuleZ = 10;
+let capsuleLayout = {};
+try { capsuleLayout = JSON.parse(localStorage.getItem("mainspace-canvas-layout-v1") || "{}"); } catch (_) { capsuleLayout = {}; }
+function saveCapsuleLayout() {
+  try { localStorage.setItem("mainspace-canvas-layout-v1", JSON.stringify(capsuleLayout)); } catch (_) {}
+}
+const AXIS_ARMS = {
+  ne: { dx: 0.5, dy: -0.866, family: "x" },
+  sw: { dx: -0.5, dy: 0.866, family: "x" },
+  nw: { dx: -0.5, dy: -0.866, family: "y" },
+  se: { dx: 0.5, dy: 0.866, family: "y" }
+};
+function canvasMetrics() {
+  const canvas = byId("workspace-canvas");
+  const width = (canvas && canvas.clientWidth) || 1200;
+  const height = (canvas && canvas.clientHeight) || 600;
+  return { width: width, height: height, cx: width * 0.42, cy: height * 0.52 };
+}
+function dockInset() {
+  const dock = byId("conversation-dock");
+  if (!dock || dock.hidden) return 8;
+  const metrics = canvasMetrics();
+  return Math.min(dock.getBoundingClientRect().width + 8, Math.max(8, metrics.width * 0.5));
+}
+function layoutCapsule(capsule) {
+  if (!capsule || capsule.hidden) return;
+  const metrics = canvasMetrics();
+  const width = Math.max(300, Math.min(560, metrics.width - 24));
+  capsule.style.width = width + "px";
+  let left = parseFloat(capsule.style.left);
+  let top = parseFloat(capsule.style.top);
+  if (capsule.dataset.autoPos === "1" && capsule.dataset.slotArm) {
+    const anchor = slotPoint({ arm: capsule.dataset.slotArm, dist: Number(capsule.dataset.slotDist) });
+    left = anchor.x + 64;
+    top = anchor.y - 120;
+  }
+  if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+  left = Math.max(dockInset(), Math.min(left, Math.max(dockInset(), metrics.width - width - 8)));
+  top = Math.max(8, Math.min(top, Math.max(8, metrics.height - 140)));
+  capsule.style.left = left + "px";
+  capsule.style.top = top + "px";
+  capsule.style.maxHeight = Math.max(140, metrics.height - top - 10) + "px";
+}
+function layoutCanvasChildren() {
+  const canvas = byId("workspace-canvas");
+  if (!canvas) return;
+  for (const node of canvas.querySelectorAll(".axis-node")) {
+    const pos = slotPoint({ arm: node.dataset.arm, dist: Number(node.dataset.dist) });
+    node.style.left = pos.x + "px";
+    node.style.top = pos.y + "px";
+  }
+  for (const capsule of Object.values(CAPSULES)) layoutCapsule(capsule);
+}
+function focusCapsule(capsule) {
+  capsule.style.zIndex = String(++capsuleZ);
+  const saved = capsuleLayout[capsule.dataset.panel];
+  if (saved) { saved.z = capsuleZ; saveCapsuleLayout(); }
+}
+function persistCapsulePosition(capsule) {
+  capsule.dataset.autoPos = "";
+  capsuleLayout[capsule.dataset.panel] = {
+    x: capsule.offsetLeft, y: capsule.offsetTop,
+    z: Number(capsule.style.zIndex || capsuleZ), w: capsule.offsetWidth
+  };
+  saveCapsuleLayout();
+}
+function startCapsuleDrag(event, capsule, header) {
+  if (event.target.closest("button")) return;
+  focusCapsule(capsule);
+  const startX = event.clientX - capsule.offsetLeft;
+  const startY = event.clientY - capsule.offsetTop;
+  try { header.setPointerCapture(event.pointerId); } catch (_) {}
+  const move = moveEvent => {
+    capsule.style.left = Math.max(dockInset(), moveEvent.clientX - startX) + "px";
+    capsule.style.top = Math.max(0, moveEvent.clientY - startY) + "px";
+  };
+  const up = () => {
+    header.removeEventListener("pointermove", move);
+    header.removeEventListener("pointerup", up);
+    persistCapsulePosition(capsule);
+  };
+  header.addEventListener("pointermove", move);
+  header.addEventListener("pointerup", up);
+}
+function moveCapsuleWithKeys(event, capsule) {
+  const step = event.shiftKey ? 64 : 16;
+  let dx = 0;
+  let dy = 0;
+  if (event.key === "ArrowLeft") dx = -step;
+  else if (event.key === "ArrowRight") dx = step;
+  else if (event.key === "ArrowUp") dy = -step;
+  else if (event.key === "ArrowDown") dy = step;
+  else return;
+  event.preventDefault();
+  focusCapsule(capsule);
+  capsule.style.left = Math.max(dockInset(), capsule.offsetLeft + dx) + "px";
+  capsule.style.top = Math.max(0, capsule.offsetTop + dy) + "px";
+  persistCapsulePosition(capsule);
+}
+function slotPoint(slot) {
+  const metrics = canvasMetrics();
+  const arm = AXIS_ARMS[slot && slot.arm] || AXIS_ARMS.ne;
+  const dist = Number.isFinite(slot && slot.dist) ? slot.dist : 190;
+  return { x: metrics.cx + arm.dx * dist, y: metrics.cy + arm.dy * dist };
+}
+function makeCapsule(panel, title, appId, slot) {
+  if (!panel || CAPSULES[panel.id]) return;
+  const capsule = document.createElement("section");
+  capsule.className = "capsule";
+  capsule.dataset.panel = panel.id;
+  if (slot) { capsule.dataset.slotArm = String(slot.arm); capsule.dataset.slotDist = String(slot.dist); }
+  if (appId) capsule.dataset.app = appId;
+  const header = document.createElement("div");
+  header.className = "capsule-header";
+  header.tabIndex = 0;
+  header.setAttribute("role", "button");
+  header.setAttribute("aria-label", title);
+  const titleEl = document.createElement("strong");
+  titleEl.textContent = title;
+  const minBtn = document.createElement("button");
+  minBtn.type = "button";
+  minBtn.appendChild(iconUse("#i-minus"));
+  minBtn.setAttribute("aria-label", t("收起容器"));
+  minBtn.addEventListener("click", event => {
+    event.stopPropagation();
+    capsule.dataset.minimized = "1";
+    syncCapsulesWithPanels();
+  });
+  header.append(titleEl, minBtn);
+  const body = document.createElement("div");
+  body.className = "capsule-body";
+  body.appendChild(panel);
+  capsule.append(header, body);
+  byId("capsule-layer").appendChild(capsule);
+  CAPSULES[panel.id] = capsule;
+  const index = Object.keys(CAPSULES).length - 1;
+  const saved = capsuleLayout[panel.id] || {};
+  capsule.dataset.autoPos = saved.x === undefined ? "1" : "";
+  const slotPos = slot ? slotPoint(slot) : null;
+  capsule.style.left = (saved.x !== undefined ? saved.x : (slotPos ? slotPos.x + 64 : 24 + index * 36)) + "px";
+  capsule.style.top = (saved.y !== undefined ? saved.y : (slotPos ? slotPos.y - 120 : 16 + index * 30)) + "px";
+  if (slotPos && appId) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = "axis-node";
+    node.dataset.app = appId;
+    node.dataset.panel = panel.id;
+    node.dataset.arm = slot.arm;
+    node.dataset.dist = String(slot.dist);
+    node.style.left = slotPos.x + "px";
+    node.style.top = slotPos.y + "px";
+    node.setAttribute("aria-label", title);
+    node.append(iconUse(APP_ICONS[appId] || "#i-app"), title);
+    node.addEventListener("click", () => {
+      if (panel.hidden) {
+        const railButton = [...byId("apps").querySelectorAll("button")].find(b => b.dataset.appId === appId);
+        if (railButton) railButton.click();
+      } else {
+        capsule.dataset.minimized = "";
+        syncCapsulesWithPanels();
+        focusCapsule(capsule);
+      }
+    });
+    byId("capsule-layer").appendChild(node);
+  }
+  if (saved.w) capsule.style.width = saved.w + "px";
+  if (saved.z) { capsule.style.zIndex = String(saved.z); capsuleZ = Math.max(capsuleZ, saved.z); }
+  capsule.hidden = panel.hidden;
+  CAPSULE_PREV_HIDDEN.set(panel.id, panel.hidden);
+  header.addEventListener("pointerdown", event => startCapsuleDrag(event, capsule, header));
+  header.addEventListener("keydown", event => moveCapsuleWithKeys(event, capsule));
+  capsule.addEventListener("pointerdown", () => focusCapsule(capsule));
+}
+function syncCapsulesWithPanels() {
+  for (const [panelId, capsule] of Object.entries(CAPSULES)) {
+    const panel = byId(panelId);
+    if (!panel) continue;
+    const panelHidden = panel.hidden;
+    if (CAPSULE_PREV_HIDDEN.get(panelId) && !panelHidden) {
+      capsule.dataset.minimized = "";
+      focusCapsule(capsule);
+    }
+    CAPSULE_PREV_HIDDEN.set(panelId, panelHidden);
+    capsule.hidden = panelHidden || capsule.dataset.minimized === "1";
+    if (!capsule.hidden) layoutCapsule(capsule);
+  }
+}
+function toggleCapsule(panelId) {
+  const capsule = CAPSULES[panelId];
+  if (!capsule) return;
+  capsule.dataset.minimized = capsule.hidden ? "" : "1";
+  syncCapsulesWithPanels();
+  const toggleButton = byId(panelId === "workspace-panel" ? "workspace-toggle" : panelId === "checkpoint-panel" ? "checkpoint-toggle" : "");
+  if (toggleButton) toggleButton.setAttribute("aria-pressed", capsule.hidden ? "false" : "true");
+  if (!capsule.hidden) focusCapsule(capsule);
+}
+function mirrorStartApps() {
+  const list = byId("start-apps");
+  if (!list) return;
+  list.replaceChildren();
+  const items = byId("apps") ? byId("apps").querySelectorAll("button") : [];
+  if (!items.length) {
+    const li = document.createElement("li");
+    li.textContent = t("尚無可用應用程式。");
+    list.append(li);
+    return;
+  }
+  for (const original of items) {
+    const li = document.createElement("li");
+    const clone = document.createElement("button");
+    clone.type = "button";
+    clone.textContent = original.textContent;
+    clone.addEventListener("click", () => { closeStartFolder(); original.click(); });
+    li.appendChild(clone);
+    list.append(li);
+  }
+}
+let focusRestoreTarget = null;
+function overlayFocusables(panel) {
+  return [...panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter(el => el.offsetParent !== null);
+}
+function trapOverlayTab(event, panel) {
+  if (event.key !== "Tab") return;
+  const items = overlayFocusables(panel);
+  if (!items.length) { event.preventDefault(); if (panel.tabIndex >= 0) panel.focus(); return; }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || !panel.contains(active))) {
+    event.preventDefault(); last.focus();
+  } else if (!event.shiftKey && (active === last || !panel.contains(active))) {
+    event.preventDefault(); first.focus();
+  }
+}
+function openOverlay(panel, focusEl) {
+  focusRestoreTarget = document.activeElement;
+  panel.hidden = false;
+  if (panel.tabIndex < 0) panel.tabIndex = -1;
+  if (panel.dataset.trapBound !== "1") {
+    panel.dataset.trapBound = "1";
+    panel.addEventListener("keydown", event => trapOverlayTab(event, panel));
+  }
+  if (focusEl) focusEl.focus();
+}
+function closeOverlay(panel, fallbackEl) {
+  panel.hidden = true;
+  const target = focusRestoreTarget && document.contains(focusRestoreTarget) ? focusRestoreTarget : fallbackEl;
+  focusRestoreTarget = null;
+  if (target) target.focus();
+}
+let pendingAttachments = [];
+function renderPendingAttachments() {
+  const list = byId("pending-attachments");
+  if (!list) return;
+  list.replaceChildren();
+  for (const attachment of pendingAttachments) {
+    const li = document.createElement("li");
+    li.className = "pending-chip" + (attachment.failed ? " is-failed" : "");
+    li.dataset.components = attachment.components.join("/");
+    const label = document.createElement("span");
+    if (attachment.kind === "folder") {
+      label.textContent = t("資料夾引用：") + attachment.name + t("（不展開）");
+    } else {
+      label.textContent = attachment.name + (attachment.size_bytes !== null && attachment.size_bytes !== undefined ? " · " + attachment.size_bytes + " bytes" : "") + " · " + attachment.components.join("/");
+    }
+    if (attachment.failed) {
+      const state = document.createElement("span");
+      state.className = "convo-system-text";
+      state.textContent = " · " + attachment.failed;
+      label.appendChild(state);
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "✕";
+    remove.setAttribute("aria-label", t("移除附件"));
+    remove.addEventListener("click", () => {
+      pendingAttachments = pendingAttachments.filter(item => item !== attachment);
+      renderPendingAttachments();
+    });
+    li.append(label, remove);
+    list.appendChild(li);
+  }
+}
+function addPendingAttachment(components, kind, name, sizeBytes) {
+  const parts = [...components];
+  if (pendingAttachments.some(item => item.kind === kind && item.components.join("/") === parts.join("/"))) return;
+  pendingAttachments.push({
+    components: parts,
+    kind: kind === "directory" || kind === "folder" ? "folder" : "file",
+    name: name || parts[parts.length - 1] || "",
+    size_bytes: sizeBytes === undefined ? null : sizeBytes,
+    failed: null
+  });
+  renderPendingAttachments();
+}
+function updateContextDock() {
+  const dock = byId("context-dock");
+  if (!dock) return;
+  const has = Array.isArray(selectedComponents) && selectedComponents.length > 0;
+  dock.hidden = !has;
+  if (has) byId("context-dock-label").textContent = t("目前選取：") + selectedComponents.join("/");
+}
+function setConversationDockOpen(open) {
+  byId("conversation-dock").hidden = !open;
+  byId("conversation-toggle").setAttribute("aria-pressed", open ? "true" : "false");
+  if (open) byId("conversation-input").focus();
+  layoutCanvasChildren();
+}
+function openConversationDock() {
+  setConversationDockOpen(true);
+}
+function loadStartFiles() {
+  const list = byId("start-files");
+  if (!list) return;
+  list.replaceChildren();
+  request("/api/workspace/list", "POST", { components: [] }).then(result => {
+    const entries = result.entries || [];
+    if (!entries.length) {
+      const li = document.createElement("li");
+      li.textContent = t("工作區目前沒有檔案。");
+      list.appendChild(li);
+      return;
+    }
+    for (const entry of entries) {
+      const li = document.createElement("li");
+      const isFolder = entry.kind === "directory";
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "folder-file-chip";
+      chip.disabled = entry.kind === "unsupported";
+      chip.draggable = entry.kind !== "unsupported";
+      chip.append(iconUse(isFolder ? "#i-folder" : entry.kind === "file" ? "#i-file" : "#i-alert"), " " + entry.name);
+      chip.addEventListener("dragstart", event => {
+        event.dataTransfer.setData("application/x-mainspace-file", JSON.stringify({
+          components: [entry.name], kind: entry.kind, name: entry.name, size_bytes: entry.size_bytes
+        }));
+        event.dataTransfer.setData("text/plain", entry.name);
+        event.dataTransfer.effectAllowed = "copy";
+      });
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.textContent = t("加入至對話");
+      addBtn.disabled = entry.kind === "unsupported";
+      addBtn.addEventListener("click", () => {
+        addPendingAttachment([entry.name], isFolder ? "folder" : "file", entry.name, entry.size_bytes);
+        openConversationDock();
+      });
+      li.append(chip, " ", addBtn);
+      list.appendChild(li);
+    }
+  }).catch(error => {
+    const li = document.createElement("li");
+    li.textContent = error.message;
+    list.appendChild(li);
+  });
+}
+async function loadTray() {
+  const list = byId("tray-status-list");
+  if (!list) return;
+  list.replaceChildren();
+  const addItem = text => {
+    const li = document.createElement("li");
+    li.textContent = text;
+    list.appendChild(li);
+  };
+  try {
+    const [status, providers, consents] = await Promise.all([
+      request("/api/status"), request("/api/providers"), request("/api/providers/consents")
+    ]);
+    addItem(t("Host 狀態：") + (status.host_state || "—"));
+    addItem(t("Runtime：") + (status.runtime_state || "—"));
+    const configured = (providers.providers || []).filter(item => item.credential_present).map(item => item.provider_id);
+    addItem(t("已設定憑證：") + (configured.length ? configured.join(", ") : t("無")));
+    addItem(t("目前有效同意：") + (consents.consents || []).filter(c => c.status === "active").length + t(" 筆"));
+  } catch (error) {
+    addItem(error.message);
+  }
+}
+function closeStartFolder() {
+  const folder = byId("start-folder");
+  if (folder && !folder.hidden) closeOverlay(folder, byId("start-open"));
+}
+function closeTray() {
+  closeOverlay(byId("system-tray"), byId("tray-open"));
+  byId("tray-open").setAttribute("aria-pressed", "false");
+}
+function appendConversation(kind, text) {
+  const list = byId("conversation-list");
+  const li = document.createElement("li");
+  li.className = "convo-entry convo-" + kind;
+  li.tabIndex = 0;
+  const body = document.createElement("span");
+  if (kind === "user") {
+    const who = document.createElement("strong");
+    who.className = "convo-name";
+    who.textContent = currentDisplayName || t("你");
+    li.append(who, " ");
+    body.textContent = text;
+  } else if (kind === "ai") {
+    li.append(iconUse("#i-sparkle"), " ");
+    body.textContent = text;
+  } else {
+    li.append(iconUse("#i-info"), " ");
+    body.className = "convo-system-text";
+    body.textContent = text;
+  }
+  const timeEl = document.createElement("span");
+  timeEl.className = "convo-time";
+  timeEl.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  li.append(body, timeEl);
+  list.appendChild(li);
+  byId("conversation-empty").hidden = true;
+  li.scrollIntoView({ block: "nearest" });
+  return body;
+}
+async function sendConversationMessage() {
+  const input = byId("conversation-input");
+  const text = input.value.trim();
+  if (!text && !pendingAttachments.length) return;
+  input.value = "";
+  appendConversation("user", text);
+  const fileAttachments = pendingAttachments.filter(item => item.kind === "file");
+  const folderAttachments = pendingAttachments.filter(item => item.kind === "folder");
+  if (folderAttachments.length) {
+    appendConversation("system", t("略過資料夾引用 ") + folderAttachments.length + t(" 個（不展開）。"));
+  }
+  const pending = appendConversation("ai", t("正在呼叫 Provider…"));
+  const sendButton = byId("conversation-send");
+  sendButton.disabled = true;
+  try {
+    const body = {
+      provider_id: byId("provider-id").value,
+      purpose: lastConsentPurpose || byId("consent-purpose").value.trim(),
+      prompt: text || t("（附件見下）")
+    };
+    if (lastConsentReceiptId) body.consent_receipt_id = lastConsentReceiptId;
+    if (fileAttachments.length) body.context_components = fileAttachments.map(item => item.components);
+    const result = await request("/api/providers/invoke", "POST", body);
+    pending.textContent = result.text;
+    lastProposalId = result.proposal_id || "";
+    const writeConfirm = byId("provider-write-confirm");
+    if (writeConfirm) writeConfirm.disabled = !lastProposalId;
+    if (fileAttachments.length) {
+      pendingAttachments = pendingAttachments.filter(item => !fileAttachments.includes(item));
+      renderPendingAttachments();
+    }
+  } catch (error) {
+    pending.textContent = error.message;
+    for (const item of fileAttachments) item.failed = error.message;
+    renderPendingAttachments();
+  } finally {
+    sendButton.disabled = false;
+  }
+}
+function wireSpatialChrome() {
+  byId("start-open").addEventListener("click", () => {
+    mirrorStartApps();
+    loadStartFiles();
+    openOverlay(byId("start-folder"), byId("start-close"));
+  });
+  byId("start-close").addEventListener("click", () => closeStartFolder());
+  byId("start-workspace").addEventListener("click", () => {
+    closeStartFolder();
+    toggleCapsule("workspace-panel");
+  });
+  byId("start-checkpoint").addEventListener("click", () => {
+    closeStartFolder();
+    toggleCapsule("checkpoint-panel");
+  });
+  byId("start-conversation").addEventListener("click", () => {
+    closeStartFolder();
+    setConversationDockOpen(true);
+  });
+  byId("workspace-toggle").addEventListener("click", () => toggleCapsule("workspace-panel"));
+  byId("checkpoint-toggle").addEventListener("click", () => toggleCapsule("checkpoint-panel"));
+  byId("conversation-toggle").addEventListener("click", () => {
+    setConversationDockOpen(byId("conversation-dock").hidden);
+  });
+  byId("conversation-close").addEventListener("click", () => {
+    byId("conversation-dock").hidden = true;
+    byId("conversation-toggle").setAttribute("aria-pressed", "false");
+    byId("conversation-toggle").focus();
+    layoutCanvasChildren();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (!byId("start-folder").hidden) { closeStartFolder(); return; }
+    if (!byId("settings-panel").hidden) { closeSettings(); return; }
+    if (!byId("system-tray").hidden) closeTray();
+  });
+  byId("conversation-send").addEventListener("click", sendConversationMessage);
+  byId("tray-open").addEventListener("click", () => {
+    const tray = byId("system-tray");
+    if (tray.hidden) {
+      openOverlay(tray, byId("tray-close"));
+      byId("tray-open").setAttribute("aria-pressed", "true");
+      loadTray();
+    } else {
+      closeTray();
+    }
+  });
+  byId("tray-close").addEventListener("click", closeTray);
+  byId("overview-toggle").addEventListener("click", () => {
+    for (const [panelId, capsule] of Object.entries(CAPSULES)) {
+      capsule.dataset.minimized = "";
+      const panel = byId(panelId);
+      if (!panel || panel.hidden) continue;
+      delete capsuleLayout[panelId];
+      const slot = capsule.dataset.slotArm !== undefined
+        ? { arm: capsule.dataset.slotArm, dist: Number(capsule.dataset.slotDist) } : null;
+      if (slot) {
+        const pos = slotPoint(slot);
+        capsule.style.left = (pos.x + 64) + "px";
+        capsule.style.top = (pos.y - 120) + "px";
+        persistCapsulePosition(capsule);
+      }
+    }
+    syncCapsulesWithPanels();
+    layoutCanvasChildren();
+    const first = byId("workspace-canvas");
+    if (first) first.focus();
+  });
+  byId("context-add-attachment").addEventListener("click", () => {
+    if (Array.isArray(selectedComponents) && selectedComponents.length) {
+      addPendingAttachment(
+        [...selectedComponents],
+        selectedKind === "directory" ? "folder" : "file",
+        selectedComponents[selectedComponents.length - 1],
+        selectedSize
+      );
+      openConversationDock();
+    }
+  });
+  byId("context-open-workspace").addEventListener("click", () => {
+    const capsule = CAPSULES["workspace-panel"];
+    if (capsule) { capsule.dataset.minimized = ""; syncCapsulesWithPanels(); focusCapsule(capsule); }
+  });
+  byId("context-delete").addEventListener("click", () => byId("delete").click());
+  const dockEl = byId("conversation-dock");
+  dockEl.addEventListener("dragover", event => {
+    const types = event.dataTransfer ? [...event.dataTransfer.types] : [];
+    if (!types.includes("application/x-mainspace-file")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    dockEl.classList.add("convo-drop-accept");
+  });
+  dockEl.addEventListener("dragleave", () => dockEl.classList.remove("convo-drop-accept"));
+  dockEl.addEventListener("drop", event => {
+    event.preventDefault();
+    dockEl.classList.remove("convo-drop-accept");
+    let payload = null;
+    try { payload = JSON.parse(event.dataTransfer.getData("application/x-mainspace-file")); } catch (_) {}
+    if (!payload || !Array.isArray(payload.components) || !payload.components.length) return;
+    addPendingAttachment(payload.components, payload.kind, payload.name || payload.components[payload.components.length - 1], payload.size_bytes);
+  });
+  dockEl.addEventListener("dragend", () => dockEl.classList.remove("convo-drop-accept"));
+  byId("conversation-input").addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendConversationMessage();
+    }
+  });
+}
+let axisOffsetX = 0;
+let axisOffsetY = 0;
+function buildAxisLines() {
+  const canvas = byId("workspace-canvas");
+  const svg = byId("axis-svg");
+  if (!canvas || !svg) return;
+  const metrics = canvasMetrics();
+  svg.setAttribute("viewBox", "0 0 " + metrics.width + " " + metrics.height);
+  const ns = "http://www.w3.org/2000/svg";
+  const defs = svg.querySelector("defs");
+  if (defs) defs.replaceChildren();
+  byId("axis-x-layer").replaceChildren();
+  byId("axis-y-layer").replaceChildren();
+  const themeStyle = getComputedStyle(document.documentElement);
+  const axisColor = {
+    x: themeStyle.getPropertyValue("--ms-primary").trim() || "#1d4ed8",
+    y: themeStyle.getPropertyValue("--ms-accent").trim() || "#fbbf24"
+  };
+  const drawArm = (groupId, key) => {
+    const arm = AXIS_ARMS[key];
+    const team = axisColor[arm.family];
+    const length = Math.hypot(metrics.width, metrics.height);
+    const endX = metrics.cx + arm.dx * length;
+    const endY = metrics.cy + arm.dy * length;
+    const gradientId = "axis-tail-" + key;
+    const gradient = document.createElementNS(ns, "linearGradient");
+    gradient.setAttribute("id", gradientId);
+    gradient.setAttribute("gradientUnits", "userSpaceOnUse");
+    gradient.setAttribute("x1", metrics.cx);
+    gradient.setAttribute("y1", metrics.cy);
+    gradient.setAttribute("x2", endX);
+    gradient.setAttribute("y2", endY);
+    for (const stop of [[0, 0.85], [0.6, 0.45], [1, 0]]) {
+      const el = document.createElementNS(ns, "stop");
+      el.setAttribute("offset", String(stop[0]));
+      el.setAttribute("stop-color", team);
+      el.setAttribute("stop-opacity", String(stop[1]));
+      gradient.appendChild(el);
+    }
+    if (defs) defs.appendChild(gradient);
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", metrics.cx);
+    line.setAttribute("y1", metrics.cy);
+    line.setAttribute("x2", endX);
+    line.setAttribute("y2", endY);
+    line.setAttribute("stroke", "url(#" + gradientId + ")");
+    line.setAttribute("stroke-width", "2");
+    line.setAttribute("stroke-linecap", "round");
+    byId(groupId).appendChild(line);
+  };
+  drawArm("axis-x-layer", "ne");
+  drawArm("axis-x-layer", "sw");
+  drawArm("axis-y-layer", "nw");
+  drawArm("axis-y-layer", "se");
+  const center = byId("axis-center");
+  if (center) {
+    center.replaceChildren();
+    const dot = document.createElementNS(ns, "circle");
+    dot.setAttribute("cx", metrics.cx);
+    dot.setAttribute("cy", metrics.cy);
+    dot.setAttribute("r", "4");
+    dot.setAttribute("fill", themeStyle.getPropertyValue("--ms-muted").trim() || "#9aabc2");
+    dot.setAttribute("opacity", "0.6");
+    center.appendChild(dot);
+  }
+  applyAxisTransforms();
+}
+function applyAxisTransforms() {
+  const xLayer = byId("axis-x-layer");
+  const yLayer = byId("axis-y-layer");
+  const layer = byId("capsule-layer");
+  if (xLayer) xLayer.style.transform = `translate(${axisOffsetX * 0.5}px, ${-axisOffsetX * 0.866}px)`;
+  if (yLayer) yLayer.style.transform = `translate(${-axisOffsetY * 0.5}px, ${-axisOffsetY * 0.866}px)`;
+  if (layer) layer.style.transform = `translate(${(axisOffsetX - axisOffsetY) * 0.5}px, ${-(axisOffsetX + axisOffsetY) * 0.866}px)`;
+}
+function axisDistance(px, py, family) {
+  const metrics = canvasMetrics();
+  const dx = px - metrics.cx;
+  const dy = py - metrics.cy;
+  return family === "x"
+    ? Math.abs(dx * -0.866 - dy * 0.5)
+    : Math.abs(dx * 0.866 - dy * 0.5);
+}
+function wireAxisWheel() {
+  const canvas = byId("workspace-canvas");
+  if (!canvas) return;
+  const svg = byId("axis-svg");
+  const setActiveAxis = family => {
+    if (svg && svg.dataset.activeAxis !== family) svg.dataset.activeAxis = family;
+  };
+  const classifyPointer = event => {
+    const rect = canvas.getBoundingClientRect();
+    const metrics = canvasMetrics();
+    const px = event.clientX - rect.left;
+    const py = event.clientY - rect.top;
+    if (Math.hypot(px - metrics.cx, py - metrics.cy) <= 90) return "";
+    const dx = axisDistance(px, py, "x");
+    const dy = axisDistance(px, py, "y");
+    if (Math.min(dx, dy) > 36) return "";
+    return dx <= dy ? "x" : "y";
+  };
+  canvas.addEventListener("pointermove", event => {
+    if (event.target.closest(".capsule, #conversation-dock, #start-folder, button, input, textarea, select")) {
+      setActiveAxis("");
+      return;
+    }
+    setActiveAxis(classifyPointer(event));
+  });
+  canvas.addEventListener("pointerleave", () => setActiveAxis(""));
+  canvas.addEventListener("wheel", event => {
+    if (event.target.closest(".capsule-body, #conversation-list, .start-folder-card, textarea")) return;
+    if (event.target.closest(".capsule, #conversation-dock, #start-folder, button, input, select")) {
+      event.preventDefault();
+      return;
+    }
+    const family = classifyPointer(event);
+    event.preventDefault();
+    if (!family) return;
+    const delta = Math.max(-120, Math.min(120, event.deltaY));
+    setActiveAxis(family);
+    if (family === "x") {
+      axisOffsetX = Math.max(-600, Math.min(600, axisOffsetX + delta));
+    } else {
+      axisOffsetY = Math.max(-600, Math.min(600, axisOffsetY + delta));
+    }
+    applyAxisTransforms();
+  }, { passive: false });
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => { buildAxisLines(); layoutCanvasChildren(); }).observe(canvas);
+  }
+}
+function initSpatialShell() {
+  const statusSection = byId("host-state") ? byId("host-state").closest("section") : null;
+  if (statusSection) byId("status-slot").appendChild(statusSection);
+  const appsList = byId("apps");
+  const appsSection = appsList ? appsList.closest("section") : null;
+  if (appsSection) byId("rail-apps-slot").appendChild(appsSection);
+  makeCapsule(byId("calculator-panel"), t("計算機"), "org.mainspace.engineering-calculator", { arm: "ne", dist: 190 });
+  makeCapsule(byId("text-editor-panel"), t("文字編輯器"), "org.mainspace.text-editor", { arm: "se", dist: 190 });
+  makeCapsule(byId("file-manager-panel"), t("檔案總管"), "org.mainspace.file-manager", { arm: "nw", dist: 190 });
+  makeCapsule(byId("workspace-panel"), t("工作區"), null, { arm: "sw", dist: 190 });
+  makeCapsule(byId("checkpoint-panel"), t("本機保存與恢復"), null, { arm: "se", dist: 340 });
+  for (const panelId of ["workspace-panel", "checkpoint-panel"]) {
+    if (CAPSULES[panelId]) CAPSULES[panelId].dataset.minimized = "1";
+  }
+  syncCapsulesWithPanels();
+  buildAxisLines();
+  wireAxisWheel();
+  const columns = document.querySelector(".columns");
+  if (columns && !columns.children.length) columns.remove();
+  wireSpatialChrome();
+}
+
 function showAuth(mode, message = "") {
   authMode = mode;
+  document.body.classList.remove("shell-active");
+  placeLangRow(false);
   byId("app-shell").hidden = true;
   byId("auth-panel").hidden = false;
   byId("register-form").hidden = mode !== "register";
@@ -308,15 +1602,22 @@ function showAuth(mode, message = "") {
   byId("recovery-new-password").value = "";
   byId("auth-title").textContent = mode === "register" ? "建立本機帳戶" : "登入 Mainspace";
   byId("auth-description").textContent = mode === "register"
-    ? "首次啟用：建立本機帳戶與 Personal AI 配對。"
-    : "輸入本機帳戶密碼以解鎖你的工作空間。";
+    ? t("首次啟用：建立本機帳戶與 Personal AI 配對。")
+    : t("輸入本機帳戶密碼以解鎖你的工作空間。");
   byId("auth-error").textContent = message;
 }
 async function loadBootstrap() {
   const data = await request("/api/bootstrap");
   bootstrapCsrfToken = data.bootstrap_csrf_token;
+  legacyDataAvailable = data.legacy_data_available === true;
   showAuth(data.account_initialized ? "login" : "register");
   return data;
+}
+function clearLegacyImportPreview() {
+  legacyPreviewId = null;
+  byId("legacy-import-summary").textContent = "";
+  byId("legacy-import-run").disabled = true;
+  byId("legacy-import-cancel").disabled = true;
 }
 function clearTransientRecoveryCode() {
   byId("recovery-code-display").textContent = "";
@@ -328,6 +1629,20 @@ function clearTransientRecoveryCode() {
 }
 function showLockedShell(message = "") {
   clearTransientRecoveryCode();
+  clearLegacyImportPreview();
+  lastConsentReceiptId = "";
+  lastProposalId = "";
+  pendingAttachments = [];
+  renderPendingAttachments();
+  selectedComponents = null;
+  updateContextDock();
+  byId("provider-write-path").value = "";
+  byId("provider-write-confirm").disabled = true;
+  byId("consent-purpose").value = "";
+  byId("consent-list").replaceChildren();
+  byId("provider-prompt").value = "";
+  byId("provider-context-path").value = "";
+  byId("provider-invoke-result").textContent = "";
   csrfToken = "";
   currentProfile = null;
   currentComponents = [];
@@ -341,30 +1656,42 @@ function showLockedShell(message = "") {
   byId("settings-panel").hidden = true;
   byId("auth-panel").hidden = false;
   byId("app-shell").hidden = true;
+  document.body.classList.remove("shell-active");
   byId("editor").value = "";
   byId("editor").disabled = true;
   byId("text-editor-content").value = "";
   byId("text-editor-content").disabled = true;
   byId("files").replaceChildren();
+  byId("conversation-list").replaceChildren();
+  byId("conversation-empty").hidden = false;
   byId("apps").replaceChildren();
   byId("auth-error").textContent = message;
-  loadBootstrap().catch(error => showAuth("login", "無法讀取本機登入狀態：" + error.message));
+  loadBootstrap().catch(error => showAuth("login", t("無法讀取本機登入狀態：") + error.message));
 }
 async function establishSession(loginData) {
   csrfToken = loginData.csrf_token;
   const session = await request("/api/session");
   csrfToken = session.csrf_token;
   currentProfile = session.profile;
-  byId("account-label").textContent = "已登入：" + session.profile.display_name;
+  currentDisplayName = session.profile.display_name;
+  byId("account-label").textContent = t("已登入：") + session.profile.display_name;
   byId("text-editor-content").disabled = false;
   byId("settings-account").textContent =
-    "Profile: " + session.profile.profile_id + " · Generation " +
-    session.profile.profile_generation + "\nPersonal AI Pair: " +
-    session.personal_pair.pair_id + " · Generation " + session.personal_pair.pair_generation;
+    t("已登入：") + session.profile.display_name + "\n" +
+    t("Profile 版本：") + session.profile.profile_generation + "\n" +
+    t("Personal AI 配對版本：") + session.personal_pair.pair_generation;
   byId("auth-panel").hidden = true;
   byId("app-shell").hidden = false;
   byId("settings-panel").hidden = true;
+  document.body.classList.add("shell-active");
+  placeLangRow(true);
   await refreshAll();
+  const dockOpen = window.matchMedia("(min-width: 761px)").matches;
+  byId("conversation-dock").hidden = !dockOpen;
+  byId("conversation-toggle").setAttribute("aria-pressed", dockOpen ? "true" : "false");
+  byId("conversation-empty").hidden = byId("conversation-list").children.length > 0;
+  buildAxisLines();
+  layoutCanvasChildren();
 }
 byId("register-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -372,24 +1699,24 @@ byId("register-form").addEventListener("submit", async event => {
   const passwordInput = byId("register-password");
   const password = passwordInput.value;
   passwordInput.value = "";
-  byId("auth-error").textContent = "正在建立本機帳戶…";
+  byId("auth-error").textContent = t("正在建立本機帳戶…");
   try {
     await request("/api/auth/register", "POST", {
       display_name: name, password, operation_id: crypto.randomUUID()
     });
     passwordInput.value = "";
     await loadBootstrap();
-    showAuth("login", "帳戶已建立。請使用剛設定的密碼登入。");
+    showAuth("login", t("帳戶已建立。請使用剛設定的密碼登入。"));
     byId("login-password").focus();
   } catch (error) {
-    showAuth("register", "註冊未完成：" + error.message);
+    showAuth("register", t("註冊未完成：") + error.message);
   }
 });
 byId("recovery-open").addEventListener("click", () => {
   byId("login-form").hidden = true;
   byId("recovery-reset-form").hidden = false;
-  byId("auth-title").textContent = "使用離線復原碼";
-  byId("auth-description").textContent = "復原成功後，請使用新密碼正常登入。";
+  byId("auth-title").textContent = t("使用離線復原碼");
+  byId("auth-description").textContent = t("復原成功後，請使用新密碼正常登入。");
   byId("auth-error").textContent = "";
 });
 byId("recovery-cancel").addEventListener("click", () => showAuth("login"));
@@ -401,22 +1728,22 @@ byId("recovery-reset-form").addEventListener("submit", async event => {
   const newPassword = passwordInput.value;
   codeInput.value = "";
   passwordInput.value = "";
-  byId("auth-error").textContent = "正在驗證復原碼並重設密碼…";
+  byId("auth-error").textContent = t("正在驗證復原碼並重設密碼…");
   try {
     await request("/api/auth/recovery/reset", "POST", {
       recovery_code: recoveryCode, new_password: newPassword
     });
     // The reset is committed once the POST succeeds. A later bootstrap refresh
     // failure must not misreport the one-time recovery code as unconsumed.
-    showAuth("login", "密碼已重設。請使用新密碼登入；復原碼已失效。");
+    showAuth("login", t("密碼已重設。請使用新密碼登入；復原碼已失效。"));
     try {
       await loadBootstrap();
-      showAuth("login", "密碼已重設。請使用新密碼登入；復原碼已失效。");
+      showAuth("login", t("密碼已重設。請使用新密碼登入；復原碼已失效。"));
     } catch (refreshError) {
-      showAuth("login", "密碼已重設，但無法刷新本機登入狀態。請重新整理頁面後使用新密碼登入。");
+      showAuth("login", t("密碼已重設，但無法刷新本機登入狀態。請重新整理頁面後使用新密碼登入。"));
     }
   } catch (error) {
-    showAuth("login", "無法完成復原：" + error.message);
+    showAuth("login", t("無法完成復原：") + error.message);
   } finally {
     codeInput.value = "";
     passwordInput.value = "";
@@ -427,39 +1754,112 @@ byId("login-form").addEventListener("submit", async event => {
   const passwordInput = byId("login-password");
   const password = passwordInput.value;
   passwordInput.value = "";
-  byId("auth-error").textContent = "正在驗證本機帳戶…";
+  byId("auth-error").textContent = t("正在驗證本機帳戶…");
   try {
     const result = await request("/api/auth/login", "POST", { password });
     passwordInput.value = "";
     await establishSession(result);
   } catch (error) {
     passwordInput.value = "";
-    showAuth("login", "登入失敗：" + error.message);
+    if (error.data && error.data.reason === "runtime_lock_held") {
+      showAuth("login", t("另一個 Mainspace 程序正在使用這個資料目錄。") + " " +
+        t("請關閉那個程序，再試一次。"));
+      return;
+    }
+    showAuth("login", t("登入失敗：") + error.message);
   }
 });
 byId("settings-open").addEventListener("click", async () => {
-  byId("settings-panel").hidden = false;
-  try { await Promise.all([loadProviderSettings(), loadRecoverySettings()]); }
-  catch (error) { byId("settings-message").textContent = "設定狀態讀取失敗：" + error.message; }
+  openOverlay(byId("settings-panel"), byId("settings-close"));
+  try { await Promise.all([loadProviderSettings(), loadConsents(), loadRecoverySettings(), loadLegacyImportSettings()]); }
+  catch (error) { byId("settings-message").textContent = t("設定狀態讀取失敗：") + error.message; }
 });
-byId("settings-close").addEventListener("click", () => {
+function closeSettings() {
   clearTransientRecoveryCode();
-  byId("settings-panel").hidden = true;
+  clearLegacyImportPreview();
+  lastConsentReceiptId = "";
+  lastProposalId = "";
+  pendingAttachments = [];
+  renderPendingAttachments();
+  selectedComponents = null;
+  updateContextDock();
+  byId("provider-write-path").value = "";
+  byId("provider-write-confirm").disabled = true;
+  lastConsentPurpose = "";
+  byId("consent-list").replaceChildren();
+  byId("provider-prompt").value = "";
+  byId("provider-context-path").value = "";
+  byId("provider-invoke-result").textContent = "";
+  closeOverlay(byId("settings-panel"), byId("settings-open"));
+}
+byId("settings-close").addEventListener("click", closeSettings);
+async function loadLegacyImportSettings() {
+  const data = await request("/api/bootstrap");
+  legacyDataAvailable = data.legacy_data_available === true;
+  clearLegacyImportPreview();
+  byId("legacy-import-preview").disabled = !legacyDataAvailable;
+  byId("legacy-import-status").textContent = legacyDataAvailable
+    ? t("偵測到舊工作區。匯入前請先預覽；匯入只複製一份到你的個人工作空間，原始資料保持不動。")
+    : t("未偵測到舊工作區，沒有可匯入的資料。");
+}
+byId("legacy-import-preview").addEventListener("click", async () => {
+  try {
+    const data = await request("/api/legacy-import/preview");
+    legacyPreviewId = data.preview_id;
+    byId("legacy-import-summary").textContent =
+      t("預覽完成：") + data.entry_count + t(" 個項目、") + data.total_bytes +
+      t(" 位元組（清單摘要 ") + data.manifest_sha256.slice(0, 12) + t("…）。尚未匯入，請確認後按「匯入舊工作區」。");
+    byId("legacy-import-run").disabled = false;
+    byId("legacy-import-cancel").disabled = false;
+    byId("settings-message").textContent = "";
+  } catch (error) {
+    clearLegacyImportPreview();
+    byId("settings-message").textContent = t("舊工作區預覽失敗：") + error.message;
+  }
+});
+byId("legacy-import-run").addEventListener("click", async () => {
+  if (!legacyPreviewId) return;
+  const previewId = legacyPreviewId;
+  try {
+    const result = await request("/api/legacy-import", "POST", { preview_id: previewId });
+    clearLegacyImportPreview();
+    byId("legacy-import-summary").textContent =
+      t("匯入完成：") + result.entry_count + t(" 個項目，已複製到個人工作空間的 ") +
+      result.destination_relative_path + t("。原始舊工作區保持不動。");
+    byId("settings-message").textContent = "";
+    await refreshAll();
+  } catch (error) {
+    // Keep the preview id so an uncertain/outcome-unknown import can be
+    // retried to reconcile against the published manifest.
+    byId("settings-message").textContent = t("舊工作區匯入未完成：") + error.message +
+      t("（可再次按「匯入舊工作區」以同一預覽重試對帳，不會重複複製）。");
+  }
+});
+byId("legacy-import-cancel").addEventListener("click", async () => {
+  if (!legacyPreviewId) return;
+  try {
+    await request("/api/legacy-import/cancel", "POST", { preview_id: legacyPreviewId });
+    clearLegacyImportPreview();
+    byId("legacy-import-status").textContent = t("已取消預覽，尚未匯入任何資料。");
+    byId("settings-message").textContent = "";
+  } catch (error) {
+    byId("settings-message").textContent = t("取消預覽未完成：") + error.message;
+  }
 });
 byId("logout").addEventListener("click", async () => {
-  if (!confirm("登出並鎖定本機工作空間？")) return;
+  if (!confirm(t("登出並鎖定本機工作空間？"))) return;
   try {
     await request("/api/auth/logout", "POST", {});
-    showLockedShell("已登出。私人工作空間目前已鎖定。");
+    showLockedShell(t("已登出。私人工作空間目前已鎖定。"));
   } catch (error) {
-    showMessage("登出未完成：" + error.message);
+    showMessage(t("登出未完成：") + error.message);
   }
 });
 async function loadRecoverySettings() {
   const result = await request("/api/auth/recovery/status");
   byId("recovery-status").textContent = result.enabled
-    ? "離線復原已啟用（第 " + result.generation + " 代）。輪替會使目前復原碼失效。"
-    : "尚未設定離線復原碼。請先重新輸入目前密碼。";
+    ? t("離線復原已啟用（第 ") + result.generation + t(" 代）。輪替會使目前復原碼失效。")
+    : t("尚未設定離線復原碼。請先重新輸入目前密碼。");
   byId("recovery-code-display").hidden = true;
   byId("recovery-code-display").textContent = "";
   byId("recovery-code-ack").hidden = true;
@@ -468,17 +1868,17 @@ byId("recovery-enroll").addEventListener("click", async () => {
   const input = byId("recovery-current-password");
   const password = input.value;
   input.value = "";
-  if (!password) { byId("settings-message").textContent = "請輸入目前密碼以重新驗證。"; return; }
-  if (!confirm("建立新復原碼會使舊復原碼立即失效。請確認你能立即離線保存新碼。")) return;
+  if (!password) { byId("settings-message").textContent = t("請輸入目前密碼以重新驗證。"); return; }
+  if (!confirm(t("建立新復原碼會使舊復原碼立即失效。請確認你能立即離線保存新碼。"))) return;
   try {
     const result = await request("/api/auth/recovery/enroll", "POST", { current_password: password });
     byId("recovery-code-display").textContent = result.recovery_code;
     byId("recovery-code-display").hidden = false;
     byId("recovery-code-ack").hidden = false;
-    byId("recovery-status").textContent = "新復原碼只顯示這一次；保存後請立即隱藏。";
-    byId("settings-message").textContent = "復原碼已建立。不要截圖上傳或存入 Mainspace 工作空間。";
+    byId("recovery-status").textContent = t("新復原碼只顯示這一次；保存後請立即隱藏。");
+    byId("settings-message").textContent = t("復原碼已建立。不要截圖上傳或存入 Mainspace 工作空間。");
   } catch (error) {
-    byId("settings-message").textContent = "無法建立復原碼：" + error.message;
+    byId("settings-message").textContent = t("無法建立復原碼：") + error.message;
     try { await loadRecoverySettings(); } catch (_) {}
   } finally {
     input.value = "";
@@ -489,22 +1889,26 @@ byId("recovery-code-ack").addEventListener("click", () => {
   byId("recovery-code-display").hidden = true;
   byId("recovery-code-ack").hidden = true;
   loadRecoverySettings().catch(error => {
-    byId("recovery-status").textContent = "狀態讀取失敗：" + error.message;
+    byId("recovery-status").textContent = t("狀態讀取失敗：") + error.message;
   });
 });
 
+function describeVaultReason(reason) {
+  if (reason === "os_vault_backend_unavailable") return t("這台電腦沒有可用的 Secret Service 憑證庫。");
+  return t("找不到可用的憑證庫元件。");
+}
 async function loadProviderSettings() {
   const result = await request("/api/providers");
   const vault = result.secret_store || {};
-  // D6.3 live platform acceptance is deliberately deferred. Backend import alone
-  // is not proof of a working credential round-trip, so keep writes disabled.
-  const liveVaultAccepted = false;
-  const available = vault.backend_available === true && liveVaultAccepted;
+  // D6.3 live round-trip is verified for the freedesktop Secret Service
+  // backend (Linux). Other platforms remain disabled until equally verified;
+  // backend import alone is not proof of a working round-trip.
+  const available = vault.backend_available === true && vault.live_roundtrip_verified === true;
   byId("provider-vault-status").textContent = available
-    ? "OS 憑證庫已通過平台驗收：" + (vault.backend || "已載入")
-    : "Provider API Key 暫不可保存：D6.3 的 OS Vault 實際寫入／讀回／刪除尚未驗收。" +
-      (vault.backend_available === true ? " Backend 已載入，但這不代表 round-trip 成功。" :
-       (vault.reason ? " 原因：" + vault.reason : ""));
+    ? t("OS 憑證庫已通過 live round-trip 驗證：") + (vault.backend || t("已載入"))
+    : t("Provider API Key 暫不可保存：此平台的 OS Vault 尚未通過 live round-trip 驗證。") +
+      (vault.backend_available === true ? t(" Backend 已載入，但這不代表 round-trip 成功。") :
+       (vault.reason ? " " + describeVaultReason(vault.reason) : ""));
   byId("provider-key").disabled = !available;
   byId("provider-save").disabled = !available;
   const list = byId("provider-status");
@@ -512,7 +1916,7 @@ async function loadProviderSettings() {
   for (const item of result.providers || []) {
     const li = document.createElement("li");
     li.textContent = item.display_name + "：" +
-      (item.credential_present ? "已設定（第 " + item.credential_generation + " 代；不顯示密鑰）" : "未設定");
+      (item.credential_present ? t("已設定（第 ") + item.credential_generation + t(" 代；不顯示密鑰）") : t("未設定"));
     list.append(li);
   }
   const selected = (result.providers || []).find(item => item.provider_id === byId("provider-id").value);
@@ -526,26 +1930,145 @@ byId("provider-save").addEventListener("click", async () => {
   const input = byId("provider-key");
   const apiKey = input.value;
   input.value = "";
-  if (!apiKey) { byId("settings-message").textContent = "請先輸入 API Key。"; return; }
+  if (!apiKey) { byId("settings-message").textContent = t("請先輸入 API Key。"); return; }
   try {
     await request("/api/providers/credential", "POST", {
       provider_id: byId("provider-id").value, api_key: apiKey
     });
-    byId("settings-message").textContent = "憑證保存請求成功；不會自動呼叫 Provider。";
+    byId("settings-message").textContent = t("憑證保存請求成功；不會自動呼叫 Provider。");
     await loadProviderSettings();
   } catch (error) {
-    byId("settings-message").textContent = "憑證未保存：" + error.message + "。輸入欄已清空。";
+    byId("settings-message").textContent = t("憑證未保存：") + error.message + t("。輸入欄已清空。");
     try { await loadProviderSettings(); } catch (_) {}
   }
 });
 byId("provider-delete").addEventListener("click", async () => {
   const provider = byId("provider-id").value;
-  if (!confirm("確定刪除 " + provider + " 的本機 API Key？")) return;
+  if (!confirm(t("確定刪除 ") + provider + t(" 的本機 API Key？"))) return;
   try {
     await request("/api/providers/credential/delete", "POST", { provider_id: provider });
-    byId("settings-message").textContent = "刪除請求已完成。";
+    byId("settings-message").textContent = t("刪除請求已完成。");
     await loadProviderSettings();
-  } catch (error) { byId("settings-message").textContent = "刪除未完成：" + error.message; }
+  } catch (error) { byId("settings-message").textContent = t("刪除未完成：") + error.message; }
+});
+
+async function loadConsents() {
+  const result = await request("/api/providers/consents");
+  const summary = byId("consent-summary");
+  if (summary) {
+    const active = (result.consents || []).filter(c => c.status === "active").length;
+    summary.textContent = t("目前有效同意：") + active + t(" 筆（已撤銷與到期不計入）。");
+  }
+  const list = byId("consent-list");
+  list.replaceChildren();
+  const consents = result.consents || [];
+  if (!consents.length) {
+    const li = document.createElement("li");
+    li.textContent = t("尚無同意紀錄。");
+    list.append(li);
+    return;
+  }
+  for (const consent of consents) {
+    const li = document.createElement("li");
+    li.textContent = consent.provider_id + " · " + consent.purpose + " · " +
+      consent.data_scopes.join(", ") + " · " + consent.status;
+    if (consent.status === "active") {
+      const useButton = document.createElement("button");
+      useButton.textContent = t("選用");
+      useButton.addEventListener("click", () => {
+        lastConsentReceiptId = consent.receipt_id;
+        byId("settings-message").textContent = t("已選用同意紀錄：") + consent.receipt_id;
+      });
+      li.append(" ");
+      li.append(useButton);
+      const revokeButton = document.createElement("button");
+      revokeButton.textContent = t("撤銷");
+      revokeButton.addEventListener("click", async () => {
+        try {
+          await request("/api/providers/consents/revoke", "POST", { receipt_id: consent.receipt_id });
+          if (lastConsentReceiptId === consent.receipt_id) lastConsentReceiptId = "";
+          byId("settings-message").textContent = t("同意已撤銷。");
+          await loadConsents();
+        } catch (error) {
+          byId("settings-message").textContent = t("撤銷未完成：") + error.message;
+        }
+      });
+      li.append(" ");
+      li.append(revokeButton);
+    }
+    list.append(li);
+  }
+}
+byId("consent-grant").addEventListener("click", async () => {
+  const scopes = [];
+  if (byId("consent-scope-read").checked) scopes.push("workspace.read");
+  if (byId("consent-scope-write").checked) scopes.push("workspace.write");
+  try {
+    const result = await request("/api/providers/consents", "POST", {
+      provider_id: byId("provider-id").value,
+      purpose: byId("consent-purpose").value.trim(),
+      data_scopes: scopes,
+      expires_in_seconds: Number(byId("consent-duration").value)
+    });
+    lastConsentReceiptId = result.consent.receipt_id;
+    lastConsentPurpose = result.consent.purpose;
+    byId("settings-message").textContent = t("同意已建立（尚未傳送任何資料）。");
+    await loadConsents();
+  } catch (error) {
+    byId("settings-message").textContent = t("建立同意失敗：") + error.message;
+  }
+});
+byId("provider-invoke").addEventListener("click", async () => {
+  lastProposalId = "";
+  byId("provider-write-confirm").disabled = true;
+  const promptInput = byId("provider-prompt");
+  const prompt = promptInput.value;
+  promptInput.value = "";
+  if (!prompt.trim()) { byId("settings-message").textContent = t("請先輸入提示。"); return; }
+  const contextPath = byId("provider-context-path").value.trim();
+  const body = {
+    provider_id: byId("provider-id").value,
+    purpose: byId("consent-purpose").value.trim(),
+    prompt: prompt
+  };
+  if (contextPath) body.context_components = [contextPath.split("/").filter(Boolean)];
+  if (lastConsentReceiptId) body.consent_receipt_id = lastConsentReceiptId;
+  try {
+    const result = await request("/api/providers/invoke", "POST", body);
+    byId("provider-invoke-result").textContent =
+      result.text + "\n—\nmodel: " + result.model +
+      " · consent: " + result.consent_receipt_id;
+    lastProposalId = result.proposal_id || "";
+    byId("provider-write-confirm").disabled = !lastProposalId;
+    byId("settings-message").textContent = lastProposalId
+      ? t("Provider 呼叫已完成；提案可確認寫入（10 分鐘內有效）。")
+      : t("Provider 呼叫已完成。");
+  } catch (error) {
+    byId("settings-message").textContent = t("Provider 呼叫未完成：") + error.message;
+  }
+});
+
+byId("consent-goto-provider").addEventListener("click", () => {
+  byId("consent-purpose").scrollIntoView({ block: "center" });
+  byId("consent-purpose").focus();
+});
+byId("provider-write-confirm").addEventListener("click", async () => {
+  if (!lastProposalId) return;
+  const rawPath = byId("provider-write-path").value.trim();
+  if (!rawPath) { byId("settings-message").textContent = t("請先輸入提案寫入路徑。"); return; }
+  const components = rawPath.split("/").filter(Boolean);
+  try {
+    const result = await request("/api/providers/write-proposal", "POST", {
+      proposal_id: lastProposalId, path_components: components
+    });
+    lastProposalId = "";
+    byId("provider-write-confirm").disabled = true;
+    byId("settings-message").textContent =
+      t("提案已寫入：") + result.destination_relative_path + "（" + result.bytes_written + t(" 位元組）。");
+    await refreshAll();
+  } catch (error) {
+    byId("settings-message").textContent = t("提案寫入未完成：") + error.message;
+  }
 });
 
 function renderEntries(entries) {
@@ -556,14 +2079,17 @@ function renderEntries(entries) {
     const row = document.createElement("div");
     row.className = "file";
     const button = document.createElement("button");
-    const marker = entry.kind === "directory" ? "📁" : entry.kind === "file" ? "📄" : "⚠";
-    button.textContent = marker + " " + entry.name;
+    const entryIcon = entry.kind === "directory" ? "#i-folder" : entry.kind === "file" ? "#i-file" : "#i-alert";
+    button.append(iconUse(entryIcon), " " + entry.name);
     button.disabled = entry.kind === "unsupported";
     button.addEventListener("click", async () => {
       const next = [...currentComponents, entry.name];
       if (entry.kind === "directory") {
         currentComponents = next;
         selectedComponents = null;
+        selectedKind = "file";
+        selectedSize = null;
+        updateContextDock();
         byId("editor").value = "";
         byId("editor").disabled = true;
         byId("save").disabled = true;
@@ -571,6 +2097,9 @@ function renderEntries(entries) {
         await loadWorkspace();
       } else if (entry.kind === "file") {
         selectedComponents = next;
+        selectedKind = entry.kind;
+        selectedSize = entry.size_bytes;
+        updateContextDock();
         try {
           const result = await request("/api/workspace/read", "POST", { components: next });
           const binary = atob(result.data_base64);
@@ -579,22 +2108,22 @@ function renderEntries(entries) {
           byId("editor").disabled = false;
           byId("save").disabled = false;
           byId("delete").disabled = false;
-          showMessage("已開啟 " + entry.name);
+          showMessage(t("已開啟 ") + entry.name);
         } catch (error) {
           byId("editor").value = "";
           byId("editor").disabled = true;
           byId("save").disabled = true;
           byId("delete").disabled = false;
-          showMessage("無法以 UTF-8 文字開啟：" + error.message);
+          showMessage(t("無法以 UTF-8 文字開啟：") + error.message);
         }
       }
     });
     row.append(button);
     if (entry.kind !== "unsupported") {
       const renameButton = document.createElement("button");
-      renameButton.textContent = "重新命名";
+      renameButton.textContent = t("重新命名");
       renameButton.addEventListener("click", async () => {
-        const name = prompt("輸入新名稱", entry.name);
+        const name = prompt(t("輸入新名稱"), entry.name);
         if (!name || name === entry.name) return;
         try {
           await request("/api/workspace/rename", "POST", {
@@ -605,15 +2134,15 @@ function renderEntries(entries) {
             selectedComponents = [...currentComponents, name];
           }
           await loadWorkspace();
-          showMessage("已重新命名。");
+          showMessage(t("已重新命名。"));
         } catch (error) { showMessage(error.message); }
       });
       row.append(renameButton);
       const deleteButton = document.createElement("button");
-      deleteButton.textContent = "刪除";
+      deleteButton.textContent = t("刪除");
       deleteButton.className = "danger";
       deleteButton.addEventListener("click", async () => {
-        if (!confirm("確定刪除 " + entry.name + "？資料夾只允許空資料夾刪除。")) return;
+        if (!confirm(t("確定刪除 ") + entry.name + "？資料夾只允許空資料夾刪除。")) return;
         try {
           await request("/api/workspace/delete", "POST", {
             components: [...currentComponents, entry.name]
@@ -626,7 +2155,7 @@ function renderEntries(entries) {
             byId("delete").disabled = true;
           }
           await loadWorkspace();
-          showMessage("已刪除。");
+          showMessage(t("已刪除。"));
         } catch (error) { showMessage(error.message); }
       });
       row.append(deleteButton);
@@ -640,7 +2169,7 @@ function renderEntries(entries) {
   }
   if (!entries.length) {
     const li = document.createElement("li");
-    li.textContent = "此資料夾目前是空的。";
+    li.textContent = t("此資料夾目前是空的。");
     list.append(li);
   }
 }
@@ -655,14 +2184,15 @@ async function loadApps() {
   list.replaceChildren();
   if (!result.applications.length) {
     const li = document.createElement("li");
-    li.textContent = "內建應用程式目錄尚未完成註冊；此階段先驗證本機 Host 與工作資料空間。";
+    li.textContent = t("內建應用程式目錄尚未完成註冊；此階段先驗證本機 Host 與工作資料空間。");
     list.append(li);
     return;
   }
   for (const app of result.applications) {
     const li = document.createElement("li");
     const button = document.createElement("button");
-    button.textContent = app.title_key + " (" + app.version + ")";
+    button.dataset.appId = app.application_id;
+    button.append(iconUse(APP_ICONS[app.application_id] || "#i-app"), " " + t(APP_TITLES[app.application_id] || app.title_key));
     button.addEventListener("click", async () => {
       try {
         const activeByApp = {
@@ -671,13 +2201,24 @@ async function loadApps() {
           "org.mainspace.file-manager": activeFileManagerInstance
         };
         if (activeByApp[app.application_id]) {
-          showMessage("此應用程式已在執行中。");
+          showMessage(t("此應用程式已在執行中。"));
+          const panelByApp = {
+            "org.mainspace.engineering-calculator": "calculator-panel",
+            "org.mainspace.text-editor": "text-editor-panel",
+            "org.mainspace.file-manager": "file-manager-panel"
+          };
+          const capsule = CAPSULES[panelByApp[app.application_id]];
+          if (capsule) {
+            capsule.dataset.minimized = "";
+            syncCapsulesWithPanels();
+            focusCapsule(capsule);
+          }
           return;
         }
         const started = await request("/api/apps/start", "POST", {
           application_id: app.application_id, version: app.version
         });
-        showMessage("已啟動應用程式：" + started.instance_id);
+        showMessage(t("已啟動：") + t(APP_TITLES[app.application_id] || app.title_key));
         if (app.application_id === "org.mainspace.engineering-calculator") {
           activeCalculatorInstance = started.instance_id;
           byId("calculator-panel").hidden = false;
@@ -706,19 +2247,19 @@ async function loadStatus() {
   if (checkpoint) {
     const last = checkpoint.last_success_at_unix_ns
       ? new Date(checkpoint.last_success_at_unix_ns / 1000000).toLocaleString()
-      : "尚無成功紀錄";
+      : t("尚無成功紀錄");
     byId("checkpoint-status").textContent =
       "Generation " + checkpoint.generation + " · " +
-      (checkpoint.enabled ? "自動保存已啟用" : "自動保存已停用") + " · " +
-      checkpoint.interval_minutes + " 分鐘 · 最近成功：" + last + " · " +
-      "狀態：" + checkpoint.recovery_status +
-      (checkpoint.dirty ? " · 資料待建立新 Checkpoint" : "") +
-      (checkpoint.pending ? " · 發布待完成" : "") +
-      (checkpoint.last_error ? " · 錯誤：" + checkpoint.last_error : "");
+      (checkpoint.enabled ? t("自動保存已啟用") : t("自動保存已停用")) + " · " +
+      checkpoint.interval_minutes + t(" 分鐘 · 最近成功：") + last + " · " +
+      t("狀態：") + checkpoint.recovery_status +
+      (checkpoint.dirty ? t(" · 資料待建立新 Checkpoint") : "") +
+      (checkpoint.pending ? t(" · 發布待完成") : "") +
+      (checkpoint.last_error ? t(" · 錯誤：") + checkpoint.last_error : "");
     byId("checkpoint-enabled").checked = checkpoint.enabled;
     byId("checkpoint-interval").value = String(checkpoint.interval_minutes);
   } else {
-    byId("checkpoint-status").textContent = "Checkpoint 服務不可用。";
+    byId("checkpoint-status").textContent = t("Checkpoint 服務不可用。");
   }
   const instances = (data.application_runtime && data.application_runtime.instances) || [];
   const calculator = instances.find(item =>
@@ -735,21 +2276,22 @@ async function loadStatus() {
     String(item.state).toLowerCase() === "running");
   activeFileManagerInstance = manager ? manager.instance_id : null;
   byId("file-manager-panel").hidden = !activeFileManagerInstance;
+  syncCapsulesWithPanels();
 }
 async function refreshAll() {
   try {
     await Promise.all([loadStatus(), loadApps(), loadWorkspace()]);
-    showMessage("本機 Mainspace Host 已就緒。");
-  } catch (error) { showMessage("載入失敗：" + error.message); }
+    showMessage(t("本機 Mainspace Host 已就緒。"));
+  } catch (error) { showMessage(t("載入失敗：") + error.message); }
 }
 byId("checkpoint-save").addEventListener("click", async () => {
   try {
     const result = await request("/api/checkpoint/save", "POST", {});
     const checkpoint = result.checkpoint;
-    if (!result.ok) throw new Error(checkpoint.last_error || "Checkpoint 發布失敗");
-    showMessage("Checkpoint generation " + checkpoint.generation + " 已發布並讀回驗證。");
+    if (!result.ok) throw new Error(checkpoint.last_error || t("Checkpoint 發布失敗"));
+    showMessage("Checkpoint generation " + checkpoint.generation + t(" 已發布並讀回驗證。"));
     await loadStatus();
-  } catch (error) { showMessage("Checkpoint 失敗：" + error.message); }
+  } catch (error) { showMessage(t("Checkpoint 失敗：") + error.message); }
 });
 byId("checkpoint-configure").addEventListener("click", async () => {
   try {
@@ -757,12 +2299,12 @@ byId("checkpoint-configure").addEventListener("click", async () => {
       enabled: byId("checkpoint-enabled").checked,
       interval_minutes: Number(byId("checkpoint-interval").value)
     });
-    showMessage("自動保存設定已更新。");
+    showMessage(t("自動保存設定已更新。"));
     byId("checkpoint-status").textContent =
       "Generation " + result.checkpoint.generation + " · " +
       (result.checkpoint.enabled ? "啟用" : "停用") + " · " +
       result.checkpoint.interval_minutes + " 分鐘";
-  } catch (error) { showMessage("設定失敗：" + error.message); }
+  } catch (error) { showMessage(t("設定失敗：") + error.message); }
 });
 byId("refresh").addEventListener("click", refreshAll);
 byId("up").addEventListener("click", async () => {
@@ -775,25 +2317,25 @@ byId("up").addEventListener("click", async () => {
   await loadWorkspace();
 });
 byId("new-file").addEventListener("click", async () => {
-  const name = prompt("新文字檔名稱");
+  const name = prompt(t("新文字檔名稱"));
   if (!name) return;
   try {
     await request("/api/workspace/create-file", "POST", {
       components: [...currentComponents, name]
     });
     await loadWorkspace();
-    showMessage("已建立檔案。");
+    showMessage(t("已建立檔案。"));
   } catch (error) { showMessage(error.message); }
 });
 byId("new-dir").addEventListener("click", async () => {
-  const name = prompt("新資料夾名稱");
+  const name = prompt(t("新資料夾名稱"));
   if (!name) return;
   try {
     await request("/api/workspace/create-directory", "POST", {
       components: [...currentComponents, name]
     });
     await loadWorkspace();
-    showMessage("已建立資料夾。");
+    showMessage(t("已建立資料夾。"));
   } catch (error) { showMessage(error.message); }
 });
 byId("save").addEventListener("click", async () => {
@@ -808,13 +2350,13 @@ byId("save").addEventListener("click", async () => {
       components: selectedComponents,
       data_base64: btoa(binary)
     });
-    showMessage("文件已保存至本機 Demo workspace。");
+    showMessage(t("文件已保存至本機 Demo workspace。"));
     await loadWorkspace();
   } catch (error) { showMessage(error.message); }
 });
 byId("delete").addEventListener("click", async () => {
   if (!selectedComponents) return;
-  if (!confirm("確定刪除選取文件？資料夾只允許空資料夾刪除。")) return;
+  if (!confirm(t("確定刪除選取文件？資料夾只允許空資料夾刪除。"))) return;
   try {
     await request("/api/workspace/delete", "POST", { components: selectedComponents });
     selectedComponents = null;
@@ -823,7 +2365,7 @@ byId("delete").addEventListener("click", async () => {
     byId("save").disabled = true;
     byId("delete").disabled = true;
     await loadWorkspace();
-    showMessage("已刪除。");
+    showMessage(t("已刪除。"));
   } catch (error) { showMessage(error.message); }
 });
 function appPath(id) {
@@ -831,7 +2373,7 @@ function appPath(id) {
   if (!value) return [];
   const parts = value.split("/");
   if (parts.some(part => !part || part === "." || part === "..")) {
-    throw new Error("路徑必須是安全的相對路徑。");
+    throw new Error(t("路徑必須是安全的相對路徑。"));
   }
   return parts;
 }
@@ -853,7 +2395,7 @@ async function saveTextEditorBuffer() {
   if (!activeTextEditorInstance || !textEditorDirty || textEditorSaveInFlight) return false;
   const path = appPath("text-editor-path");
   if (!path.length) {
-    byId("text-editor-result").textContent = "請先指定文件路徑。";
+    byId("text-editor-result").textContent = t("請先指定文件路徑。");
     return false;
   }
   const snapshot = byId("text-editor-content").value;
@@ -862,13 +2404,13 @@ async function saveTextEditorBuffer() {
     const result = await invokeTextEditor("document.save", { components: path, text: snapshot });
     if (byId("text-editor-content").value === snapshot) {
       textEditorDirty = false;
-      byId("text-editor-result").textContent = "已自動保存 " + result.size_bytes + " bytes";
+      byId("text-editor-result").textContent = t("已自動保存 ") + result.size_bytes + " bytes";
     }
     await loadWorkspace();
     await loadStatus();
     return true;
   } catch (error) {
-    byId("text-editor-result").textContent = "自動保存失敗：" + error.message;
+    byId("text-editor-result").textContent = t("自動保存失敗：") + error.message;
     return false;
   } finally {
     textEditorSaveInFlight = false;
@@ -880,7 +2422,7 @@ async function saveTextEditorBuffer() {
 }
 function scheduleTextEditorSave() {
   textEditorDirty = true;
-  byId("text-editor-result").textContent = "有尚未保存的變更…";
+  byId("text-editor-result").textContent = t("有尚未保存的變更…");
   clearTimeout(textEditorSaveTimer);
   textEditorSaveTimer = setTimeout(saveTextEditorBuffer, 1200);
 }
@@ -891,7 +2433,7 @@ byId("text-editor-new").addEventListener("click", async () => {
     const result = await invokeTextEditor("document.new", { components: appPath("text-editor-path") });
     byId("text-editor-content").value = "";
     textEditorDirty = false;
-    byId("text-editor-result").textContent = "已建立空白文件：" + result.name;
+    byId("text-editor-result").textContent = t("已建立空白文件：") + result.name;
     await loadStatus();
   } catch (error) { showMessage(error.message); }
 });
@@ -909,7 +2451,7 @@ byId("text-editor-save").addEventListener("click", async () => {
     if (!textEditorDirty) textEditorDirty = true;
     clearTimeout(textEditorSaveTimer);
     const saved = await saveTextEditorBuffer();
-    if (saved) showMessage("Text Editor 已保存文件並更新 Checkpoint。");
+    if (saved) showMessage(t("Text Editor 已保存文件並更新 Checkpoint。"));
   } catch (error) { showMessage(error.message); }
 });
 byId("text-editor-count").addEventListener("click", async () => {
@@ -924,7 +2466,7 @@ byId("text-editor-stop").addEventListener("click", async () => {
     if (textEditorDirty && !(await saveTextEditorBuffer())) return;
     await request("/api/apps/stop", "POST", { instance_id: activeTextEditorInstance });
     activeTextEditorInstance = null; byId("text-editor-panel").hidden = true;
-    await loadStatus(); showMessage("Text Editor 已停止。");
+    await loadStatus(); showMessage(t("Text Editor 已停止。"));
   } catch (error) { showMessage(error.message); }
 });
 window.addEventListener("beforeunload", event => {
@@ -940,7 +2482,7 @@ byId("file-manager-list").addEventListener("click", async () => {
   } catch (error) { showMessage(error.message); }
 });
 byId("file-manager-new-file").addEventListener("click", async () => {
-  const name = prompt("新檔案名稱"); if (!name) return;
+  const name = prompt(t("新檔案名稱")); if (!name) return;
   try {
     const components = appPath("file-manager-path"); components.push(name);
     await invokeFileManager("workspace.create_file", { components });
@@ -948,7 +2490,7 @@ byId("file-manager-new-file").addEventListener("click", async () => {
   } catch (error) { showMessage(error.message); }
 });
 byId("file-manager-new-dir").addEventListener("click", async () => {
-  const name = prompt("新資料夾名稱"); if (!name) return;
+  const name = prompt(t("新資料夾名稱")); if (!name) return;
   try {
     const components = appPath("file-manager-path"); components.push(name);
     await invokeFileManager("workspace.create_directory", { components });
@@ -956,8 +2498,8 @@ byId("file-manager-new-dir").addEventListener("click", async () => {
   } catch (error) { showMessage(error.message); }
 });
 byId("file-manager-rename").addEventListener("click", async () => {
-  const source = prompt("來源檔案／資料夾路徑（相對於 workspace）"); if (!source) return;
-  const target = prompt("目標路徑（相對於 workspace）"); if (!target) return;
+  const source = prompt(t("來源檔案／資料夾路徑（相對於 workspace）")); if (!source) return;
+  const target = prompt(t("目標路徑（相對於 workspace）")); if (!target) return;
   try {
     const split = value => value.split("/").filter(Boolean);
     await invokeFileManager("workspace.rename", {
@@ -967,8 +2509,8 @@ byId("file-manager-rename").addEventListener("click", async () => {
   } catch (error) { showMessage(error.message); }
 });
 byId("file-manager-delete").addEventListener("click", async () => {
-  const path = prompt("刪除檔案或空資料夾路徑（相對於 workspace）"); if (!path) return;
-  if (!confirm("確定刪除？資料夾必須為空。")) return;
+  const path = prompt(t("刪除檔案或空資料夾路徑（相對於 workspace）")); if (!path) return;
+  if (!confirm(t("確定刪除？資料夾必須為空。"))) return;
   try {
     await invokeFileManager("workspace.delete", { components: path.split("/").filter(Boolean) });
     byId("file-manager-list").click(); await loadWorkspace(); await loadStatus();
@@ -978,7 +2520,7 @@ byId("file-manager-stop").addEventListener("click", async () => {
   try {
     await request("/api/apps/stop", "POST", { instance_id: activeFileManagerInstance });
     activeFileManagerInstance = null; byId("file-manager-panel").hidden = true;
-    await loadStatus(); showMessage("File Manager 已停止。");
+    await loadStatus(); showMessage(t("File Manager 已停止。"));
   } catch (error) { showMessage(error.message); }
 });
 byId("calculator-stop").addEventListener("click", async () => {
@@ -987,9 +2529,9 @@ byId("calculator-stop").addEventListener("click", async () => {
     await request("/api/apps/stop", "POST", { instance_id: activeCalculatorInstance });
     activeCalculatorInstance = null;
     byId("calculator-panel").hidden = true;
-    showMessage("Engineering Calculator 已停止。");
+    showMessage(t("Engineering Calculator 已停止。"));
     await loadStatus();
-  } catch (error) { showMessage("停止失敗：" + error.message); }
+  } catch (error) { showMessage(t("停止失敗：") + error.message); }
 });
 byId("calculator-run").addEventListener("click", async () => {
   if (!activeCalculatorInstance) return;
@@ -997,7 +2539,7 @@ byId("calculator-run").addEventListener("click", async () => {
   const parts = byId("calculator-args").value.split(",").map(value => value.trim());
   let args;
   if (formula === "units.convert") {
-    if (parts.length !== 3) { showMessage("單位換算需要：數值,來源單位,目標單位"); return; }
+    if (parts.length !== 3) { showMessage(t("單位換算需要：數值,來源單位,目標單位")); return; }
     args = [Number(parts[0]), parts[1], parts[2]];
   } else {
     args = parts.map(Number);
@@ -1010,24 +2552,38 @@ byId("calculator-run").addEventListener("click", async () => {
     });
     const result = response.result;
     byId("calculator-result").textContent =
-      "結果：" + result.result + "\n" +
-      "節點：" + result.node_id + "\n" +
-      "Plan：" + result.plan_hash;
-    showMessage("計算完成。");
-  } catch (error) { showMessage("計算失敗：" + error.message); }
+      t("結果：") + result.result + "\n" +
+      t("節點：") + result.node_id + "\n" +
+      t("Plan：") + result.plan_hash;
+    showMessage(t("計算完成。"));
+  } catch (error) { showMessage(t("計算失敗：") + error.message); }
 });
 byId("shutdown").addEventListener("click", async () => {
-  if (!confirm("關閉本機 Mainspace Demo？")) return;
+  if (!confirm(t("關閉本機 Mainspace Demo？"))) return;
   try {
     await request("/api/shutdown", "POST", { confirm: true });
-    showMessage("已接受關閉要求；可以關閉此分頁。");
+    showMessage(t("已接受關閉要求；可以關閉此分頁。"));
   } catch (error) { showMessage(error.message); }
 });
+function setUiLanguage(lang) {
+  currentLang = lang === "en" ? "en" : "zh-Hant";
+  try { localStorage.setItem("mainspace-lang", currentLang); } catch (_) {}
+  applyTranslations();
+  const toggle = byId("lang-toggle-btn");
+  if (toggle) toggle.textContent = currentLang === "en" ? "切換為繁體中文" : "Switch to English";
+  if (!byId("app-shell").hidden) refreshAll();
+}
 (async () => {
+  setUiLanguage(currentLang);
+  applyUiProfile(currentUiProfile);
+  initSpatialShell();
+  byId("ui-profile-select").addEventListener("change", event => applyUiProfile(event.target.value));
+  byId("lang-select").addEventListener("change", event => setUiLanguage(event.target.value));
+  byId("lang-toggle-btn").addEventListener("click", () => setUiLanguage(currentLang === "en" ? "zh-Hant" : "en"));
   try {
     await loadBootstrap();
   } catch (error) {
-    showAuth("login", "無法連接 Mainspace：" + error.message);
+    showAuth("login", t("無法連接 Mainspace：") + error.message);
   }
 })();
 </script>

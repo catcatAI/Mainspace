@@ -1,0 +1,9 @@
+{
+  "cursors": {
+    "default": "default",
+    "grab": "grab",
+    "grabbing": "grabbing",
+    "pointer": "pointer",
+    "text": "text"
+  }
+}

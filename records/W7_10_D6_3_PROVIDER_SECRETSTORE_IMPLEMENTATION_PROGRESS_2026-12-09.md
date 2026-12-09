@@ -1,6 +1,6 @@
 # W7.10-D6.3 ProviderConnectionOwner / SecretStore — Implementation Progress
 
-- Status: **CODE SLICE IMPLEMENTED; OS BACKEND LOADED; LIVE CREDENTIAL ROUND-TRIP BLOCKED BY EXECUTION SAFETY GATE**
+- Status: **SUPERSEDED — live round-trip ACCEPTED 2026-12-09 (see final section); credential-save UI enablement remains a separate Demo B slice**
 - Date: 2026-12-09
 - Frozen allowlist: records/W7_10_D6_3_IMPLEMENTATION_ALLOWLIST_2026-12-09.md
 - Source review: records/W7_10_D6_3_PROVIDER_SECRETSTORE_SOURCE_READINESS_2026-12-09.md
@@ -36,3 +36,11 @@
 ## 4. Next action
 
 D6.3 is provisionally CODE IMPLEMENTED + MOCK/HTTP TESTED, with LIVE PLATFORM ACCEPTANCE DEFERRED as a Demo release blocker. The user approved moving to D6.4 without accepting D6.3. No credential write/read/delete operation has been completed; do not bypass the execution safety gate. Ordinary UI credential mutation remains disabled until supported live round-trip acceptance. No real provider API key or external provider request. D6.4 onboarding/Settings UI is now accepted as a bounded UI slice; its provider-key mutation remains disabled. D6.5 is the next work package.
+
+
+## 5. Live OS Vault round-trip acceptance (2026-12-09)
+
+- The user explicitly approved one temporary-secret live round-trip (and separately chose no external provider call for now). An operator script outside the repo exercised the shipped `SecretStore` public put/delete plus its internal provider-execution resolve hook against the explicit freedesktop Secret Service backend, with keyring/SecretStorage loaded only from the existing `/tmp/mainspace-d6-3-vault-packages` target (system Python unchanged).
+- Result: backend `freedesktop-secret-service` available; unique random ref absent before write; put succeeded; read-back matched; delete succeeded; absence verified after delete. The secret value was never printed or logged. **D6.3 live round-trip gate ACCEPTED** for this Linux/Secret Service platform.
+- This does not by itself enable the Settings credential UI (`liveVaultAccepted=false` remains until the Demo B credential-save/consent slice), does not call any provider, and does not verify other platforms. Resolved secret access remains internal-only and is not exposed over HTTP.
+- Next Demo B slice: credential-save enablement decision + consent/provider-invocation interface (fake-first, no external call without a user-entered credential and explicit authorization), each with source review + frozen allowlist.

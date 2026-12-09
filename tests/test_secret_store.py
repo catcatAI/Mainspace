@@ -109,3 +109,14 @@ def test_macos_custom_keychain_path_override_fails_closed(monkeypatch):
     monkeypatch.setenv("KEYCHAIN_PATH", "/tmp/untrusted-keychain")
     store = SecretStore()
     assert store.available is False
+
+
+def test_status_live_roundtrip_verified_only_for_secret_service_backend():
+    injected = SecretStore(backend=FakeKeyring())
+    assert injected.status()["backend_available"] is True
+    assert injected.status()["live_roundtrip_verified"] is False
+    verified = SecretStore(
+        backend=FakeKeyring(), backend_name="freedesktop-secret-service"
+    )
+    assert verified.status()["live_roundtrip_verified"] is True
+    assert verified.status()["backend"] == "freedesktop-secret-service"

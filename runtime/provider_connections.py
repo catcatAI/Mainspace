@@ -144,6 +144,13 @@ class ProviderConnectionOwner:
         return {"providers": rows, "secret_store": self.secret_store.status(),
                 "cleanup_pending": bool(self._state["pending"] or self._state["orphans"])}
 
+    def secret_ref_for(self, provider_id: str) -> str | None:
+        """Opaque current secret reference for a provider (never the secret)."""
+        if not isinstance(provider_id, str) or provider_id not in PROVIDERS:
+            raise ProviderConnectionError("unsupported provider")
+        record = self._state["connections"].get(provider_id)
+        return record["secret_ref"] if record else None
+
     def _copy_state(self):
         return json.loads(json.dumps(self._state))
 

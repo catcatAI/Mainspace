@@ -83,6 +83,13 @@ class SecretStore:
         return {
             "backend_available": self.available,
             "backend": self._backend_name,
+            # The freedesktop Secret Service backend passed a live
+            # put/read/delete round-trip on Linux (D6.3 acceptance
+            # 2026-12-09). Other platform backends share the code path but
+            # are not verified by that evidence, so they stay False.
+            "live_roundtrip_verified": bool(
+                self.available and self._backend_name == "freedesktop-secret-service"
+            ),
             "operation_status": "not_verified" if self.available else "unavailable",
             "reason": self._unavailable_reason or None,
         }

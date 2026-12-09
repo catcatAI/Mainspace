@@ -2,7 +2,7 @@
 
 - Work package: W7.10-D6.5.1
 - Decision: **方案 A — 每個 canonical state root 僅允許一個 Demo Server 實例**
-- Status: DESIGN DECIDED; IMPLEMENTATION AND CROSS-PLATFORM VERIFICATION PENDING
+- Status: IMPLEMENTED + LINUX VERIFIED (bounded D6.5.1 acceptance 2026-12-09); WINDOWS/macOS EXECUTION PENDING — not cross-platform verified
 - Date: 2026-12-09
 
 ## 1. 根因與決策
@@ -149,3 +149,11 @@ A further source trace of `main()`, `Handler._activate_host()`, and `Handler._cl
 Required additional failure-injection cases: startup Host fails before publication and cleanup succeeds (Host obligation satisfied, normal shutdown can proceed); startup Host fails before publication and cleanup fails/returns unclean (latch retained, no lock release); listener close raises but Host/session cleanup is still attempted; shutdown request returns its accepted response before coordinator teardown. These are acceptance tests, not current test evidence.
 
 This is documentation/source-review only. Runtime and test files remain unchanged; D6.5.1 is NOT ACCEPTED.
+
+## 11. Implementation and bounded acceptance (2026-12-09)
+
+Implemented in `ui/server.py` only (plus `tests/test_demo_server.py`): `_DemoInstanceLock` (canonical root, in-process registry, permanent lock file, descriptor validation, POSIX/Windows branches), constructor acquire-before-owner/bind ordering with rollback, `DemoHTTPServer.shutdown_and_release_instance_lock()` coordinator, shared `_close_active_demo_host()` helper, and `main()` finally replaced by the coordinator. Section 10's CLI sequence (`server_close` → conditional Host close → session revoke) no longer exists in production code.
+
+Evidence: `tests/test_local_identity.py + tests/test_demo_server.py + tests/test_supervisor_compat.py` — **83 passed**; `py_compile` and `git diff --check` passed; real-CLI loopback smoke with a real Host exited 0 on `/api/shutdown` and the same root restarted cleanly. Full gate mapping: `records/W7_10_D6_5_1_RECOVERY_HTTP_AND_INSTANCE_LOCK_ACCEPTANCE_2026-12-09.md`.
+
+Accepted scope is Linux-verified only. The Windows/macOS branches are implemented but unexecuted; cross-platform verification remains an open follow-up gate and must not be claimed. D6.5.1 is ACCEPTED within this bounded scope; D6.5.2 is unblocked as the next slice; D6.5.3 browser E2E remains separately gated.

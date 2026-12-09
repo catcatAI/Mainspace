@@ -30,6 +30,8 @@ The following sources define the expected behavior; a test is not accepted merel
 | B0-N7 | runtime/storage.py | Runtime state and lock paths stay beneath the supplied disposable root; no system path is an intended target. |
 | B0-N8 | plans/MAINSPACE_MODULE_BOUNDARY_SPLIT_PLAN.md, B0 row | Public entrypoints remain stable; no package extraction or import-path movement until B0 exit acceptance. |
 
+> **Superseded 2026-12-09 for B0-N5 only:** `runtime/supervisor.py` no longer creates the runtime lock with `O_CREAT | O_EXCL`. It now holds the lock with a kernel file lock (`flock`, `msvcrt` fallback), because a file that exists after a power cut blocked every restart. Each mode still admits one live owner. The other invariants in this table are unchanged. See `records/W7_10_D6_19_POWER_CUT_RECOVERY_2026-12-09.md`.
+
 The implementation currently performs identity-check and unlink as separate operations. This is **not atomic** and does not prove freedom from a narrow TOCTOU race. Passing B0 tests must not be described as an atomic unlink guarantee.
 
 ## 3. Required test set and pass criteria

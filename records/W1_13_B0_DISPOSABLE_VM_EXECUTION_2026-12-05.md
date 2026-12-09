@@ -103,6 +103,7 @@ Evidence:
 
 1. Both WireHost socket cleanup and Supervisor runtime-lock cleanup perform an identity check followed by a separate unlink. The check/unlink sequence is not atomic; a narrow TOCTOU race remains. The tests prove deterministic identity mismatch preservation, not race freedom.
 2. Runtime lock creation uses O_CREAT plus O_EXCL, but stale lock recovery is not implemented. A pre-existing lock deliberately blocks acquisition.
+   Superseded 2026-12-09: the lock is now a kernel `flock` that dies with the process, so a crash or power cut no longer blocks the next start and needs no manual file removal. See `records/W7_10_D6_19_POWER_CUT_RECOVERY_2026-12-09.md`.
 3. This does not prove crash durability, durable leases, storage-side fencing, WAL/fsync, or W1.11-G2. Those remain W2.16.
 4. The guest ran a Linux kernel under QEMU/KVM for isolation. No Mainspace L5, namespace/unshare, Landlock, seccomp integration, Mainspace KVM API, device ioctl, firmware, driver, DMA, PCIe, GPU, physical storage or hardware bring-up tests were selected or run.
 5. The guest's read-only Supervisor self-check only observed the guest's virtual /proc and /sys. It says nothing about physical host hardware availability or isolation effectiveness.

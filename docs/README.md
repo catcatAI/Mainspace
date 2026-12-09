@@ -168,4 +168,4 @@
 - `LOCAL_ACCOUNT_RECOVERY_AND_LEGACY_IMPORT_CONTRACT.md` — D6.5.0 offline account recovery and copy-only legacy workspace import contract.
 - `MAINSPACE_DEMO_RELEASE_DEFINITION.md` — Demo A/B/C release scope, cross-cutting gates, current blockers and evidence maturity rules; definition only, no release accepted.
 - `MAINSPACE_DEMO_A_ACCEPTANCE_RUNBOOK.md` — clean-state manual Demo A acceptance sequence, expected outcomes, evidence bundle and recovery release gate; prepared, not executed.
-- `D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md` — D6.5.1 single-server-per-canonical-state-root lock design, cross-platform mechanism, lifecycle and acceptance matrix; implementation pending.
+- `D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md` — D6.5.1 single-server-per-canonical-state-root lock design, cross-platform mechanism, lifecycle and acceptance matrix; implemented and Linux-verified (bounded acceptance 2026-12-09), Windows/macOS execution pending.

@@ -2,7 +2,13 @@
 
 此目錄保存可追溯的工程事實：變更範圍、檔案、測試命令、測試結果、已知限制、未完成風險與對應 commit。
 
+- `W7_10_D6_20_UI_USABILITY_FIXES_2026-12-09.md` — UI review fixes: overlay focus trap and Escape, light-theme button contrast, Settings 2-column layout and long-ID clipping, narrow-rail wrapping, conversation empty state and dock clamp, plain vault text, toast auto-clear, and crash-check process cleanup。
+- `W7_10_D6_19_POWER_CUT_RECOVERY_2026-12-09.md` — 停電/崩潰恢復：runtime lock 改 kernel file lock（自動釋放）、journal 殘行跳過、損壞 checkpoint 隔離、SIGKILL 端到端驗證。
+- `W7_10_D6_18_STALE_RUNTIME_LOCK_RECOVERY_2026-12-09.md` — `demo_host_startup_failed` 的根因（不乾淨結束留下的 runtime lock）、SIGTERM 改走乾淨 drain、登入錯誤帶入 `runtime_lock_held` 與路徑。
+- `W7_10_D6_17_DEMO_A_REACCEPTANCE_AND_LOCALIZATION_2026-12-09.md` — Demo A re-acceptance after the shell corrections; full UI localization, cross-app fault matrix, private-diagnostics denial and the fixed `scripts/acceptance-demo-a.sh` (235 tests + 34-step E2E, exit 0)。
+- `W7_10_D6_16_PLACEHOLDER_UI_AND_SHELL_FIX_2026-12-09.md` — 佔位 UI 移除與空間 shell 實作錯誤修正：殘留面板、header、rail 換行、自開啟膠囊、CSP 破掉的軸線、composer 尺寸、窄畫面版面。
 - `W4_10A_E_ACCESSIBILITY_AND_PRIVACY_ACCEPTANCE_2026-12-06.md` — W4.10a-E Accessibility & Privacy acceptance record。
+- `PRESENTATION_P6B_1_INHERITED_SCENE_CLIPPING_2026-12-06.md` — W4.9-P6b.1 inherited scene clipping；引用它的 PROJECT_STATUS 段落先前指向一個從未 commit 的檔案，本檔於 2026-12-09 以現行樹補建（53/94 passed），不冒充 2026-12-06 原始證據。
 - `W4_10A_D_VISIBILITY_AND_MOTION_POLICY_2026-12-06.md` — W4.10a-D Visibility & Motion Policy acceptance record。
 
 ## W4 Spatial Desktop
@@ -41,7 +47,7 @@
 - `B2_7_SERVICE_FINALIZERS_MEM_ACCOUNTING_2026-12-05.md`：Object finalizer、MemService slot 生命週期與 ResMgr X 帳本整合。
 - `B2_7_SERVICE_FINALIZERS_ACCOUNTING_2026-12-05.md`：物件 finalizer、SHM 最後引用回收與 ResMgr X-ledger 對帳。
 - `B2_8_SYNCHRONIZATION_AND_RACE_TESTS_2026-12-05.md`：Mainspace、HandleTable、MemService、ResMgr 同步與併發測試；含 A 級測試邊界偏差紀錄。
-- `TEST_BOUNDARY_DEVIATION_2026-12-05.md`：記錄一次不應執行的真實 namespace 測試呼叫、觀察到的結果與後續測試隔離措施。
+- `TEST_BOUNDARY_DEVIATION_2026-12-05.md`：記錄不應執行的真實 namespace/C Guest 測試呼叫（2026-12-05 兩次、2026-12-09 一次）、觀察到的結果與後續測試隔離措施。此檔於 commit `37ae573` 曾被誤覆寫成 `runtime/operation_lifecycle.py` 的副本，2026-12-09 已從 `93bd79f` 還原。
 - `B2_9_FS_OBJECT_OPEN_ROLLBACK_2026-12-05.md`：FS/Object OPEN 的 Handle grant 失敗回滾與截斷授權順序。
 - `B2_10_OBJECT_SERVICE_LEAST_PRIVILEGE_2026-12-05.md`：ObjectService 相容唯讀 OPEN、新版 rights-request OPEN 與型別權限上限。
 
@@ -357,5 +363,119 @@
 - `W7_10_DEMO_CROSS_CUTTING_RELEASE_GAP_MATRIX_2026-12-09.md` — 22 source-backed cross-cutting Demo release gaps, track classification, evidence maturity and closure conditions.
 - `W7_10_DEMO_A_ACCEPTANCE_RUNBOOK_PREPARED_2026-12-09.md` — Demo A clean-state manual acceptance runbook prepared from D0–D6 evidence; not executed, no release accepted.
 - `W7_10_D6_5_1_INSTANCE_LOCK_SOURCE_REVIEW_2026-12-09.md` — D6.5.1 confirmed multi-process ownership gap and selected installation-wide exclusive instance-lock design; no runtime acceptance.
+- `W7_10_D6_5_1_RECOVERY_HTTP_AND_INSTANCE_LOCK_ACCEPTANCE_2026-12-09.md` — D6.5.1 bounded acceptance: recovery HTTP/failure-injection matrix executed, instance lock + shutdown coordinator implemented and Linux-verified (83 selected tests, real-CLI smoke); Windows/macOS execution and browser E2E remain open.
+- `W7_10_D6_5_2_LEGACY_IMPORT_SOURCE_READINESS_2026-12-09.md` — D6.5.2 exact bootstrap/DemoWorkspace source review and design decisions for copy-only legacy import.
+- `W7_10_D6_5_2_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.5.2 legacy import implementation allowlist.
+- `W7_10_D6_5_2_LEGACY_IMPORT_ACCEPTANCE_2026-12-09.md` — D6.5.2 bounded acceptance: legacy import owner/routes/UI with limit, fault, idempotency and cancel matrix executed.
+- `W7_10_D6_5_3_BROWSER_E2E_ACCEPTANCE_2026-12-09.md` — D6.5.3 bounded acceptance: automated headless-Chromium browser E2E (20 steps) executed; harness findings and limitations recorded.
+- `W7_10_DEMO_A_ACCEPTANCE_2026-12-09.md` — Demo A bounded acceptance (A1-A8 gate mapping, automated evidence maturity, killed-process runtime.lock limitation disclosed).
+- `W7_10_D6_6_DEMO_B_PREREQUISITE_SOURCE_READINESS_2026-12-09.md` — D6.6 exact provider/consent source review and fake-first design decisions.
+- `W7_10_D6_6_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.6 credential-enablement/consent/invocation allowlist (no external calls).
+- `W7_10_D6_6_DEMO_B_PREREQUISITE_ACCEPTANCE_2026-12-09.md` — D6.6 bounded acceptance: verified-backend credential enablement, durable consent receipts, consent-gated fake-first invocation (148 tests, E2E 23 steps).
+- `W7_10_D6_7_LIVE_TRANSPORT_SOURCE_READINESS_2026-12-09.md` — D6.7 live transport source review and safety-rail design (stub-verified, no external contact).
+- `W7_10_D6_7_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.7 live-transport allowlist (loopback stub tests only, no real calls).
+- `W7_10_D6_7_LIVE_TRANSPORT_ACCEPTANCE_2026-12-09.md` — D6.7 bounded acceptance: live transport code stub-verified behind consent+credential gates (161 tests, E2E 23 steps); first real call remains gated on user credential/authorization.
+- `W7_10_D6_7_FIRST_REAL_CALL_2026-12-09.md` — first authorized real Google invocation verified (model default corrected from shut-down gemini-1.5-flash to gemini-3.5-flash-lite).
+- `W7_10_D6_8_WRITE_BACK_SOURCE_READINESS_2026-12-09.md` — D6.8 proposal write-back source review and single-use proposal design.
+- `W7_10_D6_8_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.8 write-back allowlist.
+- `W7_10_D6_8_WRITE_BACK_ACCEPTANCE_2026-12-09.md` — D6.8 bounded acceptance: consent-re-authorized single-use proposal write-back via DemoWorkspace.
+- `W7_10_DEMO_B_COMPARATIVE_VALIDATION_2026-12-09.md` — comparative protocol + measured native arm; IDE/VM arms blocked (gate not passed).
+- `W7_10_DEMO_C_RELEASE_AUDIT_2026-12-09.md` — bounded release audit: licenses/secrets/history clean, a11y subset, localization/installer remain open.
+- `W7_10_D6_9_UI_COMPLETION_SOURCE_READINESS_2026-12-09.md` — D6.9 localization/accessibility/installer source review.
+- `W7_10_D6_9_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.9 UI-completion allowlist.
+- `W7_10_D6_9_UI_COMPLETION_ACCEPTANCE_2026-12-09.md` — D6.9 bounded acceptance: zh/en toggle, accessibility hardening, prefix installer smoke-verified.
+- `W7_10_D6_10_SPATIAL_SHELL_SOURCE_READINESS_2026-12-09.md` — D6.10 spatial shell source review (rail/canvas/capsules/conversation/start folder).
+- `W7_10_D6_10_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.10 spatial-shell allowlist.
+- `W7_10_D6_10_SPATIAL_SHELL_ACCEPTANCE_2026-12-09.md` — D6.10 bounded acceptance: spatial shell browser-verified (drag/minimize/refocus, start folder, conversation dock, write-back flow).
+- `W7_10_D6_11_DEFAULT_UI_PATHS_SOURCE_READINESS_2026-12-09.md` — D6.11 dual-path (Traditional Bootstrap + Native Resource Package) source review.
+- `W7_10_D6_11_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.11 dual-path allowlist.
+- `W7_10_D6_11_DEFAULT_UI_PATHS_ACCEPTANCE_2026-12-09.md` — D6.11 bounded acceptance: both default UI paths verified complete, placeholder UI eliminated, default package shipped in ui-package/.
+- `W7_10_D6_12_UI_PACKAGE_SPEC_COMPLETION_SOURCE_READINESS_2026-12-09.md` — D6.12 gap audit against W4.19 sections 7.1-7.4 minimum package structure.
+- `W7_10_D6_12_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.12 package-completion allowlist.
+- `W7_10_D6_12_UI_PACKAGE_SPEC_COMPLETION_ACCEPTANCE_2026-12-09.md` — D6.12 bounded acceptance: completed manifest/index/profiles/trust, required-entry verification, lazy optional entries (181 tests, E2E 28 steps).
+- `W7_10_D6_13_VISUAL_SYSTEM_SOURCE_READINESS_2026-12-09.md` — D6.13 gap audit against W4.19 sections 7.1-7.4 and visual-system design decisions.
+- `W7_10_D6_13_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.13 visual-system allowlist.
+- `W7_10_D6_13_VISUAL_SYSTEM_ACCEPTANCE_2026-12-09.md` — D6.13 bounded acceptance: token-driven CSS, working profiles, icon/pointer entries, completed package schema (182 tests, E2E 29 steps).
+- `W7_10_D6_14_SPATIAL_CANVAS_REDRAW_SOURCE_READINESS_2026-12-09.md` — D6.14 sketch-based redraw readiness (superseded by D6.15 MD-faithful correction).
+- `W7_10_D6_14_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.14 allowlist (superseded scope; see D6.15).
+- `W7_10_D6_15_SPATIAL_CANVAS_MD_REDRAW_SOURCE_READINESS_2026-12-09.md` — D6.15 MD-faithful redraw gap audit against the spatial desktop contract.
+- `W7_10_D6_15_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D6.15 redraw allowlist.
+- `W7_10_D6_15_SPATIAL_CANVAS_MD_REDRAW_ACCEPTANCE_2026-12-09.md` — D6.15 bounded acceptance: bottom rail, woven axes with depth semantics, start folder slot + handoff, timeline, tray, context dock (182 tests, E2E 32 steps).
 - `W7_10_D3_2_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D3.2 Text Editor and File Manager exact runtime/example/test allowlist.
 - `W7_10_D4_IMPLEMENTATION_ALLOWLIST_2026-12-09.md` — frozen D4 checkpoint schema v2, workspace manifest and serialized autosave allowlist.
+
+## 索引補登（2026-12-09）
+
+以下 71 筆紀錄先前未列在本索引；標題直接取自各檔案的第一個標題行，未新增任何未經核對的結論。
+
+- `B2_A0_PURE_REGRESSION_2026-12-06.md` — B2-A0 Pure / In-Memory Regression — 2026-12-06
+- `B3_4_A3_2_REVERSIBLE_QUARANTINE_TRANSFER_2026-12-06.md` — B3.4-A3.2 — Reversible In-Memory Quarantine Transfer
+- `B3_4_A3_3_REFERENCE_AWARE_GC_HANDOFF_2026-12-06.md` — B3.4-A3.3 — Reference-Aware Quarantine GC Handoff
+- `B3_5_A1_TYPED_DECISION_EVENT_PORTS_2026-12-06.md` — B3.5-A1 — Typed Decision/Event Ports and Append Semantics
+- `B3_5_A2_1_CHILD_DECISION_SINK_MIGRATION_2026-12-06.md` — B3.5-A2.1 — Child DecisionSink Migration
+- `B3_5_A2_2_1_OPERATION_EVIDENCE_EXPORT_PINNING_2026-12-06.md` — B3.5-A2.2.1 — Operation Evidence Export and Pinning Contract
+- `B3_5_A2_2_2_PRE_EFFECT_EVIDENCE_BACKPRESSURE_2026-12-06.md` — B3.5-A2.2.2 — Pre-Effect Evidence Capacity and Backpressure
+- `B3_6_A1_RES_MGR_COMPATIBILITY_BASELINE_2026-12-06.md` — B3.6-A1 — ResMgr Compatibility Baseline Fixtures
+- `B3_6_A2_DECISION_QUERY_SERVICE_EXTRACTION_2026-12-06.md` — B3.6-A2 — Decision Query Service Extraction
+- `B3_6_A3_1_KEYROTATION_COMPATIBILITY_BASELINE_2026-12-06.md` — B3.6-A3.1 — KeyRotation Compatibility Baseline
+- `B3_6_A3_2_KEYROTATION_ADMISSION_RETENTION_COORDINATOR_2026-12-06.md` — W1.13-B3.6-A3.2 — KeyRotation admission, retention and coordinator
+- `B3_6_A4_1_MIGRATION_COMPATIBILITY_BASELINE_2026-12-06.md` — W1.13-B3.6-A4.1 — Migration compatibility baseline
+- `B3_6_A4_2_MIGRATION_CAPACITY_AND_CALLBACK_SNAPSHOT_CONTRACT_2026-12-06.md` — W1.13-B3.6-A4.2 — Migration capacity and callback snapshot contract
+- `B3_6_A4_3_MIGRATION_BOUNDED_ADMISSION_AND_SNAPSHOT_2026-12-06.md` — W1.13-B3.6-A4.3 — Migration bounded admission, payload lifecycle and detached callback actions
+- `B3_6_A4_4_MIGRATION_COORDINATOR_EXTRACTION_2026-12-06.md` — W1.13-B3.6-A4.4 — ResMgrMigrationCoordinator extraction
+- `B3_6_A5_1_QUARANTINE_COMPATIBILITY_BASELINE_2026-12-06.md` — W1.13-B3.6-A5.1 — Quarantine compatibility baseline
+- `B3_6_A5_2_QUARANTINE_CAPACITY_RETENTION_CONTRACT_2026-12-06.md` — W1.13-B3.6-A5.2 — Quarantine capacity and retention contract
+- `B3_6_A5_3_QUARANTINE_BOUNDED_ADMISSION_RETENTION_2026-12-06.md` — W1.13-B3.6-A5.3 — Bounded Quarantine admission and retention
+- `B3_6_A5_4_QUARANTINE_COORDINATOR_EXTRACTION_2026-12-06.md` — W1.13-B3.6-A5.4 — ResMgrQuarantineCoordinator extraction
+- `B3_6_A5_5_QUARANTINE_FINAL_REVIEW_AND_B3_6_CLOSURE_2026-12-06.md` — W1.13-B3.6-A5.5 — Quarantine final compatibility review and B3.6 closure
+- `ENGINEERING_REORGANIZATION_2026-12-05.md` — Engineering Reorganization Record — 2026-12-05
+- `PRESENTATION_P6B_2_BOUNDED_ASSET_DECODER_CONTRACT_2026-12-06.md` — W4.9-P6b.2 — Bounded asset decoder contract
+- `PRESENTATION_P6B_3_1_ASYNC_ASSET_COORDINATOR_2026-12-06.md` — W4.9-P6b.3.1 — Deterministic asynchronous asset coordinator
+- `PRESENTATION_P6B_4_TEXT_SHAPING_CONTRACT_2026-12-06.md` — W4.9-P6b.4 — Bounded text/font shaping contract
+- `PRESENTATION_P6B_5_COLOR_MANAGEMENT_INTERFACE_2026-12-06.md` — W4.9-P6b.5 — Color management interface and CPU reference
+- `PRESENTATION_P6B_6_1_ASSET_COLOR_PREPARATION_2026-12-06.md` — W4.9-P6b.6.1 — Exact asset resolution and async color preparation
+- `PRESENTATION_P6B_6_2_LINEAR_SRGB_RASTERIZER_2026-12-06.md` — Presentation P6b.6.2 — Linear-sRGB PixelSurface / Image Blit / Blend
+- `PRESENTATION_P6B_6_3_TEXT_GLYPH_MASKS_2026-12-06.md` — Presentation P6b.6.3 — Text, semantics and bounded glyph masks
+- `PRESENTATION_P6B_6_4_FRAME_RESOURCE_LEASE_HANDOFF_2026-12-06.md` — Presentation P6b.6.4 — Frame/resource lease handoff
+- `PRESENTATION_P6B_6_5_BOUNDED_INTEGRATION_ACCEPTANCE_2026-12-06.md` — Presentation P6b.6.5 — Bounded integration acceptance
+- `PRESENTATION_SUPERVISOR_P2_2026-12-05.md` — Presentation Supervisor P2 — Frame Continuity Model
+- `RESOURCE_PRIORITY_ARBITER_P1_2026-12-05.md` — Resource Priority Arbiter — P1 Software Reference
+- `TEST_BOUNDARY_DEVIATION_2026-12-06_B3_6_A2.md` — Test Boundary Deviation — B3.6-A2 Decision Query Extraction
+- `W1_11_RES_MGR_LOCK_SLICE_2026-12-05.md` — W1.11 Progress Record — ResMgr Migration Lock Slicing
+- `W1_12_ABI_GOLDEN_COMPATIBILITY_2026-12-05.md` — W1.12 — B2 ABI Golden Compatibility K01–K05
+- `W1_13_B0_DISPOSABLE_VM_ACCEPTANCE_STANDARD_2026-12-05.md` — W1.13-B0 — Disposable VM Acceptance Standard
+- `W1_13_B0_DISPOSABLE_VM_EXECUTION_2026-12-05.md` — W1.13-B0 — Disposable VM Execution and Acceptance
+- `W1_13_B0_ENTRYPOINT_PREFLIGHT_2026-12-05.md` — W1.13-B0 — Entrypoint / CLI / UI Preflight
+- `W1_13_B1_CONTRACT_SLICE_ACCEPTANCE_STANDARD_2026-12-05.md` — W1.13-B1 Graph Contract Slice — Acceptance Standard
+- `W1_13_B1_F2_CATALOG_LEASE_ACCEPTANCE_STANDARD_2026-12-05.md` — W1.13-B1 F2 — Catalog Publication Lease Handoff Acceptance Standard
+- `W1_13_B1_F2_DISPOSABLE_INTEGRATION_MATRIX_2026-12-06.md` — W1.13-B1-F2 — Disposable-Target Integration Execution Matrix
+- `W1_13_B1_F2_DISPOSABLE_VM_EXECUTION_2026-12-06.md` — W1.13-B1-F2 — Disposable VM Integration Execution
+- `W1_13_B1_F2_PURE_CONTRACT_SLICE_2026-12-05.md` — W1.13-B1 F2 — Pure Lease Handoff Contract Slice
+- `W1_13_B1_F2_STATIC_API_CALLSITE_REVIEW_2026-12-06.md` — W1.13-B1-F2 — Static API and Publication-Handle Call-Site Review
+- `W1_13_B1_F3_BOUNDED_ARTIFACT_ACCEPTANCE_STANDARD_2026-12-05.md` — W1.13-B1 F3 — Bounded Artifact Contract Acceptance Standard
+- `W1_13_B1_F3_BOUNDED_ARTIFACT_CONTRACT_SLICE_2026-12-05.md` — W1.13-B1 F3 — Bounded Artifact Contract Slice
+- `W1_13_B1_F3_C6_DISPOSABLE_INTEGRATION_MATRIX_2026-12-06.md` — W1.13-B1-F3-C6 — Raw/Chunk Blob Path Handling Follow-up Matrix
+- `W1_13_B1_F3_FILESYSTEM_VERIFICATION_2026-12-05.md` — W1.13-B1 F3 — Bounded CAS Filesystem Verification
+- `W1_13_B1_GOLDEN_COMPATIBILITY_2026-12-05.md` — W1.13-B1 — Public API and Serialized Golden Compatibility
+- `W1_13_B1_GOLDEN_COMPATIBILITY_ACCEPTANCE_STANDARD_2026-12-05.md` — W1.13-B1 — Public API and Serialized Golden Acceptance Standard
+- `W1_13_B1_GRAPH_CONTRACT_SLICE_2026-12-05.md` — W1.13-B1 Graph Contract Slice — Execution Record
+- `W1_13_B1_RISK_DISPOSITION_2026-12-05.md` — W1.13-B1 — Graph-native Risk Disposition
+- `W4_10A_G_TEST_AND_ACCEPTANCE_MODEL_2026-12-06.md` — W4.10a-G — Test & Acceptance Model
+- `W4_11_D3B1_WORKSPACE_SERVICE_ACCEPTANCE_2026-12-06.md` — W4.11-D3B1 — Workspace Service Pure Software Owner Acceptance
+- `W4_11_D3C0_DISPLAY_MAPPING_PROVIDER_SCOPE_ACCEPTANCE_2026-12-06.md` — W4.11-D3C0 — DisplayMapping Provider Scope Acceptance
+- `W4_11_D3C1_DISPLAY_MAPPING_PROVIDER_ACCEPTANCE_2026-12-06.md` — W4.11-D3C1 — DisplayMapping Provider Pure Software Owner Acceptance
+- `W4_11_D3D0_CAPABILITY_POLICY_SCOPE_ACCEPTANCE_2026-12-06.md` — W4.11-D3D0 — Capability Policy Owner Scope Acceptance
+- `W4_11_D3D1_CAPABILITY_POLICY_ACCEPTANCE_2026-12-06.md` — W4.11-D3D1 — Capability Policy Adapter and Rules Acceptance
+- `W4_11_D3E0_FOCUS_POLICY_SCOPE_REVIEW_2026-12-06.md` — W4.11-D3E0 — FocusPolicy Owner Scope Review
+- `W4_11_D3E0A_FOCUS_TARGET_CONTRACT_SCOPE_ACCEPTANCE_2026-12-06.md` — W4.11-D3E0A — FocusTarget / FocusScope Shared Contract Scope Acceptance
+- `W4_11_D3E0B_FOCUS_TARGET_CONTRACT_ACCEPTANCE_2026-12-06.md` — W4.11-D3E0B — FocusTarget / FocusScope Shared Contract Extension Acceptance
+- `W4_11_D3E1_FOCUS_POLICY_ACCEPTANCE_2026-12-07.md` — W4.11-D3E1 — FocusPolicy Pure Software Owner Acceptance
+- `W4_11_D3F0_SHELL_COMPOSITION_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.11-D3F0 — Shell Composition Coordinator Scope Review Acceptance
+- `W4_11_D3F0A_SHELL_COMPOSITION_TRANSACTION_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.11-D3F0A — ShellComposition Transaction Contract Scope Acceptance
+- `W4_11_D3F0B_SHELL_COMPOSITION_SHARED_CONTRACT_ACCEPTANCE_2026-12-07.md` — W4.11-D3F0B — ShellComposition shared contract extension acceptance
+- `W4_11_D3F1_SHELL_COMPOSITION_ACCEPTANCE_2026-12-07.md` — W4.11-D3F1 — Shell Composition Coordinator acceptance
+- `W4_11_D3G0_APP_LIFECYCLE_ADAPTER_SCOPE_ACCEPTANCE_2026-12-07.md` — W4.11-D3G0 — App Lifecycle Adapter Scope Review Acceptance
+- `W4_11_D3G1_APP_LIFECYCLE_ADAPTER_ACCEPTANCE_2026-12-07.md` — W4.11-D3G1 — App Lifecycle Owner Export and WindowManager Adapter Acceptance
+- `W4_15_A3_10_FRAME_PUBLICATION_AUTHORITY_IMPLEMENTATION_READINESS_REVIEW_2026-12-08.md` — W4.15-A3.10 — Frame Publication Authority Implementation Readiness Static Review
+- `W4_15_A3_11_NEUTRAL_OWNER_MUTATION_GATE_STANDALONE_IMPLEMENTATION_ACCEPTANCE_2026-12-08.md` — W4.15-A3.11 — Neutral OwnerMutationGate Standalone Implementation
+- `W4_15_A3_12_SOFTWARE_COMPOSITOR_GATE_CRITICAL_SECTION_READINESS_REVIEW_2026-12-08.md` — W4.15-A3.12 — SoftwareCompositor Gate Critical-Section Migration Readiness Static Review

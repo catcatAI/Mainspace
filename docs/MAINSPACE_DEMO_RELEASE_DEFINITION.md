@@ -1,7 +1,7 @@
 # Mainspace Demo Release Definition
 
 Date: 2026-12-09
-Status: BASELINE DEFINED — NOT A RELEASE ACCEPTANCE
+Status: BASELINE DEFINED — Demo A ACCEPTED bounded 2026-12-09 (Linux, automated browser E2E + clean-restart evidence; killed-process runtime.lock limitation disclosed); Demo B/C NOT ACCEPTED
 Authority: plans/MAINSPACE_MASTER_EXECUTION_PLAN.md
 Purpose: Separate the runnable local software demo from AI-integrated and public-release claims. This document defines release scope and gates; it does not mark implementation complete.
 
@@ -25,7 +25,7 @@ Required:
 Demo A exclusions:
 - No cloud account, cloud synchronization, multi-user isolation against hostile same-UID processes, or mandatory external AI.
 - No claim of general Windows/Linux application compatibility, app sandboxing, native OS boot, kernel/driver/GPU/display/audio device integration, or power-loss durability beyond tested guarantees.
-- No claim that account recovery is available unless D6.5.1 passes its HTTP route/failure-injection gate. If recovery is excluded from a release candidate, both its UI entry and public route must be demonstrably disabled/fail-closed in that candidate; merely hiding a button is insufficient.
+- Account recovery became claimable only when D6.5.1 passed its HTTP route/failure-injection gate; that gate passed 2026-12-09 within bounded Linux scope (see `records/W7_10_D6_5_1_RECOVERY_HTTP_AND_INSTANCE_LOCK_ACCEPTANCE_2026-12-09.md`). Windows/macOS instance-lock execution remains pending and must not be claimed; real-browser E2E was executed 2026-12-09 (D6.5.3 bounded acceptance, headless Chromium) and Demo A was accepted bounded on that evidence — neither is a human manual run or a Demo C claim. If recovery is excluded from a release candidate, both its UI entry and public route must be demonstrably disabled/fail-closed in that candidate; merely hiding a button is insufficient.
 - Provider key management may appear as an unavailable/disabled capability, but must not accept or persist a credential through an unaccepted SecretStore path.
 
 Demo A acceptance gates:
@@ -97,10 +97,10 @@ Each row in the release gap matrix must identify: gap ID, user-visible consequen
 
 | ID | Current finding | Classification / track | Release handling |
 |---|---|---|---|
-| RG-AUTH-01 | D6.1/D6.2 local identity, session and HTTP profile binding are implemented and accepted in bounded scope; recovery route behavior is not yet HTTP-integration accepted | REQUIRED_FOR_A; recovery separately gated | Preserve D6.5.1 NOT ACCEPTED. Either complete its route/fault-injection gate before exposing recovery, or explicitly exclude and fail-close recovery in an A release candidate. |
-| RG-VAULT-01 | D6.3 provider SecretStore implementation has fake-backend tests but no accepted real OS Vault round-trip | RELEASE_BLOCKER for B; not required for offline A | Keep provider credential save disabled/fail-closed. No fallback. |
+| RG-AUTH-01 | D6.1/D6.2 local identity, session and HTTP profile binding are implemented and accepted in bounded scope; D6.5.1 recovery HTTP/failure-injection gate completed and ACCEPTED bounded (Linux) 2026-12-09, including the installation instance lock | REQUIRED_FOR_A; recovery separately gated | Recovery may be exposed only within the accepted bounded scope; Windows/macOS lock execution and browser E2E (D6.5.3) remain open and must not be claimed. For any candidate excluding recovery, explicitly fail-close both UI and public routes. |
+| RG-VAULT-01 | D6.3 live OS Vault round-trip ACCEPTED 2026-12-09 on Linux freedesktop Secret Service (explicit approval; temporary secret put/read/delete/absence verified); other platforms unverified | RELEASE_BLOCKER for B partially discharged; credential-save UI enablement + consent/provider slices remain | Credential save enabled only on the verified Linux Secret Service backend (D6.6); other platforms stay disabled/fail-closed. No fallback. |
 | RG-UI-01 | D6.4 settings UI accepted in bounded scope; some categories are placeholders | REQUIRED_FOR_A | Verify every visible control is clearly functional or clearly unavailable; placeholders must not imply active controls. |
-| RG-BROWSER-01 | No accepted browser E2E suite | REQUIRED_FOR_C | Keep separate from owner/HTTP tests; do not install browser drivers without a distinct approved setup. |
+| RG-BROWSER-01 | Automated browser E2E executed 2026-12-09 (Playwright/Chromium headless, 20 steps E2E_ALL_OK incl. first-run/login/settings/apps/recovery/legacy/restart); no human manual run, Firefox/WebKit pass, or screen-reader verification | REQUIRED_FOR_C | D6.5.3 bounded acceptance recorded; Demo C still requires accessibility/localization checks on the actual UI and supported-host matrix. Driver was installed only to a /tmp pip --target directory; no system modification. |
 | RG-PACK-01 | Installer/launcher/update/uninstall not established | REQUIRED_FOR_C; A may use documented local launch procedure | Do not imply general installation support. |
 | RG-DATA-01 | Checkpoint is not a complete backup/restore or power-loss durability guarantee | ACCEPTED_LIMITATION only if disclosed | State exact demonstrated restart/crash boundaries; do not call checkpoint a backup. |
 | RG-APP-01 | Only fixed trusted bundled apps are supported in current pilot | REQUIRED_FOR_A within bounded app set | Do not claim arbitrary app installation, hostile-app sandboxing or broad compatibility. |

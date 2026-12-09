@@ -32,7 +32,7 @@ git diff --check: passed.
 - status.json restores only state and session IDs; in-memory Mainspace/Handle/Job/MemService/ResMgr/metrics/WireHost state is not reconstructed.
 - _restore_state catches all errors and silently permits partial restore.
 - status.json writes are not atomic/fsynced; checkpoint uses fixed .tmp + replace without fsync/schema version.
-- O_EXCL PID lock has no stale-lock recovery after crash.
+- O_EXCL PID lock has no stale-lock recovery after crash. Superseded 2026-12-09: the runtime lock is now a kernel `flock` that the kernel releases when the process ends, so recovery after a crash or power cut needs no manual delete. See `records/W7_10_D6_19_POWER_CUT_RECOVERY_2026-12-09.md`.
 - start can leak the lock if an exception occurs after acquisition.
 - stop persists STOPPED before WireHost.stop; connection handler threads are not individually joined; timeout_ms is not enforced.
 - Illegal transition return values are not consistently checked.

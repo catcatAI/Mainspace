@@ -1,7 +1,7 @@
 # Demo A — Local Runnable System Acceptance Runbook
 
 Date: 2026-12-09
-Status: PREPARED — NOT EXECUTED; NOT RELEASE ACCEPTANCE
+Status: EXECUTED 2026-12-09 (bounded automated browser E2E) — Demo A ACCEPTED bounded; see records/W7_10_DEMO_A_ACCEPTANCE_2026-12-09.md. A human manual run was not performed.
 Authority: `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md`
 Scope: Human-operated clean-state acceptance for the local software demo. This runbook does not replace unit, HTTP integration, browser E2E or host-integration tests.
 
@@ -81,13 +81,11 @@ Expected: settings do not imply that unimplemented security/privacy controls are
 
 This section is a release blocker, not a feature to assume works.
 
-- Current D6.5.1 recovery owner/routes/UI are implemented but NOT ACCEPTED because dedicated HTTP route and failure-injection tests are missing.
-- Therefore this runbook must NOT claim recovery success.
+- D6.5.1 recovery owner/routes/UI passed its complete HTTP acceptance matrix and is ACCEPTED bounded (Linux-verified instance lock) as of 2026-12-09; see `records/W7_10_D6_5_1_RECOVERY_HTTP_AND_INSTANCE_LOCK_ACCEPTANCE_2026-12-09.md`. This runbook's own execution still must record recovery evidence fresh for its candidate; Windows/macOS lock execution and browser E2E must not be claimed.
 - A Demo A candidate has only two acceptable paths:
-  1. D6.5.1 passes its complete HTTP acceptance matrix; or
+  1. Expose recovery only within the accepted D6.5.1 bounded scope and record fresh runbook evidence; or
   2. The candidate explicitly excludes account recovery and proves both its UI entry and public recovery routes are disabled/fail-closed. Hiding only the UI is insufficient.
-- Do not test recovery by changing real account data until the route-level test gate is available and approved.
-- Legacy workspace import is not part of this run. It remains gated by D6.5.1 and D6.5.2 implementation/acceptance.
+- Legacy workspace import is implemented and ACCEPTED bounded (D6.5.2, 2026-12-09) but is not part of the clean-state Demo A path; a candidate either keeps it absent/fail-closed or exposes it only within the accepted bounded scope with fresh evidence. Its seeded flow is exercised in the D6.5.3 E2E script.
 
 ## 4. Required evidence bundle
 
@@ -116,9 +114,12 @@ Never include passwords, raw cookies, recovery codes, provider keys, private wor
 
 ## 6. Current execution state
 
+- **2026-12-09 (D6.16/D6.17) — Demo A re-accepted bounded.** The UI changed after the earlier bundle, so the runbook was re-executed by the fixed script `scripts/acceptance-demo-a.sh`: host prerequisites, UI package manifest + byte-identity, `node --check`, 235 focused tests and the 34-step browser E2E pass with exit 0. Evidence: `records/W7_10_D6_17_DEMO_A_REACCEPTANCE_AND_LOCALIZATION_2026-12-09.md`. Still no human manual run, no Firefox/screen-reader pass and no Demo B/C claim.
+
 - D0–D5: ACCEPTED as a software-launched local-first pilot under the evidence in `records/W7_10_D5_LOCAL_DEMO_INTEGRATION_ACCEPTANCE_2026-12-09.md`.
 - D6.1/D6.2: accepted bounded identity/session/profile and HTTP authorization slices.
 - D6.3: real OS SecretStore round-trip not accepted; blocks Demo B, while provider key UI remains disabled for A.
 - D6.4: bounded onboarding/Settings UI accepted; placeholders remain unavailable.
-- D6.5.1: recovery implementation NOT ACCEPTED; HTTP route/failure-injection evidence missing. It remains the sole master-plan NEXT.
-- No run of this full Demo A runbook has been executed. No Demo A release is accepted by this document.
+- D6.5.1: ACCEPTED bounded (Linux) 2026-12-09 — recovery HTTP/failure-injection matrix executed and instance lock Linux-verified; Windows/macOS execution pending.
+- D6.5.2: legacy import ACCEPTED bounded 2026-12-09 (owner/routes/UI; source untouched, checkpoints never imported).
+- D6.5.3 + Demo A: the runbook steps were executed by automated headless-Chromium E2E (`tests/demo_browser_e2e.py`, 20 steps E2E_ALL_OK) and Demo A is ACCEPTED bounded on that evidence plus the 113-test selected regression. Restart and power-cut evidence (D6.18, D6.19): SIGTERM and SIGHUP take the clean drain path, so a plain `kill` exits 0, releases `runtime/runtime.lock` and the same root restarts and logs in again. The runtime lock is now a kernel file lock: after SIGKILL or a power cut the next start takes it without any manual removal, writes a `runtime.lock_reclaimed` event, and the saved documents come back (verified end to end by `scripts/crash-recovery-check.py`, which is step 5 of the acceptance script). A torn journal line is skipped and a damaged checkpoint is moved to `checkpoint.json.corrupt-*` instead of blocking the boot. A second live server on the same data folder is refused with a plain message. Evidence: `records/W7_10_DEMO_A_ACCEPTANCE_2026-12-09.md`, `records/W7_10_D6_19_POWER_CUT_RECOVERY_2026-12-09.md`. No physical power-loss test was run; that needs an approved disposable VM. No human manual run was performed; no Demo B/C release is accepted by this document.

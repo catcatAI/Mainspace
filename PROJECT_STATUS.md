@@ -5,7 +5,18 @@
 
 > **排序權威提醒：** 本文件較早段落包含各工作包完成當時的歷史性「下一步」描述；目前全專案唯一 NEXT 只以 plans/MAINSPACE_MASTER_EXECUTION_PLAN.md 第 4 節為準。
 >
-> **目前唯一 NEXT 候選：W7.10-D6.5.1 — Offline Account Recovery Owner、Routes 與安裝實例獨占權（IMPLEMENTATION IN PROGRESS；NOT ACCEPTED）。** Recovery owner/UI 已實作 v1/v2 帳戶記錄、明確升級、atomic expected-record replacement、256-bit 一次性復原碼、scrypt verifier、單次 reset、Host cleanup 後提交、generation 遞增與 Session 撤銷；復原碼在關閉 Settings、鎖定 Session 時清除。最新指定 owner/server regression 為 **52 passed（9.41s）**，指定 py_compile、git diff --check 通過；owner 測試涵蓋遷移、enrollment/rotation、single-use、stale plan、uncertain commit，以及 malformed code／invalid new password 節流。Recovery HTTP route/failure-injection tests 仍缺。追加 source review 確認多個 Server process 共用 state root 會破壞安裝層級 session revocation/CAS 保證，已選定每個 canonical state root 僅允許一個 Server 的 OS file lock 方案（POSIX fcntl.flock／Windows msvcrt.locking）；設計見 docs/D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md。**鎖尚未實作或驗證。** 最新 lifecycle review 又確認 main() 與常用 pytest fixture 目前先 server_close()、後 Host cleanup；不可單純在 server_close() 釋鎖，必須改為統一 shutdown coordinator 並同步更新 fixture。直接 server_close() 只關 listener、不可釋鎖；只有 listener close、Host checkpoint/teardown 成功（或從未啟動）且 Session 撤銷全部成功，coordinator 才能釋鎖。清理失敗需鎖存，demo_host 缺席不代表清理成功；constructor/bind rollback 獨立處理。細節與失敗測試見 docs/D6_5_1_INSTALLATION_INSTANCE_LOCK_DECISION.md 第 8 節。HTTP test 修改曾遭 execution safety gate 阻擋，不得繞過；在沒有受支援的測試修改路徑前，不做無法驗收的 lock runtime 變更。D6.5.1 不可驗收或進入 D6.5.2。進度：records/W7_10_D6_5_1_RECOVERY_OWNER_IMPLEMENTATION_PROGRESS_2026-12-09.md；鎖設計／生命週期 source review：records/W7_10_D6_5_1_INSTANCE_LOCK_SOURCE_REVIEW_2026-12-09.md。D6.5.3 browser E2E 獨立排程；D6.3 OS Vault round-trip 是 Demo B 發布阻擋條件。W7.10 Demo A/B/C 範圍與跨模組 release gates 是規劃基線，不代表任何 Demo 已驗收。
+> **歷史 NEXT 候選（D6.16/D6.17 之後的狀態見下一段，仍以 master plan 為準）：W7.10 Demo B 比較驗證其餘兩臂 + Demo C 剩餘項（BLOCKED — 缺 IDE/VM 環境；localization/installer 未排程）。** D6.11/D6.12/D6.13/D6.15 已 bounded ACCEPTED（D6.15 依 EXPERIENCE MD 重畫：底部系統列、X/Y 軸景深與中性區、Start Folder 橫槽+附件交接、對話時間軸、SystemTray、ContextDock、焦點還原）（D6.13 補齊 §7.1–7.4 缺口：tags/required、profiles 參數、trust、theme/icons/pointers 入口與 CSS 變數化真實生效）（套件 manifest 完成版：tags/required、依賴結構、trust、profiles、theme 入口齊備）：預設 UI 雙路徑完整可用——Traditional Bootstrap（直接服務 repo ui/index.html）與 Native Resource Package（strict manifest + PackageRef 釘選 + 完整性/相容性驗證 + 原子切換，失敗自動回退 Traditional），預設包已建置於 ui-package/ 並驗證與來源一致；同時消除了所有佔位 UI（notice-only 卡片移除或改為真實 consent 摘要/語言控制，頁面已無「尚未實作」字串）。指定回歸 178 passed、瀏覽器 E2E 28 步通過（subprocess 經 main() 走 packaged 路徑），你的 server 已重啟至 packaged 路徑並驗證位元組一致。證據：records/W7_10_D6_11_DEFAULT_UI_PATHS_ACCEPTANCE_2026-12-09.md。不得宣稱 Demo B/C 完成或比較優勢。
+
+## 2026-12-09 — D6.16 佔位 UI/shell 修正 + D6.17 Demo A 重新驗收（bounded ACCEPTED）
+
+- 修正 D6.15 留下來的實作錯誤：舊面板殘留在 rail 下方被裁切、canvas header 佔位、rail 換行把設定/登出擠出畫面、workspace/checkpoint 膠囊登入即自動展開且用隱藏畫布的 fallback 座標（被裁切）、app 啟動器顯示 raw descriptor key（`app.engineering-calculator.title (1.0.0)`）、20+ 條無語意的裝飾線而非 X 雙軸、CSP 阻擋 SVG gradient 的 inline style 導致軸向幾何失效、composer 繼承 220px textarea 高度、760px 以下 shell 只剩約 450px 高、儲存/啟動訊息藏在未開啟的系統匣裡。詳細與證據：`records/W7_10_D6_16_PLACEHOLDER_UI_AND_SHELL_FIX_2026-12-09.md`。
+- 完成 UI 在地化缺口：三個內建應用面板、workspace 面板、同意清單、prompt/confirm、狀態訊息、placeholder 與動態 account label 全部走 translator；無缺 key、無未翻譯字面值，EN↔zh-Hant 雙向可切換。
+- 補齊 Demo A 驗收缺口：私有 diagnostics 未登入前 401（RG-15 部分）、跨 app fault matrix（停計算機不影響 Editor/File Manager 與 workspace 資料，RG-10）、設定頁每個可見控制項皆為真實功能或明確不可用（RG-06）。
+- 新增固定驗收腳本 `scripts/acceptance-demo-a.sh`（host 檢查 → UI package manifest/位元一致 → node --check → 235 focused tests → 34 步 browser E2E），本次執行 exit 0、`Demo A acceptance: PASS`。
+- 修正使用者回報的 `登入失敗：demo_host_startup_failed`：原因是不正常結束的程序留下 `runtime/runtime.lock`（內含已結束的 PID），`O_EXCL` 以檔案存在與否擋住新 runtime 啟動。D6.18 讓 SIGTERM/SIGHUP 走與 Ctrl+C 相同的 drain 路徑（已驗證 exit 0、鎖已釋放、同 root 可重啟登入）。紀錄：`records/W7_10_D6_18_STALE_RUNTIME_LOCK_RECOVERY_2026-12-09.md`。
+- D6.19 停電恢復：runtime lock 改為 kernel file lock（flock），程序結束（含 SIGKILL、停電）時由核心釋放，因此崩潰後不需人工刪檔即可恢復；啟動時寫入 `runtime.lock_reclaimed` 事件。journal 的殘缺最後一行會跳過、損壞的 checkpoint 移到 `checkpoint.json.corrupt-*` 並由 journal 重播，不再卡住開機。已用 SIGKILL 模擬停電端到端驗證（文件內容一致、app 可用、無需手動處理），並納入 `scripts/acceptance-demo-a.sh` step 5。未做實體停電與檔案系統層 power-fail 測試（需已核准的拋棄式 VM）。紀錄：`records/W7_10_D6_19_POWER_CUT_RECOVERY_2026-12-09.md`。
+- D6.20 UI 可用性修正：設定覆蓋層加上 Tab 焦點限制、`role="dialog"` 與 Esc 關閉；淺色主題 primary/danger/開始/按下狀態改用白字（2.45:1 → 6.7:1）；設定改兩欄並修好長 ID 裁切；760px 以下 rail 換行，設定/登出不再跑出畫面；對話欄加空狀態、文案改指向系統設定、窄畫面預設收起，膠囊拖曳與鍵盤移動不再被 dock 蓋住；登出改中性色；設定不再顯示原始 profile/pair ID 與例外類名；toast 10 秒後自動消失且在窄畫面移到頂端；`scripts/crash-recovery-check.py` 失敗路徑也會終止 server（實測強制失敗後無殘留程序）。驗收重跑：244 passed、E2E_ALL_OK、crash recovery PASS、exit 0。紀錄：`records/W7_10_D6_20_UI_USABILITY_FIXES_2026-12-09.md`。
+- Demo A 因此在新的來源上重新 bounded ACCEPTED；Demo B/C 仍未驗收、不得宣稱。Demo B 比較驗證缺 IDE/VM 環境；Demo C 缺 screen reader/Firefox、installer update/rollback 與 release audit。證據：`records/W7_10_D6_17_DEMO_A_REACCEPTANCE_AND_LOCALIZATION_2026-12-09.md`。
 
 ## 已完成（軟體範圍）
 
@@ -81,7 +92,7 @@
 - B2.9 FS/Object OPEN transaction + Mainspace/Policy/ResMgr/Wire 聚焦回歸：**127 passed**。
 - Daily-host 安全測試集：`python3 -m pytest -q --ignore=tests/l5`，**678 passed**；排除全部 L5 測試，另有一項 multiprocessing fork deprecation warning。
 - `git diff --check`、Python compile、35 個 Markdown 文件相對連結檢查：通過，0 broken links。
-- 一次不應執行的 namespace 測試呼叫已如實記錄於 `records/TEST_BOUNDARY_DEVIATION_2026-12-05.md`；後續不再於日用主機執行任何 `tests/l5/` 測試。該次子程序成功建立 user/mount namespace，但在 uid/gid map 階段失敗，未到 mount 操作；偏差已完整記錄。
+- 不應執行的 namespace 測試呼叫（2026-12-05 兩次、2026-12-09 一次）已如實記錄於 `records/TEST_BOUNDARY_DEVIATION_2026-12-05.md`；後續不再於日用主機執行任何 `tests/l5/` 測試。該檔在 commit `37ae573` 被誤覆寫成 `runtime/operation_lifecycle.py` 的副本，2026-12-09 已從 `93bd79f` 還原並補記第三次。該次子程序成功建立 user/mount namespace，但在 uid/gid map 階段失敗，未到 mount 操作；偏差已完整記錄。
 - 未執行 VM 或硬體測試；L5 真實 kernel integration 仍未驗證。
 - 原 Unified-AI-Project 觀察 commit：`400b515b80480f5c1f44507a1d8311dd9f737b05`，觀察時工作樹乾淨。
 
@@ -408,7 +419,7 @@ PARTIAL / NEXT. No L5/kernel/VM/hardware tests; no commit/push.
 - **W1.13-B3.6-A5.4 ACCEPTED（ResMgrQuarantineCoordinator extraction）**：新增 `runtime/resmgr_quarantine.py::ResMgrQuarantineCoordinator`，接管 U↔R typed transfer effect、effect-then-raise reconciliation/rollback ordering、expiry/early-delete GC handoff proof。`ResMgrAccountingPort` transfer callback late-bound 經 `_apply_quarantine_transfer()` compatibility delegate；Coordinator 在 GC 建構後建立，只持有 parent RLock reference、不建立 lock。ResMgrAccountingPort 繼續擁有 `OperationLifecycleLedger.apply_once()` 和 typed result mapping。保留 `_apply_quarantine_transfer()` / `_handoff_quarantine_item()` private delegates、public wrappers、`_quarantine`/`_gc` fault injection、U↔R/GC semantics。新增 coordinator tests；combined selected suite **132 passed in 0.33s**，compile/diff check 通過。未執行 `tests/test_quarantine.py` tmp_path、filesystem/L5/kernel/VM/hardware tests。詳見 `records/B3_6_A5_4_QUARANTINE_COORDINATOR_EXTRACTION_2026-12-06.md`。**NEXT：B3.6-A5.5 Quarantine final compatibility review and closure**。No commit/push.
 - **W1.13-B3.6-A5.5 ACCEPTED — B3.6 CLOSED（scoped）**：最終 source review 確認 `ResMgr._apply_quarantine_transfer()` / `_handoff_quarantine_item()` 僅為 compatibility delegates，實際 U↔R transfer/GC handoff implementation 由 `ResMgrQuarantineCoordinator` 持有；AccountingPort callback late-bound、coordinator 在 GC 建構後建立、ResMgr parent RLock 唯一 owner。KeyRotation/Migration/Quarantine coordinators 均未新增 child lock。保留 `runtime.quarantine` imports、ResMgr wrapper signatures、readonly view、fault injection、child journals/evidence projections。Original final combined pure/in-memory matrix **134 passed in 0.32s**；final facade-wrapper delegation 後的 expanded cross-domain matrix **230 passed in 0.46s**；selected compile/diff checks passed。`tests/test_quarantine.py` / `tests/test_migration.py` tmp_path tests 未執行；無 filesystem/L5/kernel/VM/hardware tests。詳見 `records/B3_6_A5_5_QUARANTINE_FINAL_REVIEW_AND_B3_6_CLOSURE_2026-12-06.md`。**NEXT：W4.9 P6b clipping/decoder/async asset/fallback/font shaping/color**，fake decoder + deterministic fixtures，不接實體裝置。No commit/push.
 - **W4.9-P6b.0 ACCEPTED（Presentation P6b boundary audit — static only）**：確認 SceneGraph 僅傳遞 absolute position/visibility/opacity，無 inherited clip；RasterCommand 有低階 clip，但 scene compiler/render_scene 未傳遞。AssetLoader 僅同步 raw CAS/license/hash/encoded-byte check，無 decoder/async/fallback；text 只有 SemanticNode label，無 shaping；manifest color_space 未被 renderer transform。建立 `plans/MAINSPACE_PRESENTATION_P6B_PLAN.md`，依序 P6b.1 clipping、P6b.2 decoder、P6b.3 async/fallback、P6b.4 text shaping、P6b.5 color management、P6b.6 integration。只做 static audit，無 runtime/test changes。詳見 `research/PRESENTATION_P6B_BOUNDARY_AUDIT_2026-12-06.md`。P6b.1/P6b.2 已 ACCEPTED；P6b.1–P6b.5 已依序 ACCEPTED；後續 P6b.6.2/P6b.6.3/P6b.6.4 已依主計畫完成；目前唯一 NEXT 以檔首 master-plan 狀態為準。
-- **W4.9-P6b.1 ACCEPTED（Inherited scene clipping）**：`SceneNode.clip_children=False` opt-in，`SceneGraph.compile()` DFS 累積 ancestor clip intersections，empty intersection prune descendants；自身 command 只受 ancestor clip，不受自己的 clip_children；`DrawCommand.clip` 傳至 `RasterCommand.clip`。保持 legacy overflow default、positional constructor prefix；無 transform propagation。新增 nested/sibling/empty/default overflow tests；selected presentation suite **79 passed in 0.13s**，compile/diff check 通過。CPU-only，無 display/GPU/driver/hardware。詳見 `records/PRESENTATION_P6B_1_INHERITED_SCENE_CLIPPING_2026-12-06.md`。P6b.2 decoder contract 實作與驗收詳見 `records/PRESENTATION_P6B_2_BOUNDED_ASSET_DECODER_CONTRACT_2026-12-06.md`。P6b.2–P6b.5 已依序 ACCEPTED；後續 P6b.6.2/P6b.6.3/P6b.6.4 已依主計畫完成；目前唯一 NEXT 以檔首 master-plan 狀態為準。
+- **W4.9-P6b.1 ACCEPTED（Inherited scene clipping）**：`SceneNode.clip_children=False` opt-in，`SceneGraph.compile()` DFS 累積 ancestor clip intersections，empty intersection prune descendants；自身 command 只受 ancestor clip，不受自己的 clip_children；`DrawCommand.clip` 傳至 `RasterCommand.clip`。保持 legacy overflow default、positional constructor prefix；無 transform propagation。新增 nested/sibling/empty/default overflow tests；selected presentation suite **79 passed in 0.13s**，compile/diff check 通過。（2026-12-09 補正：本段引用的 records 檔案先前從未 commit，已於同日以現行樹補建 `records/PRESENTATION_P6B_1_INHERITED_SCENE_CLIPPING_2026-12-06.md`；當時 79 項的檔案清單未留存，今日重跑 test_scene/test_scene_clipping/test_rasterizer/test_glyph_masks 為 **53 passed**，外加 assets/color 兩檔為 **94 passed**。79 這個數字目前無法重現。）CPU-only，無 display/GPU/driver/hardware。詳見 `records/PRESENTATION_P6B_1_INHERITED_SCENE_CLIPPING_2026-12-06.md`。P6b.2 decoder contract 實作與驗收詳見 `records/PRESENTATION_P6B_2_BOUNDED_ASSET_DECODER_CONTRACT_2026-12-06.md`。P6b.2–P6b.5 已依序 ACCEPTED；後續 P6b.6.2/P6b.6.3/P6b.6.4 已依主計畫完成；目前唯一 NEXT 以檔首 master-plan 狀態為準。
 - **W4.9-P6b.2 ACCEPTED（Bounded asset decoder contract）**：新增 `runtime/asset_decode.py` 的 `DecodeLimits`、`DecodeRequest`、`DecodedImage`、`AssetDecoder` protocol 與 `AssetDecodeService`。預設限制 encoded 16 MiB、4096×4096、4,194,304 pixels、16 MiB RGBA、1 frame、64 KiB metadata。decode 前重驗 license/media allowlist/length/SHA-256；decode 後驗 output type/dimensions/pixel/byte/frame/metadata/pixel format 與 manifest dimension/color claims。初期只允許 PNG/JPEG/WebP identifiers，SVG 排除；無 native codec，僅 fake decoders。Output unpremultiplied RGBA8，color transform 延後 P6b.5。原 focused suite **27 passed in 0.06s**；expanded asset/decode rerun **47 passed in 0.07s**；compile/diff check 通過。無 filesystem/native codec/display/GPU/hardware tests。詳見 `records/PRESENTATION_P6B_2_BOUNDED_ASSET_DECODER_CONTRACT_2026-12-06.md`。P6b.3 async asset lifecycle 已 ACCEPTED，後續 P6b.4/P6b.5 亦已接受；後續 P6b.6.2/P6b.6.3/P6b.6.4 已依主計畫完成；目前唯一 NEXT 以檔首 master-plan 狀態為準。
 
 - **W4.9-P6b.3.0 ACCEPTED（Async asset lifecycle/fallback contract — design only）**：定義 AssetKey coalescing、request lease/refcount、scene generation fencing、stale completion rejection、bounded pending/inflight jobs、encoded/decoded byte reservation、per-tick worker budget、zero-budget no-op、explicit PENDING/READY/FAILED/CANCELLED/STALE outcomes 與保留 bounds/semantics/alt text 的 fallback；失敗不取代 PresentationSupervisor last-known-good frame。worker 為 injected nonblocking `start/step/cancel` protocol，deterministic coordinator 無 thread。要求 AssetDecodeService 提供 pure manifest/output validators，保留 sync APIs。未改 runtime/未執行測試。詳見 `docs/ASYNC_ASSET_LIFECYCLE_CONTRACT.md`。**NEXT：W4.9-P6b.3.1 deterministic async asset coordinator**。
@@ -1025,3 +1036,73 @@ Tests 65–67 extend three-DeviceRef mixed-modality SeatRef replacement (POINTER
 - Startup Host cleanup can fail before `demo_host` publication while `host_cleanup_failed` is latched. The coordinator must honor that latch even when `demo_host is None`.
 - Listener-close exceptions in the current sequential finally can skip later cleanup. Coordinator must still attempt independent safe Host/session cleanup, report failure, and retain the lock.
 - Design Section 10 and source/progress records updated. Documentation only; runtime/tests unchanged; no tests run. D6.5.1 NOT ACCEPTED; D6.5.2 remains gated. Existing test-file execution safety gate remains binding.
+
+
+## 2026-12-09 — W7.10-D6.5.1 recovery HTTP + instance lock ACCEPTED (bounded, Linux)
+
+- Full recovery HTTP/failure-injection matrix and instance-lock/shutdown-coordinator matrix executed in `tests/test_demo_server.py`; production `main()` and all fixtures/teardowns converted to the single coordinator and direct `server_close()` no longer releases ownership.
+- Exact selected regression: `tests/test_local_identity.py + tests/test_demo_server.py + tests/test_supervisor_compat.py` — **83 passed in 14.74s**; designated `py_compile` and `git diff --check` passed. Real-CLI loopback smoke with a real Host: shutdown exit 0, same-root restart preserved the account, locked status 401.
+- Windows/macOS lock execution remains pending (implemented, unexecuted); browser E2E remains D6.5.3; D6.3 live vault remains a Demo B blocker. Sole NEXT is now D6.5.2 (source review + frozen allowlist first). Evidence: `records/W7_10_D6_5_1_RECOVERY_HTTP_AND_INSTANCE_LOCK_ACCEPTANCE_2026-12-09.md`. No commit/push.
+
+
+## 2026-12-09 — D6.5.2 + D6.5.3 + Demo A ACCEPTED (bounded)
+
+- D6.5.2 legacy import implemented and accepted (new `runtime/legacy_workspace_import.py`, private routes + Settings UI; limits/fault/idempotency/cancel matrix executed; source untouched, checkpoints never imported).
+- D6.5.3 browser E2E executed with Playwright 1.65.3/Chromium 159 headless (`tests/demo_browser_e2e.py`, 20 steps E2E_ALL_OK) and Demo A accepted bounded on automated browser + HTTP evidence (113 selected tests passed). Disclosed limitation: killed-process (SIGTERM/SIGKILL) restart is blocked fail-closed by the pre-existing runtime.lock existence lock until manual removal; clean shutdown/SIGINT restart verified.
+- Sole NEXT is the Demo B prerequisite gate, BLOCKED on D6.3 live-vault approval, consent/provider slices, and user-entered provider credential. Evidence records above. No commit/push.
+
+
+## 2026-12-09 — D6.3 live vault round-trip ACCEPTED; Demo B fake-first next
+
+- Explicitly approved temporary-secret round-trip passed on freedesktop Secret Service via the shipped SecretStore (put/read/delete/absence; secret never printed). D6.3 live gate closed for Linux; Settings credentialsave remains disabled pending the Demo B slice.
+- User chose no external provider call for now. Sole NEXT: credential-save enablement + consent/provider-invocation interface slice (source review + allowlist first, fake-first). Evidence: D6.3 progress record section 5. No commit/push.
+
+
+## 2026-12-09 — D6.6 Demo B prerequisites ACCEPTED (bounded, fake-first)
+
+- Verified-backend credential-save enablement (Linux Secret Service only), durable consent receipts with authorize/revoke/expiry, and a consent+credential-gated invocation interface whose default transport fails closed — no external call made (user decision). Owner/HTTP/browser evidence: 148 selected tests passed, E2E 23 steps OK.
+- Sole NEXT is the Demo B real-invocation slice, BLOCKED on a user-entered credential (via local UI only) and explicit authorization. Evidence: `records/W7_10_D6_6_DEMO_B_PREREQUISITE_ACCEPTANCE_2026-12-09.md`. No commit/push.
+
+
+## 2026-12-09 — D6.7 live provider transport ACCEPTED (bounded, stub-verified)
+
+- Live transport code for openai/anthropic/google implemented behind consent+credential gates (HTTPS-only defaults, loopback-only HTTP overrides, no redirects, bounded/sanitized I/O) and verified solely against a loopback stub; no external call made, model ids unverified.
+- Selected regression 161 passed; E2E 23 steps OK. Sole NEXT is the first real invocation, BLOCKED on user-entered credential (local UI only) + explicit authorization. Evidence: `records/W7_10_D6_7_LIVE_TRANSPORT_ACCEPTANCE_2026-12-09.md`. No commit/push.
+
+
+## 2026-12-09 — First real call verified; D6.8 write-back + comparative/audit records
+
+- First authorized real Google invocation succeeded (gemini-3.5-flash-lite, 1.57s; shut-down default model corrected). D6.8 proposal write-back accepted bounded. Comparative protocol recorded (native arm measured; IDE/VM arms blocked). Bounded Demo C release audit executed (secrets/licenses clean, a11y subset fixed, localization/installer remain open).
+- Sole NEXT is the blocked comparative/Demo-C remainder above. Evidence records linked in the dated sections. No commit/push.
+
+
+## 2026-12-09 — D6.9 localization/accessibility/installer + D6.10 spatial shell ACCEPTED (bounded)
+
+- UI is no longer a placeholder panel stack: SystemRail launchers, draggable AppCapsules on a WorkspaceCanvas, Start Folder, conversation dock (in-memory, gated invoke), settings overlay; all prior flows preserved by ID and browser-verified (23 E2E steps incl. capsule drag/minimize/refocus and in-process write-back).
+- Language toggle (zh-Hant/English, persisted preference) covers static chrome fully and main dynamic flows; editor/file-manager internal messages remain zh-Hant in English mode (documented). Accessibility hardening: skip link, single h1, focus-visible, reduced-motion. Installer: prefix target install + launcher smoke-verified (bootstrap 200, clean exit).
+- Sole NEXT remains the blocked comparative/Demo-C remainder. Evidence records above. No commit/push.
+
+
+## 2026-12-09 — D6.11 default UI dual paths ACCEPTED (Traditional + resource package, no placeholders)
+
+- Both default UI delivery paths are complete and verified: Traditional file serving (pytest path) and Native Resource Package serving with pinned PackageRef, strict manifest/hash/compatibility validation and atomic fallback; default package built and checked in under `ui-package/` (byte-identical to current ui/index.html at acceptance).
+- Placeholder UI eliminated: notice-only settings cards removed/replaced with live consent summary and real appearance/language controls; shipped page contains no `尚未實作` placeholder text.
+- Evidence: 178 selected tests passed, E2E 28 steps OK, live user server restarted onto the packaged path (served bytes verified). Record: `records/W7_10_D6_11_DEFAULT_UI_PATHS_ACCEPTANCE_2026-12-09.md`. No commit/push.
+
+
+## 2026-12-09 — D6.12 UI package spec completion ACCEPTED (bounded)
+
+- Gap audit against W4.19 §7.1–§7.4 completed the default package: semantic tags + required flags, required/optional dependency declarations, explicit trust status, named profiles, and a real theme entry extracted from shipped CSS; resolver verifies all required entries and lazily verifies optional ones; unsupported dependencies/conflicts/signatures fail closed to Traditional.
+- Default package rebuilt and verified; live server restarted onto it (served bytes = packaged asset modulo CSP nonce); 181 selected tests passed, E2E 28 steps OK. Record: `records/W7_10_D6_12_UI_PACKAGE_SPEC_COMPLETION_ACCEPTANCE_2026-12-09.md`. No commit/push.
+
+
+## 2026-12-09 — D6.13 visual system completion ACCEPTED (bounded)
+
+- User audit found the D6.12 package was a skeleton vs W4.19 §7.1–7.4; completed it for real: token-driven CSS (Light/High-Contrast/Compact profiles measurably re-skin the page), SVG icon set + pointer map actually rendered/used, four-entry package (system-ui/theme/icons/pointers) with tags/required, validated profiles + typed parameters, explicit trust/dependency declarations (unsupported items fail closed).
+- Consistency test-enforced (theme tokens vs CSS blocks, zero hexes outside variable definitions); 182 selected tests passed, E2E 29 steps OK, live server on rebuilt package. Record: `records/W7_10_D6_13_VISUAL_SYSTEM_ACCEPTANCE_2026-12-09.md`. No commit/push.
+
+
+## 2026-12-09 — D6.15 spatial canvas MD-faithful redraw ACCEPTED (bounded)
+
+- User audit: the D6.14 shell followed only the hand sketches and ignored MD details. Corrected per `docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md`: bottom SystemRail with raised Start parallelogram, woven X/Y axis canvas (branch depth float/sink, neutral center no-scroll, wheel routed by hit region), lattice-anchored capsules/nodes, Start Folder slot with parallel tab toward the conversation side, folder→conversation pending-attachment handoff (drag + keyboard equivalents, no auto-send), fade-masked timeline with semantic entries/timestamps, separate SystemTray, ContextDock, and overlay focus restoration.
+- Evidence: 182 selected tests passed, E2E 32 steps OK (incl. neutral-center wheel no-op by transform assertion, tray focus restore, handoff chip lifecycle). Record: `records/W7_10_D6_15_SPATIAL_CANVAS_MD_REDRAW_ACCEPTANCE_2026-12-09.md`. No commit/push.

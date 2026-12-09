@@ -48,19 +48,26 @@ INTERNAL_COMPATIBILITY_IMPORTS = {
 PRODUCTION_IMPORTERS = {
     "runtime.graph": {
         "examples/engineering_calculator/app.py",
+        "examples/demo_file_apps.py",
         "runtime/assets.py",
         "runtime/graph/catalog.py",
         "runtime/graph/registry.py",
     },
     "runtime.graph_store": set(),
-    "runtime.graph.catalog": {"runtime/graph_store.py", "runtime/graph/registry.py"},
-    "runtime.graph.registry": {"runtime/application_registry.py"},
+    "runtime.graph.catalog": {
+        "runtime/graph_store.py", "runtime/graph/registry.py", "runtime/demo_host.py",
+    },
+    "runtime.graph.registry": {
+        "runtime/application_registry.py", "runtime/demo_host.py",
+    },
     "runtime.graph.application_supervisor": {
+        "runtime/demo_host.py",
         "runtime/graph_supervisor.py",
         "runtime/app_lifecycle_adapter.py",
         "runtime/spatial_integration_harness.py",
     },
     "runtime.cas": {
+        "runtime/demo_host.py",
         "examples/engineering_calculator/app.py",
         "runtime/cli.py",
         "runtime/graph/catalog.py",
@@ -74,8 +81,8 @@ PRODUCTION_IMPORTERS = {
         "runtime/graph/registry.py",
     },
     "runtime.storage_contracts": {"runtime/graph/runtime.py"},
-    "runtime.supervisor": {"runtime/cli.py", "ui/server.py"},
-    "runtime.cli": {"runtime/__main__.py", "ui/server.py"},
+    "runtime.supervisor": {"runtime/cli.py", "runtime/demo_host.py"},
+    "runtime.cli": {"runtime/__main__.py"},
     "runtime.graph.model": {
         "runtime/graph/__init__.py", "runtime/graph/application_graph.py",
         "runtime/graph/plan.py", "runtime/graph/resolver.py", "runtime/graph/runtime.py",

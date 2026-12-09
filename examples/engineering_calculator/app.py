@@ -2,8 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import inspect
+import json
+import math
 import tempfile
+from pathlib import Path
 from dataclasses import dataclass
 
 from runtime.cas import CASStore
@@ -24,12 +28,12 @@ class CalculationRecord:
 
 @dataclass
 class EngineeringCalculator:
-    graph: ApplicationGraph
+    graph: ApplicationGraph | None
     plan: ExecutionPlan
     runtime: GraphRuntime
     nodes: dict[str, GraphNode]
     cas: CASStore
-    _cas_owner: object
+    _cas_owner: object | None
 
     def start(self) -> dict[str, str]:
         return self.runtime.call(self.runtime.handle(self.nodes["application.entry"].node_id))
@@ -54,8 +58,12 @@ class EngineeringCalculator:
         return self.calculate("units.convert", value, source, target)
 
     def close(self) -> None:
-        self.runtime.close()
-        self._cas_owner.cleanup()
+        try:
+            self.runtime.close()
+        finally:
+            if self._cas_owner is not None:
+                self._cas_owner.cleanup()
+                self._cas_owner = None
 
     def __enter__(self) -> "EngineeringCalculator":
         return self
@@ -64,10 +72,35 @@ class EngineeringCalculator:
         self.close()
 
 
-def build_calculator() -> EngineeringCalculator:
-    # A disposable software-only CAS workspace; no project or system files touched.
-    cas_owner = tempfile.TemporaryDirectory(prefix="mainspace-engineering-cas-")
-    cas = CASStore(cas_owner.name)
+@dataclass(frozen=True)
+class CalculatorGraphBundle:
+    graph: ApplicationGraph
+    nodes: dict[str, GraphNode]
+    artifacts: dict[str, tuple[bytes, object]]
+    root_node_id: str
+    entry_node_id: str
+    artifact_digest: str
+
+
+def build_calculator_graph(cas: CASStore, *, artifact_manifest: bytes | None = None) -> CalculatorGraphBundle:
+    """Build the immutable calculator graph into a caller-owned persistent CAS."""
+    graph = ApplicationGraph()
+    if artifact_manifest is None:
+        source_files = (
+            ("examples/engineering_calculator/app.py", Path(__file__).read_bytes()),
+            ("examples/engineering_calculator/modules.py", Path(modules.__file__).read_bytes()),
+        )
+        manifest = [
+            {"path": name, "sha256": hashlib.sha256(data).hexdigest()}
+            for name, data in source_files
+        ]
+        artifact_manifest = json.dumps(
+            {"format": "mainspace.bundle-manifest/1", "files": manifest},
+            ensure_ascii=True, sort_keys=True, separators=(",", ":"),
+        ).encode("ascii")
+    artifact_digest = cas.put_blob(artifact_manifest)
+    if hashlib.sha256(artifact_manifest).hexdigest() != artifact_digest:
+        raise ValueError("CAS returned an unexpected artifact manifest digest")
 
     def artifact_node(name: str, implementation):
         artifact = inspect.getsource(implementation).encode("utf-8")
@@ -78,16 +111,22 @@ def build_calculator() -> EngineeringCalculator:
         ))
         return node, artifact
 
-    graph = ApplicationGraph()
     app = graph.add_node(GraphNode.create(
-        NodeKind.APPLICATION, "engineering-calculator", "1.0.0", trust="manifest",
-        metadata={"entry": "calculator.entry", "description": "Graph-native engineering calculator"},
+        NodeKind.APPLICATION, "engineering-calculator", "1.0.0",
+        content_hash=artifact_digest, trust="manifest",
+        metadata={
+            "entry": "calculator.entry",
+            "description": "Graph-native engineering calculator",
+            "artifact_digest": artifact_digest,
+        },
     ))
     entry = graph.add_node(GraphNode.create(
         NodeKind.EXECUTABLE, "calculator.entry", "1.0.0", trust="trusted",
         metadata={"interface": "engineering-calculator/entry-v1"},
     ))
-    core = graph.add_node(GraphNode.create(NodeKind.RUNTIME, "calculator.core", "1.0.0", trust="trusted"))
+    core = graph.add_node(GraphNode.create(
+        NodeKind.RUNTIME, "calculator.core", "1.0.0", trust="trusted"
+    ))
     units, units_blob = artifact_node("units.si", modules.convert)
     force, force_blob = artifact_node("formula.force", modules.force)
     pressure, pressure_blob = artifact_node("formula.pressure", modules.pressure)
@@ -99,19 +138,21 @@ def build_calculator() -> EngineeringCalculator:
     graph.connect(app, entry, Relation.REQUIRES, constraint="1.0.0")
     graph.connect(app, core, Relation.REQUIRES, constraint="1.0.0")
     graph.connect(app, units, Relation.LOADS, constraint="1.0.0")
-    graph.connect(app, force, Relation.LOADS, constraint="1.0.0")
-    graph.connect(app, pressure, Relation.LOADS, constraint="1.0.0")
-    graph.connect(app, voltage, Relation.LOADS, constraint="1.0.0")
-    graph.connect(app, power, Relation.LOADS, constraint="1.0.0")
-    graph.connect(app, gas, Relation.LOADS, constraint="1.0.0")
-    graph.connect(app, molarity, Relation.LOADS, constraint="1.0.0")
     for formula_node in (force, pressure, voltage, power, gas, molarity):
+        graph.connect(app, formula_node, Relation.LOADS, constraint="1.0.0")
         graph.connect(formula_node, units, Relation.USES)
 
-    plan = graph.resolve(app.node_id)
-    runtime = GraphRuntime(plan)
-    runtime.bind(entry.node_id, lambda: {"status": "ready", "application": app.name, "version": app.version})
-    implementations = {
+    nodes = {
+        "application.entry": entry,
+        "units.convert": units,
+        "mechanics.force": force,
+        "mechanics.pressure": pressure,
+        "electrical.voltage": voltage,
+        "electrical.power": power,
+        "chemistry.ideal_gas": gas,
+        "chemistry.molarity": molarity,
+    }
+    artifacts = {
         units.node_id: (units_blob, modules.convert),
         force.node_id: (force_blob, modules.force),
         pressure.node_id: (pressure_blob, modules.pressure),
@@ -120,19 +161,119 @@ def build_calculator() -> EngineeringCalculator:
         gas.node_id: (gas_blob, modules.ideal_gas_pressure),
         molarity.node_id: (molarity_blob, modules.molarity),
     }
-    for node_id, (expected_blob, implementation) in implementations.items():
-        def factory(payload: bytes, *, expected=expected_blob, fn=implementation):
-            if payload != expected:
-                raise ValueError("artifact descriptor does not match registered implementation")
-            return fn
-        runtime.bind_lazy(node_id, cas, factory)
-    return EngineeringCalculator(
-        graph=graph, plan=plan, runtime=runtime,
-        nodes={"application.entry": entry, "units.convert": units, "mechanics.force": force,
-               "mechanics.pressure": pressure, "electrical.voltage": voltage,
-               "electrical.power": power, "chemistry.ideal_gas": gas,
-               "chemistry.molarity": molarity}, cas=cas, _cas_owner=cas_owner,
+    return CalculatorGraphBundle(
+        graph=graph, nodes=nodes, artifacts=artifacts,
+        root_node_id=app.node_id, entry_node_id=entry.node_id,
+        artifact_digest=artifact_digest,
     )
+
+
+def _create_calculator_runtime(plan: ExecutionPlan, cas: CASStore,
+                               bundle: CalculatorGraphBundle) -> GraphRuntime:
+    runtime = GraphRuntime(plan)
+    try:
+        entry = bundle.nodes["application.entry"]
+        runtime.bind(
+            entry.node_id,
+            lambda: {"status": "ready", "application": "engineering-calculator", "version": "1.0.0"},
+        )
+        for node_id, (expected_blob, implementation) in bundle.artifacts.items():
+            def factory(payload: bytes, *, expected=expected_blob, fn=implementation):
+                if payload != expected:
+                    raise ValueError("artifact descriptor does not match registered implementation")
+                return fn
+            runtime.bind_lazy(node_id, cas, factory)
+        return runtime
+    except BaseException:
+        runtime.close()
+        raise
+
+
+def create_registered_calculator(context, catalog, plan, cas: CASStore,
+                                  bundle: CalculatorGraphBundle) -> EngineeringCalculator:
+    """Create one app instance from the exact Registry-resolved plan."""
+    if plan.root_id != bundle.root_node_id:
+        raise ValueError("Registry plan root does not match the calculator bundle")
+    if bundle.entry_node_id not in plan.node_index:
+        raise ValueError("calculator entry node is not active in the resolved plan")
+    if dict(plan.node(bundle.entry_node_id).metadata).get("interface") != "engineering-calculator/entry-v1":
+        raise ValueError("calculator entry interface mismatch")
+    runtime = _create_calculator_runtime(plan, cas, bundle)
+    return EngineeringCalculator(
+        graph=None, plan=plan, runtime=runtime, nodes=bundle.nodes,
+        cas=cas, _cas_owner=None,
+    )
+
+
+def calculator_dispatcher(application: EngineeringCalculator, operation: str, payload: dict):
+    if not isinstance(payload, dict):
+        raise ValueError("calculator operation payload must be an object")
+    if operation == "start":
+        if payload:
+            raise ValueError("start payload must be empty")
+        return application.start()
+    if operation != "calculate" or set(payload) != {"formula", "args"}:
+        raise ValueError("unsupported calculator operation or fields")
+
+    formula = payload["formula"]
+    args = payload["args"]
+    if not isinstance(formula, str) or len(formula) > 64:
+        raise ValueError("formula identifier is invalid or too long")
+    expected_counts = {
+        "mechanics.force": 2,
+        "mechanics.pressure": 2,
+        "electrical.voltage": 2,
+        "electrical.power": 2,
+        "chemistry.ideal_gas": 3,
+        "chemistry.molarity": 2,
+        "units.convert": 3,
+    }
+    if formula not in expected_counts or not isinstance(args, list):
+        raise ValueError("formula is not in the calculator operation allowlist")
+    if len(args) != expected_counts[formula]:
+        raise ValueError("calculator argument count does not match formula")
+    if formula == "units.convert":
+        value, source, target = args
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise ValueError("unit conversion value must be finite")
+        if (not isinstance(source, str) or not isinstance(target, str)
+                or not source or not target or len(source) > 32 or len(target) > 32):
+            raise ValueError("unit names must be non-empty strings up to 32 characters")
+    else:
+        if any(isinstance(value, bool) or not isinstance(value, (int, float))
+               or not math.isfinite(float(value)) for value in args):
+            raise ValueError("formula inputs must be finite numbers")
+
+    record = application.calculate_record(formula, *args)
+    if not math.isfinite(record.result):
+        raise ValueError("calculator result is not finite")
+    return {
+        "formula": record.formula,
+        "node_id": record.node_id,
+        "node_version": record.node_version,
+        "content_hash": record.content_hash,
+        "plan_hash": record.plan_hash,
+        "inputs": list(record.inputs),
+        "result": record.result,
+    }
+
+
+def build_calculator() -> EngineeringCalculator:
+    # CLI/example mode owns a disposable CAS. Registered Demo apps use a shared
+    # persistent CAS and never call this function.
+    cas_owner = tempfile.TemporaryDirectory(prefix="mainspace-engineering-cas-")
+    try:
+        cas = CASStore(cas_owner.name)
+        bundle = build_calculator_graph(cas)
+        plan = bundle.graph.resolve(bundle.root_node_id)
+        runtime = _create_calculator_runtime(plan, cas, bundle)
+        return EngineeringCalculator(
+            graph=bundle.graph, plan=plan, runtime=runtime,
+            nodes=bundle.nodes, cas=cas, _cas_owner=cas_owner,
+        )
+    except BaseException:
+        cas_owner.cleanup()
+        raise
 
 
 def demo() -> list[str]:

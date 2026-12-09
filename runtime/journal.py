@@ -17,6 +17,7 @@ def append(journal_path: Path, entry: dict[str, Any]) -> None:
 
 
 def read_all(journal_path: Path) -> list[dict[str, Any]]:
+    """Read every valid entry. A torn line from a crash is skipped, not fatal."""
     if not journal_path.exists():
         return []
     out: list[dict[str, Any]] = []
@@ -25,7 +26,13 @@ def read_all(journal_path: Path) -> list[dict[str, Any]]:
             line = line.strip()
             if not line:
                 continue
-            out.append(json.loads(line))
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                # Append-only writes can leave one partial line after a power cut.
+                continue
+            if isinstance(entry, dict):
+                out.append(entry)
     return out
 
 
@@ -38,11 +45,30 @@ def write_checkpoint(checkpoint_path: Path, state: dict[str, Any]) -> None:
     tmp.replace(checkpoint_path)
 
 
+def _quarantine_corrupt(path: Path) -> Path:
+    """Keep the damaged file as evidence; never delete it silently."""
+    stamp = int(time.time())
+    for attempt in range(1000):
+        target = path.with_name(f"{path.name}.corrupt-{stamp}-{attempt}")
+        if not target.exists():
+            path.replace(target)
+            return target
+    return path
+
+
 def read_checkpoint(checkpoint_path: Path) -> dict[str, Any] | None:
+    """Read the checkpoint. A damaged file is set aside and treated as absent."""
     if not checkpoint_path.exists():
         return None
-    with checkpoint_path.open("r", encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with checkpoint_path.open("r", encoding="utf-8") as f:
+            state = json.load(f)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        state = None
+    if not isinstance(state, dict):
+        _quarantine_corrupt(checkpoint_path)
+        return None
+    return state
 
 
 def replay(root_state: dict[str, Any] | None, entries: list[dict[str, Any]]) -> dict[str, Any]:

@@ -8,6 +8,15 @@ import time
 from pathlib import Path
 from typing import Any
 
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows has no fcntl
+    fcntl = None
+try:
+    import msvcrt
+except ImportError:  # pragma: no cover - POSIX has no msvcrt
+    msvcrt = None
+
 from runtime.state import RuntimeState, can_transition
 from runtime.storage import paths
 from runtime.journal import append, read_all, read_checkpoint, write_checkpoint, replay
@@ -27,6 +36,71 @@ from runtime.services.fs import GATE_FS, FsService
 from runtime.services.mem import GATE_MEM, MemService, ResMgrMemoryAccountingPort
 
 
+RUNTIME_LOCK_SCHEMA = "mainspace.runtime.lock/1"
+_RUNTIME_LOCK_RECORD_LIMIT = 4096
+
+
+def _read_boot_id() -> str | None:
+    """Boot identity tells a reboot apart from a killed process on the same boot."""
+    try:
+        text = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+    except OSError:
+        return None
+    return text or None
+
+
+def _try_lock_fd(fd: int) -> bool:
+    """Take the lock with a kernel lock; it dies with the process."""
+    if fcntl is not None:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            return False
+    if msvcrt is not None:  # pragma: no cover - Windows path
+        try:
+            if os.fstat(fd).st_size == 0:
+                os.lseek(fd, 0, os.SEEK_SET)
+                os.write(fd, b"\n")
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            return False
+    return False
+
+
+def _unlock_fd(fd: int) -> None:
+    if fcntl is not None:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        return
+    if msvcrt is not None:  # pragma: no cover - Windows path
+        try:
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+
+
+def _read_lock_record(fd: int) -> dict[str, Any] | None:
+    """Read the previous owner record; unreadable content is not fatal."""
+    try:
+        os.lseek(fd, 0, os.SEEK_SET)
+        raw = os.read(fd, _RUNTIME_LOCK_RECORD_LIMIT)
+    except OSError:
+        return None
+    if not raw.strip():
+        return None
+    try:
+        record = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return record if isinstance(record, dict) else None
+
+
 class Supervisor:
     def __init__(self, root: Path | None = None, socket_path: str | None = None) -> None:
         self.paths = paths(root)
@@ -44,6 +118,7 @@ class Supervisor:
         self.wire_host = None
         self._lock_fd: int | None = None
         self._lock_identity: tuple[int, int] | None = None
+        self._lock_recovery: dict[str, Any] | None = None
         self._boot_started: float | None = None
 
     def _reset_runtime_generation(self) -> None:
@@ -55,17 +130,62 @@ class Supervisor:
         self.session_mgr = SessionManager()
         self.wire_host = None
 
-    # ---- locking (software-level, single instance) ----
+    # ---- locking (kernel-held, single instance per data root) ----
     def _acquire_lock(self) -> bool:
+        """Take the runtime lock with a kernel file lock, not file existence.
+
+        The kernel releases the lock when the process ends, including SIGKILL
+        and a power cut. A crash therefore cannot block the next start; the
+        worst case is a lock file that still holds the dead owner record.
+        """
         lock_path = self.paths["lock"]
+        self._lock_recovery = None
         try:
-            fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        except FileExistsError:
+            fd = os.open(
+                str(lock_path),
+                os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0),
+                0o600,
+            )
+        except OSError:
             return False
-        os.write(fd, str(os.getpid()).encode())
+        if not _try_lock_fd(fd):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            return False
+        previous = _read_lock_record(fd)
+        record = {
+            "schema": RUNTIME_LOCK_SCHEMA,
+            "pid": os.getpid(),
+            "boot_id": _read_boot_id(),
+            "started_at_unix_ns": time.time_ns(),
+            "root": str(self.paths["root"]),
+        }
+        try:
+            os.lseek(fd, 0, os.SEEK_SET)
+            os.ftruncate(fd, 0)
+            os.write(fd, (json.dumps(record, sort_keys=True) + "\n").encode("utf-8"))
+            os.fsync(fd)
+        except OSError:
+            _unlock_fd(fd)
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            return False
         stat = os.fstat(fd)
         self._lock_fd = fd
         self._lock_identity = (stat.st_dev, stat.st_ino)
+        # Holding the lock proves the previous owner is gone (clean release
+        # removes the file). Keep the record so recovery can be reported.
+        if previous is not None:
+            self._lock_recovery = {
+                "previous_pid": previous.get("pid"),
+                "previous_boot_id": previous.get("boot_id"),
+                "previous_started_at_unix_ns": previous.get("started_at_unix_ns"),
+                "reclaimed": True,
+            }
         return True
 
     def _release_lock(self) -> bool:
@@ -75,22 +195,23 @@ class Supervisor:
         identity = self._lock_identity
         if fd is None or identity is None:
             return False
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        self._lock_fd = None
-        self._lock_identity = None
+        released = False
         try:
             stat = self.paths["lock"].stat(follow_symlinks=False)
-            if (stat.st_dev, stat.st_ino) != identity:
-                return False
-            self.paths["lock"].unlink()
-            return True
-        except FileNotFoundError:
-            return False
-        except OSError:
-            return False
+            if (stat.st_dev, stat.st_ino) == identity:
+                self.paths["lock"].unlink()
+                released = True
+        except (FileNotFoundError, OSError):
+            released = False
+        finally:
+            _unlock_fd(fd)
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            self._lock_fd = None
+            self._lock_identity = None
+        return released
 
     def _transition(self, dst: RuntimeState, *, trigger: str, inputs: dict[str, Any],
                     result: str, reversible: bool = True, rule: str = "lifecycle.transition") -> bool:
@@ -128,7 +249,16 @@ class Supervisor:
             return {"ok": False, "state": self.state.value, "reason": "already running or booting"}
 
         if not self._acquire_lock():
-            return {"ok": False, "state": self.state.value, "reason": "another runtime instance holds the lock"}
+            return {"ok": False, "state": self.state.value,
+                    "reason": "another runtime instance holds the lock"}
+        if self._lock_recovery is not None:
+            try:
+                event(self.paths["events"], event_id="runtime.lock_reclaimed",
+                      summary="recovered the runtime lock after an unclean previous run",
+                      severity="warning", details=dict(self._lock_recovery))
+            except Exception:  # noqa: BLE001
+                # Recovery evidence is best-effort; the boot itself is not blocked.
+                pass
 
         self._boot_started = time.time()
         self._transition(RuntimeState.BOOTING, trigger="start", inputs={"mode": mode},

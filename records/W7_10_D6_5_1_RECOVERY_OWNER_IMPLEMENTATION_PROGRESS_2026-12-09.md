@@ -1,7 +1,7 @@
 # W7.10-D6.5.1 Recovery Owner / Routes — Implementation Progress
 
 Date: 2026-12-09
-Status: IMPLEMENTATION IN PROGRESS — NOT ACCEPTED
+Status: SUPERSEDED — D6.5.1 ACCEPTED (bounded, Linux-verified) 2026-12-09; see final section and records/W7_10_D6_5_1_RECOVERY_HTTP_AND_INSTANCE_LOCK_ACCEPTANCE_2026-12-09.md
 Frozen allowlist: records/W7_10_D6_5_1_IMPLEMENTATION_ALLOWLIST_2026-12-09.md
 
 ## Implemented
@@ -172,3 +172,11 @@ No commit/push, no real API key, no external Provider invocation, no OS credenti
 - Confirmed startup Host cleanup can fail before `demo_host` publication while `host_cleanup_failed` is latched. The coordinator must retain lock based on this latch even when `demo_host is None`.
 - Confirmed listener-close exceptions in the existing sequential finally can skip Host/session cleanup. Coordinator must best-effort independent cleanup, report unclean shutdown, and retain ownership.
 - Added the exact failure-injection cases to design Section 10. Documentation/source review only; runtime/tests unchanged and no tests run. D6.5.1 remains NOT ACCEPTED. Do not bypass the existing test-file execution safety gate.
+
+
+## 2026-12-09 — HTTP matrix + instance lock implemented; bounded acceptance
+
+- The prior test-file execution safety gate did not recur in the current session; recovery HTTP route/failure-injection tests and instance-lock/coordinator tests were added to `tests/test_demo_server.py` (allowlisted file) and executed. This record's earlier "NOT ACCEPTED / tests missing" statements are superseded by this section and the acceptance record.
+- Implemented in `ui/server.py`: exclusive per-canonical-root instance lock (sections 1-10 of the lock decision), constructor rollback ordering, single shutdown coordinator, shared Host-close helper, and `main()` finally via coordinator. Test fixtures/teardowns converted to the coordinator (asserting clean shutdown).
+- Evidence: `tests/test_local_identity.py + tests/test_demo_server.py + tests/test_supervisor_compat.py` — **83 passed in 14.74s**; `py_compile` (server/identity/both test files) and `git diff --check` passed. Real-CLI loopback smoke (real Host): register/login/enroll/shutdown 202 → exit 0 → same-root restart with account preserved and locked routes 401.
+- **D6.5.1 ACCEPTED (bounded, Linux-verified).** Windows/macOS lock execution pending and not claimed; browser E2E remains D6.5.3; D6.3 live-vault remains a Demo B blocker. Next: D6.5.2 source review + frozen allowlist. Full mapping: `records/W7_10_D6_5_1_RECOVERY_HTTP_AND_INSTANCE_LOCK_ACCEPTANCE_2026-12-09.md`.

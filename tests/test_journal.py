@@ -32,3 +32,27 @@ def test_replay():
     assert "s1" not in state["sessions"]
     assert "j1" in state["jobs"]
     assert state["last_seq"] == 3
+
+
+def test_torn_last_journal_line_is_skipped_not_fatal():
+    """Power cut during append can leave one partial line; boot must continue."""
+    with tempfile.TemporaryDirectory() as d:
+        jp = Path(d) / "j.jsonl"
+        append(jp, {"kind": "session_open", "session_id": "s1", "seq": 1})
+        with jp.open("a", encoding="utf-8") as f:
+            f.write('{"kind": "session_open", "session_id": "s2", "s')
+        entries = read_all(jp)
+        assert [e["session_id"] for e in entries] == ["s1"]
+        state = replay({}, entries)
+        assert state["sessions"] == ["s1"]
+
+
+def test_corrupt_checkpoint_is_quarantined_and_treated_as_absent():
+    with tempfile.TemporaryDirectory() as d:
+        cp = Path(d) / "checkpoint.json"
+        cp.write_text('{"state": {"x"', encoding="utf-8")
+        assert read_checkpoint(cp) is None
+        assert not cp.exists()
+        kept = list(Path(d).glob("checkpoint.json.corrupt-*"))
+        assert len(kept) == 1
+        assert kept[0].read_text(encoding="utf-8").startswith('{"state": {"x"')

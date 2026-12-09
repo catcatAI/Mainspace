@@ -25,6 +25,16 @@ Start from repository root:
 PYTHONPATH=. python3 ui/server.py --root /tmp/mainspace-demo-a-acceptance-run-YYYYMMDD-HHMMSS --port 8765
 ```
 
+To accept the installed path instead, use the prefix installer and its launcher:
+
+```sh
+MAINSPACE_DEMO_PREFIX=/tmp/mainspace-demo-a-prefix scripts/install-demo.sh
+MAINSPACE_DEMO_ROOT=/tmp/mainspace-demo-a-acceptance-run-YYYYMMDD-HHMMSS \
+  MAINSPACE_DEMO_PORT=8765 /tmp/mainspace-demo-a-prefix/bin/mainspace-demo
+```
+
+`scripts/install-demo.sh status|update|rollback|uninstall --prefix DIR` manage that prefix. `uninstall` keeps the data root unless `--purge-data` is given. The installer is a local prefix install: it is not an OS package or an automatic updater.
+
 Open `http://127.0.0.1:8765/`. The example root name is a placeholder; choose a new unused name. If startup reports the port occupied, stop and select another unused port; do not broaden the bind address.
 
 ## 3. Acceptance sequence

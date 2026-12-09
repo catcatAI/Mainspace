@@ -27,5 +27,7 @@ Automated DOM checks in headless Chromium against the real UI (logged-in setting
 
 ## Localization and installer
 
-- Localization: the UI is hardcoded zh-Hant with no i18n mechanism; `lang` advertises zh-Hant only. Multi-language support is **not implemented** — Demo C blocker remains.
-- Installer/update/rollback/uninstall: no installer exists; launch is `python3 ui/server.py` per the runbook. Packaging/update lifecycle remains NOT IMPLEMENTED (RG-13).
+> **2026-12-09 correction (D6.9/D6.17/D6.21):** the two findings below were true when this audit ran and are now superseded. Localization exists (zh-Hant/English toggle over chrome, app panels and dynamic messages), and a prefix installer with install/update/rollback/uninstall exists. The remaining Demo C gaps are the ones stated in the corrected lines.
+
+- Localization (superseded): the zh-Hant/English toggle covers static chrome, app panels, prompts and dynamic status messages (D6.17); the browser E2E checks the language round-trip. Screen-reader, Firefox and reduced-motion passes remain open (RG-14).
+- Installer/update/rollback/uninstall (superseded): `scripts/install-demo.sh` provides `install`, `update`, `rollback`, `uninstall` and `status` with lifecycle tests (D6.21). It is not an OS package, signing, automatic update or dependency rollback, and Windows/macOS was not run — RG-13 stays PARTIAL.

@@ -2,6 +2,7 @@
 
 此目錄保存可追溯的工程事實：變更範圍、檔案、測試命令、測試結果、已知限制、未完成風險與對應 commit。
 
+- `W7_10_D6_21_INSTALLER_LIFECYCLE_AND_APP_ERRORS_2026-12-09.md` — installer install/update/rollback/uninstall with lifecycle tests, localized app error messages with a missing-folder hint, rebuilt UI package, and a real installed-launcher trial of all three apps。
 - `W7_10_D6_20_UI_USABILITY_FIXES_2026-12-09.md` — UI review fixes: overlay focus trap and Escape, light-theme button contrast, Settings 2-column layout and long-ID clipping, narrow-rail wrapping, conversation empty state and dock clamp, plain vault text, toast auto-clear, and crash-check process cleanup。
 - `W7_10_D6_19_POWER_CUT_RECOVERY_2026-12-09.md` — 停電/崩潰恢復：runtime lock 改 kernel file lock（自動釋放）、journal 殘行跳過、損壞 checkpoint 隔離、SIGKILL 端到端驗證。
 - `W7_10_D6_18_STALE_RUNTIME_LOCK_RECOVERY_2026-12-09.md` — `demo_host_startup_failed` 的根因（不乾淨結束留下的 runtime lock）、SIGTERM 改走乾淨 drain、登入錯誤帶入 `runtime_lock_held` 與路徑。

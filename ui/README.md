@@ -14,6 +14,13 @@ Open:
 
     http://127.0.0.1:8765/
 
+Or use the prefix installer (adds the credential-vault packages and a `mainspace-demo` launcher):
+
+    scripts/install-demo.sh
+    ~/.mainspace/bin/mainspace-demo
+
+Manage that install with `scripts/install-demo.sh status|update|rollback|uninstall --prefix DIR`. `update` keeps the previous launcher for `rollback`. `uninstall` keeps the Demo data root unless you add `--purge-data`. The installer is a local prefix install, not an OS package or an automatic updater.
+
 The server binds only to 127.0.0.1. Non-loopback bind addresses are rejected. The process owns one MainspaceDemoHost for its entire lifetime and handles requests sequentially. Close the Demo from the page or press Ctrl+C in the terminal.
 
 ## Included applications

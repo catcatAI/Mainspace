@@ -85,6 +85,7 @@ PYTHONPATH=. python3 -m pytest -q \
   tests/test_secret_store.py \
   tests/test_provider_connections.py \
   tests/test_provider_consent.py \
+  tests/test_install_demo_script.py \
   || fail "focused regression failed"
 pass "focused regression"
 echo

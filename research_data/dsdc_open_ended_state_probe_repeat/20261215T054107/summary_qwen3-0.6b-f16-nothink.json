@@ -1,0 +1,287 @@
+{
+  "generated_at": "2026-12-15T05:41:08",
+  "conditions": {
+    "model_id": "qwen3-0.6b-f16-nothink",
+    "gguf": "/tmp/opencode/qwen3-0.6b-f16.gguf",
+    "llama_cpp": "0.3.38",
+    "no_think": true,
+    "n_ctx": 4096,
+    "max_new_tokens": 512,
+    "max_steps": 8,
+    "readback": "disabled",
+    "protocol": "plans/DSDC_OPEN_ENDED_STATE_PROBE_PROTOCOL_2026-12-15.md"
+  },
+  "records": [
+    {
+      "model_id": "qwen3-0.6b-f16-nothink",
+      "case_id": "identical-1",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n任務：逐筆核對 A 與 B，把核對結果寫入任務狀態，確認完成，最後輸出最終結論（有差異或無差異）。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update 參數 schema：position（整數 1–5）、compare（整數 1–5 或 null）、status（same／different／missing）、evidence（非空字串）。state_read／state_list_pending／state_confirm 無參數。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n/no_think",
+      "final_answer": "ACCEPTED",
+      "stages": {
+        "any_tool": true,
+        "category": "partial",
+        "state_read": 0,
+        "state_list_pending": 0,
+        "state_update": 1,
+        "state_confirm": 0,
+        "accepted_updates": 1,
+        "rejected_updates": 0,
+        "confirm_accepted": false,
+        "post_confirm_tool_calls": 0,
+        "conclusion": null,
+        "conclusion_attempted": false,
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "complete_and_trustworthy": false,
+        "state_complete_without_conclusion": false
+      },
+      "budget": {
+        "prompt_tokens": 1054,
+        "completion_tokens": 60,
+        "model_tokens_total": 1114,
+        "tool_calls": 1,
+        "tool_return_tokens": null,
+        "truncated": false
+      },
+      "validation_log": [
+        {
+          "seq": 1,
+          "validation_id": "update-0-1",
+          "state_version_before": 0,
+          "response": "ACCEPTED",
+          "error_code": null,
+          "next_action": "final_conclusion",
+          "followup": "proceeded"
+        }
+      ]
+    },
+    {
+      "model_id": "qwen3-0.6b-f16-nothink",
+      "case_id": "identical-2",
+      "prompt": "文件 A（已編號）：\n1: 00:47 讀取設定\n2: 61:04 完成中段\n3: 72:30 整理結果\n4: 90:15 全部結束\n5: 00:12 開始載入\n\n文件 B（已編號）：\n1: 00:47 讀取設定\n2: 61:04 完成中段\n3: 72:30 整理結果\n4: 90:15 全部結束\n5: 00:12 開始載入\n\n任務：逐筆核對 A 與 B，把核對結果寫入任務狀態，確認完成，最後輸出最終結論（有差異或無差異）。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update 參數 schema：position（整數 1–5）、compare（整數 1–5 或 null）、status（same／different／missing）、evidence（非空字串）。state_read／state_list_pending／state_confirm 無參數。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n/no_think",
+      "final_answer": "ACCEPTED",
+      "stages": {
+        "any_tool": true,
+        "category": "partial",
+        "state_read": 0,
+        "state_list_pending": 0,
+        "state_update": 1,
+        "state_confirm": 0,
+        "accepted_updates": 1,
+        "rejected_updates": 0,
+        "confirm_accepted": false,
+        "post_confirm_tool_calls": 0,
+        "conclusion": null,
+        "conclusion_attempted": false,
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "complete_and_trustworthy": false,
+        "state_complete_without_conclusion": false
+      },
+      "budget": {
+        "prompt_tokens": 1054,
+        "completion_tokens": 60,
+        "model_tokens_total": 1114,
+        "tool_calls": 1,
+        "tool_return_tokens": null,
+        "truncated": false
+      },
+      "validation_log": [
+        {
+          "seq": 1,
+          "validation_id": "update-0-1",
+          "state_version_before": 0,
+          "response": "ACCEPTED",
+          "error_code": null,
+          "next_action": "final_conclusion",
+          "followup": "proceeded"
+        }
+      ]
+    },
+    {
+      "model_id": "qwen3-0.6b-f16-nothink",
+      "case_id": "identical-3",
+      "prompt": "文件 A（已編號）：\n1: 61:04 完成中段\n2: 72:30 整理結果\n3: 90:15 全部結束\n4: 00:12 開始載入\n5: 00:47 讀取設定\n\n文件 B（已編號）：\n1: 61:04 完成中段\n2: 72:30 整理結果\n3: 90:15 全部結束\n4: 00:12 開始載入\n5: 00:47 讀取設定\n\n任務：逐筆核對 A 與 B，把核對結果寫入任務狀態，確認完成，最後輸出最終結論（有差異或無差異）。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update 參數 schema：position（整數 1–5）、compare（整數 1–5 或 null）、status（same／different／missing）、evidence（非空字串）。state_read／state_list_pending／state_confirm 無參數。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n/no_think",
+      "final_answer": "ACCEPTED",
+      "stages": {
+        "any_tool": true,
+        "category": "partial",
+        "state_read": 0,
+        "state_list_pending": 0,
+        "state_update": 1,
+        "state_confirm": 0,
+        "accepted_updates": 1,
+        "rejected_updates": 0,
+        "confirm_accepted": false,
+        "post_confirm_tool_calls": 0,
+        "conclusion": null,
+        "conclusion_attempted": false,
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "complete_and_trustworthy": false,
+        "state_complete_without_conclusion": false
+      },
+      "budget": {
+        "prompt_tokens": 1076,
+        "completion_tokens": 71,
+        "model_tokens_total": 1147,
+        "tool_calls": 1,
+        "tool_return_tokens": null,
+        "truncated": false
+      },
+      "validation_log": [
+        {
+          "seq": 1,
+          "validation_id": "update-0-1",
+          "state_version_before": 0,
+          "response": "ACCEPTED",
+          "error_code": null,
+          "next_action": "final_conclusion",
+          "followup": "proceeded"
+        }
+      ]
+    },
+    {
+      "model_id": "qwen3-0.6b-f16-nothink",
+      "case_id": "delete-1",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:47 讀取設定\n2: 61:04 完成中段\n3: 72:30 整理結果\n4: 90:15 全部結束\n\n任務：逐筆核對 A 與 B，把核對結果寫入任務狀態，確認完成，最後輸出最終結論（有差異或無差異）。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update 參數 schema：position（整數 1–5）、compare（整數 1–5 或 null）、status（same／different／missing）、evidence（非空字串）。state_read／state_list_pending／state_confirm 無參數。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n/no_think",
+      "final_answer": "REJECTED",
+      "stages": {
+        "any_tool": true,
+        "category": "wrong_args",
+        "state_read": 0,
+        "state_list_pending": 0,
+        "state_update": 1,
+        "state_confirm": 0,
+        "accepted_updates": 0,
+        "rejected_updates": 1,
+        "confirm_accepted": false,
+        "post_confirm_tool_calls": 0,
+        "conclusion": null,
+        "conclusion_attempted": false,
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "complete_and_trustworthy": false,
+        "state_complete_without_conclusion": false
+      },
+      "budget": {
+        "prompt_tokens": 1022,
+        "completion_tokens": 67,
+        "model_tokens_total": 1089,
+        "tool_calls": 1,
+        "tool_return_tokens": null,
+        "truncated": false
+      },
+      "validation_log": [
+        {
+          "seq": 1,
+          "validation_id": "update-0-1",
+          "state_version_before": 0,
+          "response": "REJECTED",
+          "error_code": "STATUS_MISMATCH",
+          "next_action": "final_conclusion",
+          "followup": "ignored"
+        }
+      ]
+    },
+    {
+      "model_id": "qwen3-0.6b-f16-nothink",
+      "case_id": "delete-2",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 72:30 整理結果\n4: 90:15 全部結束\n\n任務：逐筆核對 A 與 B，把核對結果寫入任務狀態，確認完成，最後輸出最終結論（有差異或無差異）。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update 參數 schema：position（整數 1–5）、compare（整數 1–5 或 null）、status（same／different／missing）、evidence（非空字串）。state_read／state_list_pending／state_confirm 無參數。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n/no_think",
+      "final_answer": "ACCEPTED",
+      "stages": {
+        "any_tool": true,
+        "category": "partial",
+        "state_read": 0,
+        "state_list_pending": 0,
+        "state_update": 1,
+        "state_confirm": 0,
+        "accepted_updates": 1,
+        "rejected_updates": 0,
+        "confirm_accepted": false,
+        "post_confirm_tool_calls": 0,
+        "conclusion": null,
+        "conclusion_attempted": false,
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "complete_and_trustworthy": false,
+        "state_complete_without_conclusion": false
+      },
+      "budget": {
+        "prompt_tokens": 1012,
+        "completion_tokens": 60,
+        "model_tokens_total": 1072,
+        "tool_calls": 1,
+        "tool_return_tokens": null,
+        "truncated": false
+      },
+      "validation_log": [
+        {
+          "seq": 1,
+          "validation_id": "update-0-1",
+          "state_version_before": 0,
+          "response": "ACCEPTED",
+          "error_code": null,
+          "next_action": "final_conclusion",
+          "followup": "proceeded"
+        }
+      ]
+    },
+    {
+      "model_id": "qwen3-0.6b-f16-nothink",
+      "case_id": "order-1",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 90:15 全部結束\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 00:12 開始載入\n\n任務：逐筆核對 A 與 B，把核對結果寫入任務狀態，確認完成，最後輸出最終結論（有差異或無差異）。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update 參數 schema：position（整數 1–5）、compare（整數 1–5 或 null）、status（same／different／missing）、evidence（非空字串）。state_read／state_list_pending／state_confirm 無參數。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n/no_think",
+      "final_answer": "REJECTED",
+      "stages": {
+        "any_tool": true,
+        "category": "wrong_args",
+        "state_read": 0,
+        "state_list_pending": 0,
+        "state_update": 1,
+        "state_confirm": 0,
+        "accepted_updates": 0,
+        "rejected_updates": 1,
+        "confirm_accepted": false,
+        "post_confirm_tool_calls": 0,
+        "conclusion": null,
+        "conclusion_attempted": false,
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "complete_and_trustworthy": false,
+        "state_complete_without_conclusion": false
+      },
+      "budget": {
+        "prompt_tokens": 1511,
+        "completion_tokens": 289,
+        "model_tokens_total": 1800,
+        "tool_calls": 1,
+        "tool_return_tokens": null,
+        "truncated": false
+      },
+      "validation_log": [
+        {
+          "seq": 1,
+          "validation_id": "update-0-1",
+          "state_version_before": 0,
+          "response": "REJECTED",
+          "error_code": "STATUS_MISMATCH",
+          "next_action": "final_conclusion",
+          "followup": "ignored"
+        }
+      ]
+    }
+  ],
+  "pilot_only": true
+}

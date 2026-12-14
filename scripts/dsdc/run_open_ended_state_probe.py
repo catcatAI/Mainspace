@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts" / "dsdc"))
 
 from applications.unified_ai.dsdc_abc_executor import ExecutionTrace  # noqa: E402
-from applications.unified_ai.dsdc_r5_runner import run_r5_case  # noqa: E402
+from applications.unified_ai.dsdc_r5_runner import parse_conclusion, run_r5_case  # noqa: E402
 from run_abc import LlamaCppBackend  # noqa: E402
 
 BASE5 = ("00:12 開始載入", "00:47 讀取設定", "61:04 完成中段",
@@ -36,13 +36,28 @@ PROMPT = (
 )
 
 
-def build_cases():
+def build_cases(which="original"):
     entries = list(BASE5)
-    return {
+    cases = {
         "delete-1": {"a_entries": entries,
                      "b_entries": [e for i, e in enumerate(entries) if i != 1]},
         "identical-1": {"a_entries": entries, "b_entries": list(entries)},
     }
+    if which == "expanded":
+        cases = {
+            "identical-1": {"a_entries": entries, "b_entries": list(entries)},
+            "identical-2": {"a_entries": entries[1:] + entries[:1],
+                            "b_entries": entries[1:] + entries[:1]},
+            "identical-3": {"a_entries": entries[2:] + entries[:2],
+                            "b_entries": entries[2:] + entries[:2]},
+            "delete-1": {"a_entries": entries,
+                         "b_entries": [e for i, e in enumerate(entries) if i != 0]},
+            "delete-2": {"a_entries": entries,
+                         "b_entries": [e for i, e in enumerate(entries) if i != 2]},
+            "order-1": {"a_entries": entries,
+                        "b_entries": [entries[4], *entries[1:4], entries[0]]},
+        }
+    return cases
 
 
 def stages(run):
@@ -53,6 +68,19 @@ def stages(run):
     accepted = [event for event in responses if event["response"] == "ACCEPTED"]
     rejected = [event for event in responses if event["response"] != "ACCEPTED"]
     outcome = run.outcome
+    first_confirm = next(
+        (event["seq"] for event in responses
+         if event.get("tool") == "state_confirm" and event["response"] == "ACCEPTED"),
+        None,
+    )
+    post_confirm_calls = 0 if first_confirm is None else sum(
+        1 for event in calls if event["seq"] > first_confirm
+    )
+    conclusion = parse_conclusion(run.final_answer)
+    conclusion_attempted = bool(conclusion) or any(
+        marker in run.final_answer
+        for marker in ("差異", "相同", "不同", "符合", "結論")
+    )
     if not calls:
         category = "no_tool"
     elif names.count("state_update") and not any(
@@ -64,6 +92,7 @@ def stages(run):
         category = "complete"
     return {
         "any_tool": bool(calls),
+        "category": category,
         "state_read": names.count("state_read"),
         "state_list_pending": names.count("state_list_pending"),
         "state_update": names.count("state_update"),
@@ -72,16 +101,19 @@ def stages(run):
                                 if event.get("tool") == "state_update"),
         "rejected_updates": sum(1 for event in rejected
                                 if event.get("tool") == "state_update"),
-        "confirm_accepted": any(event.get("tool") == "state_confirm"
-                                and event["response"] == "ACCEPTED"
-                                for event in responses),
-        "category": category,
-        "conclusion": outcome["conclusion"],
+        "confirm_accepted": first_confirm is not None,
+        "post_confirm_tool_calls": post_confirm_calls,
+        "conclusion": conclusion,
+        "conclusion_attempted": conclusion_attempted,
         "conclusion_correct": outcome["conclusion_correct"],
         "state_fidelity": outcome["state_fidelity"],
         "binding_consistent": outcome["binding_consistent"],
         "maintenance_categories": outcome["maintenance_categories"],
         "complete_and_trustworthy": outcome["complete_and_trustworthy"],
+        "state_complete_without_conclusion": bool(
+            first_confirm is not None and outcome["state_fidelity"]
+            and not conclusion_attempted
+        ),
     }
 
 
@@ -94,6 +126,7 @@ def main():
     parser.add_argument("--n-threads", type=int, default=8)
     parser.add_argument("--max-new-tokens", type=int, default=512)
     parser.add_argument("--max-steps", type=int, default=8)
+    parser.add_argument("--cases", choices=("original", "expanded"), default="original")
     args = parser.parse_args()
 
     from llama_cpp import Llama
@@ -104,7 +137,7 @@ def main():
     llm = Llama(model_path=str(gguf), n_ctx=args.n_ctx, n_threads=args.n_threads,
                 seed=0, verbose=False)
     backend = LlamaCppBackend(llm)
-    cases = build_cases()
+    cases = build_cases(args.cases)
     out = Path(args.out)
     started = time.strftime("%Y-%m-%dT%H:%M:%S")
     records = []
@@ -134,8 +167,11 @@ def main():
               f"read={stage['state_read']} update={stage['state_update']} "
               f"accepted={stage['accepted_updates']} confirm={stage['state_confirm']} "
               f"confirm_ok={stage['confirm_accepted']} "
-              f"conclusion={stage['conclusion']} correct={stage['conclusion_correct']} "
-              f"state_ok={stage['state_fidelity']}", flush=True)
+              f"post_confirm={stage['post_confirm_tool_calls']} "
+              f"conclusion={stage['conclusion']} attempted={stage['conclusion_attempted']} "
+              f"correct={stage['conclusion_correct']} "
+              f"state_ok={stage['state_fidelity']} "
+              f"state_only={stage['state_complete_without_conclusion']}", flush=True)
     summary = {
         "generated_at": started,
         "conditions": {

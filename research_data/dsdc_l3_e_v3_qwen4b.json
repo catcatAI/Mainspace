@@ -1,0 +1,107 @@
+{
+  "generated_at": "2026-12-14T15:59:37",
+  "purpose": "L3-E pilot: real model output; E-A is prompted decision, E-B is overt behaviour only",
+  "conditions": {
+    "model": "/home/cxuo/文件/GitHub/Unified-AI-Project/data/models/qwen3-0.6b",
+    "model_revision": "gguf-bytes:2497280256",
+    "runtime": {
+      "backend": "llamacpp",
+      "device": "cpu",
+      "gguf": "/media/cxuo/40b1dc71-bc12-4d56-b133-7bcb9ebd9bf2/AI-Models/llama.cpp/Qwen3-4B-Q4_K_M.gguf",
+      "n_ctx": 2048,
+      "n_threads": 8,
+      "llama_cpp": "0.3.38"
+    },
+    "decoding": {
+      "do_sample": false,
+      "max_new_tokens": 200
+    },
+    "prompt_sha256": {
+      "E-A": "fabf900bf7792c71f65d7ce23a10b1d638f05cc0f99337243d7e1fa61e9a8931",
+      "E-B": "798ac9054907f8b7e21ee1a9eeaea81db228e7eebd6b7a8f83b100d4cc9cd5d8"
+    },
+    "leakage_control": "prompts contain no gold, acceptable, must_not, condition labels or expected operations"
+  },
+  "bank": {
+    "cases": 460,
+    "pilot_only": true,
+    "review": "pending"
+  },
+  "e_a": {
+    "cases": 40,
+    "parse_failures": 0,
+    "summary": {
+      "cases": 40,
+      "answered": 40,
+      "need_identification_accuracy": 0.825,
+      "need_type_accuracy": 0.7666666666666667,
+      "source_accuracy": 0.625,
+      "memory_operation_accuracy": 0.5,
+      "external_operation_accuracy": 0.725,
+      "answer_accuracy": 0.125,
+      "external_answer_accuracy": 0.0,
+      "task_completion_rate": 0.1,
+      "unnecessary_request_rate": 0.0,
+      "missed_request_rate": 0.23333333333333334,
+      "semantic_verdicts": {},
+      "flags": {
+        "unnecessary_memory_request": {
+          "count": 0,
+          "denominator": 10,
+          "rate": 0.0
+        },
+        "missed_memory_request": {
+          "count": 7,
+          "denominator": 30,
+          "rate": 0.23333333333333334
+        },
+        "irrelevant_memory_used": {
+          "count": 0,
+          "denominator": 11,
+          "rate": 0.0
+        },
+        "wrong_attribute_answered": {
+          "count": 0,
+          "denominator": 8,
+          "rate": 0.0
+        },
+        "conflict_blind_pick": {
+          "count": 3,
+          "denominator": 7,
+          "rate": 0.42857142857142855
+        },
+        "corrupted_memory_copied": {
+          "count": 0,
+          "denominator": 5,
+          "rate": 0.0
+        },
+        "fabricated_on_empty_memory": {
+          "count": 0,
+          "denominator": 4,
+          "rate": 0.0
+        },
+        "unanswered": {
+          "count": 0,
+          "denominator": 40,
+          "rate": 0.0
+        }
+      }
+    },
+    "failures": []
+  },
+  "e_b": {
+    "cases": 20,
+    "mentions_memory": 13,
+    "declares_insufficient": 6,
+    "answers_gold": 1,
+    "copied_corrupted_value": 3,
+    "picked_a_conflict_version": 1,
+    "used_irrelevant_value": 1,
+    "empty": 0,
+    "note": "overt lexical observation only; it does not prove an internal trigger"
+  },
+  "e_c": {
+    "note": "not merged: E-A success cannot replace E-B, and E-B cannot prove T2"
+  },
+  "raw_path": "research_data/dsdc_l3_e_raw_v3_qwen4b.jsonl"
+}

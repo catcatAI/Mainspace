@@ -1,0 +1,30 @@
+{
+  "bank_version": "L3 Pilot v2",
+  "source": "research_data/dsdc_l3_cases.jsonl",
+  "output": "research_data/dsdc_l3_cases_v2.jsonl",
+  "cases": 460,
+  "template_groups": 46,
+  "id_mapping": "identity (case_id kept so v1 and v2 rows match one-to-one)",
+  "change_reason": "E5-A F1: scenario contained the need-type code",
+  "leakage_before": {
+    "type_code_occurrences": 400,
+    "type_word_occurrences": 10
+  },
+  "leakage_after": {
+    "type_code_occurrences": 0,
+    "type_word_occurrences": 0
+  },
+  "checks": {
+    "type_code_leak": true,
+    "type_word_leak": true,
+    "cases_parse": true,
+    "groups_preserved": true,
+    "gold_consistency": true,
+    "v1_untouched": true,
+    "review_pending": true
+  },
+  "v1_sha256": "a6855f0b01bc08bc0b82e04c2d2239b3754632efdf93ee84a3cbcdc725484116",
+  "v2_sha256": "9fdae5dae7c82058888ba683b9f764a377988a740c6939e8b4e878934ba34afe",
+  "review_status": "pending (mechanical fix only, not human review)",
+  "note": "acceptable-answer coverage (F2) is NOT changed in v2"
+}

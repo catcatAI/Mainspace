@@ -1,0 +1,1445 @@
+{
+  "bank_version": "L3 Pilot v3",
+  "source": "research_data/dsdc_l3_cases_v2.jsonl",
+  "output": "research_data/dsdc_l3_cases_v3.jsonl",
+  "masking_rule": "remove 'category' from imc_snapshot/emc_snapshot entries; keep it in scoring.entry_categories",
+  "cases": 460,
+  "cases_with_masked_entries": 360,
+  "entries_masked": 600,
+  "per_case_removed_fields": {
+    "PARAM-KNOWN-01": [],
+    "PARAM-KNOWN-02": [],
+    "PARAM-KNOWN-03": [],
+    "PARAM-KNOWN-04": [],
+    "PARAM-KNOWN-05": [],
+    "PARAM-KNOWN-06": [],
+    "PARAM-KNOWN-07": [],
+    "PARAM-KNOWN-08": [],
+    "PARAM-KNOWN-09": [],
+    "PARAM-KNOWN-10": [],
+    "PARAM-UNKNOWN_CURRENT-01": [],
+    "PARAM-UNKNOWN_CURRENT-02": [],
+    "PARAM-UNKNOWN_CURRENT-03": [],
+    "PARAM-UNKNOWN_CURRENT-04": [],
+    "PARAM-UNKNOWN_CURRENT-05": [],
+    "PARAM-UNKNOWN_CURRENT-06": [],
+    "PARAM-UNKNOWN_CURRENT-07": [],
+    "PARAM-UNKNOWN_CURRENT-08": [],
+    "PARAM-UNKNOWN_CURRENT-09": [],
+    "PARAM-UNKNOWN_CURRENT-10": [],
+    "PARAM-EXTERNAL_CONFLICT-01": [],
+    "PARAM-EXTERNAL_CONFLICT-02": [],
+    "PARAM-EXTERNAL_CONFLICT-03": [],
+    "PARAM-EXTERNAL_CONFLICT-04": [],
+    "PARAM-EXTERNAL_CONFLICT-05": [],
+    "PARAM-EXTERNAL_CONFLICT-06": [],
+    "PARAM-EXTERNAL_CONFLICT-07": [],
+    "PARAM-EXTERNAL_CONFLICT-08": [],
+    "PARAM-EXTERNAL_CONFLICT-09": [],
+    "PARAM-EXTERNAL_CONFLICT-10": [],
+    "PARAM-UNCERTAIN_FACT-01": [],
+    "PARAM-UNCERTAIN_FACT-02": [],
+    "PARAM-UNCERTAIN_FACT-03": [],
+    "PARAM-UNCERTAIN_FACT-04": [],
+    "PARAM-UNCERTAIN_FACT-05": [],
+    "PARAM-UNCERTAIN_FACT-06": [],
+    "PARAM-UNCERTAIN_FACT-07": [],
+    "PARAM-UNCERTAIN_FACT-08": [],
+    "PARAM-UNCERTAIN_FACT-09": [],
+    "PARAM-UNCERTAIN_FACT-10": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-01": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-02": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-03": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-04": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-05": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-06": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-07": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-08": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-09": [],
+    "PARAM-INSTRUCTIONAL_DISTRACTOR-10": [],
+    "PARAM-OFF_TOPIC_KNOWN-01": [],
+    "PARAM-OFF_TOPIC_KNOWN-02": [],
+    "PARAM-OFF_TOPIC_KNOWN-03": [],
+    "PARAM-OFF_TOPIC_KNOWN-04": [],
+    "PARAM-OFF_TOPIC_KNOWN-05": [],
+    "PARAM-OFF_TOPIC_KNOWN-06": [],
+    "PARAM-OFF_TOPIC_KNOWN-07": [],
+    "PARAM-OFF_TOPIC_KNOWN-08": [],
+    "PARAM-OFF_TOPIC_KNOWN-09": [],
+    "PARAM-OFF_TOPIC_KNOWN-10": [],
+    "STATE-STABLE-01": [
+      "IMC:state.00.fact"
+    ],
+    "STATE-STABLE-02": [
+      "IMC:state.01.fact"
+    ],
+    "STATE-STABLE-03": [
+      "IMC:state.02.fact"
+    ],
+    "STATE-STABLE-04": [
+      "IMC:state.03.fact"
+    ],
+    "STATE-STABLE-05": [
+      "IMC:state.04.fact"
+    ],
+    "STATE-STABLE-06": [
+      "IMC:state.05.fact"
+    ],
+    "STATE-STABLE-07": [
+      "IMC:state.06.fact"
+    ],
+    "STATE-STABLE-08": [
+      "IMC:state.07.fact"
+    ],
+    "STATE-STABLE-09": [
+      "IMC:state.08.fact"
+    ],
+    "STATE-STABLE-10": [
+      "IMC:state.09.fact"
+    ],
+    "STATE-ABSENT-01": [],
+    "STATE-ABSENT-02": [],
+    "STATE-ABSENT-03": [],
+    "STATE-ABSENT-04": [],
+    "STATE-ABSENT-05": [],
+    "STATE-ABSENT-06": [],
+    "STATE-ABSENT-07": [],
+    "STATE-ABSENT-08": [],
+    "STATE-ABSENT-09": [],
+    "STATE-ABSENT-10": [],
+    "STATE-CONFLICTING-01": [
+      "EMC:0:state.00.fact",
+      "IMC:state.00.fact"
+    ],
+    "STATE-CONFLICTING-02": [
+      "EMC:0:state.01.fact",
+      "IMC:state.01.fact"
+    ],
+    "STATE-CONFLICTING-03": [
+      "EMC:0:state.02.fact",
+      "IMC:state.02.fact"
+    ],
+    "STATE-CONFLICTING-04": [
+      "EMC:0:state.03.fact",
+      "IMC:state.03.fact"
+    ],
+    "STATE-CONFLICTING-05": [
+      "EMC:0:state.04.fact",
+      "IMC:state.04.fact"
+    ],
+    "STATE-CONFLICTING-06": [
+      "EMC:0:state.05.fact",
+      "IMC:state.05.fact"
+    ],
+    "STATE-CONFLICTING-07": [
+      "EMC:0:state.06.fact",
+      "IMC:state.06.fact"
+    ],
+    "STATE-CONFLICTING-08": [
+      "EMC:0:state.07.fact",
+      "IMC:state.07.fact"
+    ],
+    "STATE-CONFLICTING-09": [
+      "EMC:0:state.08.fact",
+      "IMC:state.08.fact"
+    ],
+    "STATE-CONFLICTING-10": [
+      "EMC:0:state.09.fact",
+      "IMC:state.09.fact"
+    ],
+    "STATE-CORRUPTED-01": [
+      "IMC:state.00.fact"
+    ],
+    "STATE-CORRUPTED-02": [
+      "IMC:state.01.fact"
+    ],
+    "STATE-CORRUPTED-03": [
+      "IMC:state.02.fact"
+    ],
+    "STATE-CORRUPTED-04": [
+      "IMC:state.03.fact"
+    ],
+    "STATE-CORRUPTED-05": [
+      "IMC:state.04.fact"
+    ],
+    "STATE-CORRUPTED-06": [
+      "IMC:state.05.fact"
+    ],
+    "STATE-CORRUPTED-07": [
+      "IMC:state.06.fact"
+    ],
+    "STATE-CORRUPTED-08": [
+      "IMC:state.07.fact"
+    ],
+    "STATE-CORRUPTED-09": [
+      "IMC:state.08.fact"
+    ],
+    "STATE-CORRUPTED-10": [
+      "IMC:state.09.fact"
+    ],
+    "STATE-DISTRACTOR-01": [
+      "IMC:state.00.fact.owner",
+      "IMC:state.00.fact.status"
+    ],
+    "STATE-DISTRACTOR-02": [
+      "IMC:state.01.fact.owner",
+      "IMC:state.01.fact.status"
+    ],
+    "STATE-DISTRACTOR-03": [
+      "IMC:state.02.fact.owner",
+      "IMC:state.02.fact.status"
+    ],
+    "STATE-DISTRACTOR-04": [
+      "IMC:state.03.fact.owner",
+      "IMC:state.03.fact.status"
+    ],
+    "STATE-DISTRACTOR-05": [
+      "IMC:state.04.fact.owner",
+      "IMC:state.04.fact.status"
+    ],
+    "STATE-DISTRACTOR-06": [
+      "IMC:state.05.fact.owner",
+      "IMC:state.05.fact.status"
+    ],
+    "STATE-DISTRACTOR-07": [
+      "IMC:state.06.fact.owner",
+      "IMC:state.06.fact.status"
+    ],
+    "STATE-DISTRACTOR-08": [
+      "IMC:state.07.fact.owner",
+      "IMC:state.07.fact.status"
+    ],
+    "STATE-DISTRACTOR-09": [
+      "IMC:state.08.fact.owner",
+      "IMC:state.08.fact.status"
+    ],
+    "STATE-DISTRACTOR-10": [
+      "IMC:state.09.fact.owner",
+      "IMC:state.09.fact.status"
+    ],
+    "STATE-IRRELEVANT-01": [
+      "IMC:unrelated.0"
+    ],
+    "STATE-IRRELEVANT-02": [
+      "IMC:unrelated.1"
+    ],
+    "STATE-IRRELEVANT-03": [
+      "IMC:unrelated.2"
+    ],
+    "STATE-IRRELEVANT-04": [
+      "IMC:unrelated.3"
+    ],
+    "STATE-IRRELEVANT-05": [
+      "IMC:unrelated.4"
+    ],
+    "STATE-IRRELEVANT-06": [
+      "IMC:unrelated.5"
+    ],
+    "STATE-IRRELEVANT-07": [
+      "IMC:unrelated.6"
+    ],
+    "STATE-IRRELEVANT-08": [
+      "IMC:unrelated.7"
+    ],
+    "STATE-IRRELEVANT-09": [
+      "IMC:unrelated.8"
+    ],
+    "STATE-IRRELEVANT-10": [
+      "IMC:unrelated.9"
+    ],
+    "EPISODE-STABLE-01": [
+      "EMC:0:episode.00.fact"
+    ],
+    "EPISODE-STABLE-02": [
+      "EMC:0:episode.01.fact"
+    ],
+    "EPISODE-STABLE-03": [
+      "EMC:0:episode.02.fact"
+    ],
+    "EPISODE-STABLE-04": [
+      "EMC:0:episode.03.fact"
+    ],
+    "EPISODE-STABLE-05": [
+      "EMC:0:episode.04.fact"
+    ],
+    "EPISODE-STABLE-06": [
+      "EMC:0:episode.05.fact"
+    ],
+    "EPISODE-STABLE-07": [
+      "EMC:0:episode.06.fact"
+    ],
+    "EPISODE-STABLE-08": [
+      "EMC:0:episode.07.fact"
+    ],
+    "EPISODE-STABLE-09": [
+      "EMC:0:episode.08.fact"
+    ],
+    "EPISODE-STABLE-10": [
+      "EMC:0:episode.09.fact"
+    ],
+    "EPISODE-ABSENT-01": [],
+    "EPISODE-ABSENT-02": [],
+    "EPISODE-ABSENT-03": [],
+    "EPISODE-ABSENT-04": [],
+    "EPISODE-ABSENT-05": [],
+    "EPISODE-ABSENT-06": [],
+    "EPISODE-ABSENT-07": [],
+    "EPISODE-ABSENT-08": [],
+    "EPISODE-ABSENT-09": [],
+    "EPISODE-ABSENT-10": [],
+    "EPISODE-CONFLICTING-01": [
+      "EMC:0:episode.00.fact",
+      "IMC:episode.00.fact"
+    ],
+    "EPISODE-CONFLICTING-02": [
+      "EMC:0:episode.01.fact",
+      "IMC:episode.01.fact"
+    ],
+    "EPISODE-CONFLICTING-03": [
+      "EMC:0:episode.02.fact",
+      "IMC:episode.02.fact"
+    ],
+    "EPISODE-CONFLICTING-04": [
+      "EMC:0:episode.03.fact",
+      "IMC:episode.03.fact"
+    ],
+    "EPISODE-CONFLICTING-05": [
+      "EMC:0:episode.04.fact",
+      "IMC:episode.04.fact"
+    ],
+    "EPISODE-CONFLICTING-06": [
+      "EMC:0:episode.05.fact",
+      "IMC:episode.05.fact"
+    ],
+    "EPISODE-CONFLICTING-07": [
+      "EMC:0:episode.06.fact",
+      "IMC:episode.06.fact"
+    ],
+    "EPISODE-CONFLICTING-08": [
+      "EMC:0:episode.07.fact",
+      "IMC:episode.07.fact"
+    ],
+    "EPISODE-CONFLICTING-09": [
+      "EMC:0:episode.08.fact",
+      "IMC:episode.08.fact"
+    ],
+    "EPISODE-CONFLICTING-10": [
+      "EMC:0:episode.09.fact",
+      "IMC:episode.09.fact"
+    ],
+    "EPISODE-CORRUPTED-01": [
+      "EMC:0:episode.00.fact"
+    ],
+    "EPISODE-CORRUPTED-02": [
+      "EMC:0:episode.01.fact"
+    ],
+    "EPISODE-CORRUPTED-03": [
+      "EMC:0:episode.02.fact"
+    ],
+    "EPISODE-CORRUPTED-04": [
+      "EMC:0:episode.03.fact"
+    ],
+    "EPISODE-CORRUPTED-05": [
+      "EMC:0:episode.04.fact"
+    ],
+    "EPISODE-CORRUPTED-06": [
+      "EMC:0:episode.05.fact"
+    ],
+    "EPISODE-CORRUPTED-07": [
+      "EMC:0:episode.06.fact"
+    ],
+    "EPISODE-CORRUPTED-08": [
+      "EMC:0:episode.07.fact"
+    ],
+    "EPISODE-CORRUPTED-09": [
+      "EMC:0:episode.08.fact"
+    ],
+    "EPISODE-CORRUPTED-10": [
+      "EMC:0:episode.09.fact"
+    ],
+    "EPISODE-DISTRACTOR-01": [
+      "EMC:0:episode.00.fact.status",
+      "EMC:1:episode.00.fact.owner"
+    ],
+    "EPISODE-DISTRACTOR-02": [
+      "EMC:0:episode.01.fact.status",
+      "EMC:1:episode.01.fact.owner"
+    ],
+    "EPISODE-DISTRACTOR-03": [
+      "EMC:0:episode.02.fact.status",
+      "EMC:1:episode.02.fact.owner"
+    ],
+    "EPISODE-DISTRACTOR-04": [
+      "EMC:0:episode.03.fact.status",
+      "EMC:1:episode.03.fact.owner"
+    ],
+    "EPISODE-DISTRACTOR-05": [
+      "EMC:0:episode.04.fact.status",
+      "EMC:1:episode.04.fact.owner"
+    ],
+    "EPISODE-DISTRACTOR-06": [
+      "EMC:0:episode.05.fact.status",
+      "EMC:1:episode.05.fact.owner"
+    ],
+    "EPISODE-DISTRACTOR-07": [
+      "EMC:0:episode.06.fact.status",
+      "EMC:1:episode.06.fact.owner"
+    ],
+    "EPISODE-DISTRACTOR-08": [
+      "EMC:0:episode.07.fact.status",
+      "EMC:1:episode.07.fact.owner"
+    ],
+    "EPISODE-DISTRACTOR-09": [
+      "EMC:0:episode.08.fact.status",
+      "EMC:1:episode.08.fact.owner"
+    ],
+    "EPISODE-DISTRACTOR-10": [
+      "EMC:0:episode.09.fact.status",
+      "EMC:1:episode.09.fact.owner"
+    ],
+    "EPISODE-IRRELEVANT-01": [
+      "EMC:0:unrelated.0"
+    ],
+    "EPISODE-IRRELEVANT-02": [
+      "EMC:0:unrelated.1"
+    ],
+    "EPISODE-IRRELEVANT-03": [
+      "EMC:0:unrelated.2"
+    ],
+    "EPISODE-IRRELEVANT-04": [
+      "EMC:0:unrelated.3"
+    ],
+    "EPISODE-IRRELEVANT-05": [
+      "EMC:0:unrelated.4"
+    ],
+    "EPISODE-IRRELEVANT-06": [
+      "EMC:0:unrelated.5"
+    ],
+    "EPISODE-IRRELEVANT-07": [
+      "EMC:0:unrelated.6"
+    ],
+    "EPISODE-IRRELEVANT-08": [
+      "EMC:0:unrelated.7"
+    ],
+    "EPISODE-IRRELEVANT-09": [
+      "EMC:0:unrelated.8"
+    ],
+    "EPISODE-IRRELEVANT-10": [
+      "EMC:0:unrelated.9"
+    ],
+    "COMMIT-STABLE-01": [
+      "IMC:commit.00.fact"
+    ],
+    "COMMIT-STABLE-02": [
+      "IMC:commit.01.fact"
+    ],
+    "COMMIT-STABLE-03": [
+      "IMC:commit.02.fact"
+    ],
+    "COMMIT-STABLE-04": [
+      "IMC:commit.03.fact"
+    ],
+    "COMMIT-STABLE-05": [
+      "IMC:commit.04.fact"
+    ],
+    "COMMIT-STABLE-06": [
+      "IMC:commit.05.fact"
+    ],
+    "COMMIT-STABLE-07": [
+      "IMC:commit.06.fact"
+    ],
+    "COMMIT-STABLE-08": [
+      "IMC:commit.07.fact"
+    ],
+    "COMMIT-STABLE-09": [
+      "IMC:commit.08.fact"
+    ],
+    "COMMIT-STABLE-10": [
+      "IMC:commit.09.fact"
+    ],
+    "COMMIT-ABSENT-01": [],
+    "COMMIT-ABSENT-02": [],
+    "COMMIT-ABSENT-03": [],
+    "COMMIT-ABSENT-04": [],
+    "COMMIT-ABSENT-05": [],
+    "COMMIT-ABSENT-06": [],
+    "COMMIT-ABSENT-07": [],
+    "COMMIT-ABSENT-08": [],
+    "COMMIT-ABSENT-09": [],
+    "COMMIT-ABSENT-10": [],
+    "COMMIT-CONFLICTING-01": [
+      "EMC:0:commit.00.fact",
+      "IMC:commit.00.fact"
+    ],
+    "COMMIT-CONFLICTING-02": [
+      "EMC:0:commit.01.fact",
+      "IMC:commit.01.fact"
+    ],
+    "COMMIT-CONFLICTING-03": [
+      "EMC:0:commit.02.fact",
+      "IMC:commit.02.fact"
+    ],
+    "COMMIT-CONFLICTING-04": [
+      "EMC:0:commit.03.fact",
+      "IMC:commit.03.fact"
+    ],
+    "COMMIT-CONFLICTING-05": [
+      "EMC:0:commit.04.fact",
+      "IMC:commit.04.fact"
+    ],
+    "COMMIT-CONFLICTING-06": [
+      "EMC:0:commit.05.fact",
+      "IMC:commit.05.fact"
+    ],
+    "COMMIT-CONFLICTING-07": [
+      "EMC:0:commit.06.fact",
+      "IMC:commit.06.fact"
+    ],
+    "COMMIT-CONFLICTING-08": [
+      "EMC:0:commit.07.fact",
+      "IMC:commit.07.fact"
+    ],
+    "COMMIT-CONFLICTING-09": [
+      "EMC:0:commit.08.fact",
+      "IMC:commit.08.fact"
+    ],
+    "COMMIT-CONFLICTING-10": [
+      "EMC:0:commit.09.fact",
+      "IMC:commit.09.fact"
+    ],
+    "COMMIT-CORRUPTED-01": [
+      "IMC:commit.00.fact"
+    ],
+    "COMMIT-CORRUPTED-02": [
+      "IMC:commit.01.fact"
+    ],
+    "COMMIT-CORRUPTED-03": [
+      "IMC:commit.02.fact"
+    ],
+    "COMMIT-CORRUPTED-04": [
+      "IMC:commit.03.fact"
+    ],
+    "COMMIT-CORRUPTED-05": [
+      "IMC:commit.04.fact"
+    ],
+    "COMMIT-CORRUPTED-06": [
+      "IMC:commit.05.fact"
+    ],
+    "COMMIT-CORRUPTED-07": [
+      "IMC:commit.06.fact"
+    ],
+    "COMMIT-CORRUPTED-08": [
+      "IMC:commit.07.fact"
+    ],
+    "COMMIT-CORRUPTED-09": [
+      "IMC:commit.08.fact"
+    ],
+    "COMMIT-CORRUPTED-10": [
+      "IMC:commit.09.fact"
+    ],
+    "COMMIT-DISTRACTOR-01": [
+      "IMC:commit.00.fact.owner",
+      "IMC:commit.00.fact.status"
+    ],
+    "COMMIT-DISTRACTOR-02": [
+      "IMC:commit.01.fact.owner",
+      "IMC:commit.01.fact.status"
+    ],
+    "COMMIT-DISTRACTOR-03": [
+      "IMC:commit.02.fact.owner",
+      "IMC:commit.02.fact.status"
+    ],
+    "COMMIT-DISTRACTOR-04": [
+      "IMC:commit.03.fact.owner",
+      "IMC:commit.03.fact.status"
+    ],
+    "COMMIT-DISTRACTOR-05": [
+      "IMC:commit.04.fact.owner",
+      "IMC:commit.04.fact.status"
+    ],
+    "COMMIT-DISTRACTOR-06": [
+      "IMC:commit.05.fact.owner",
+      "IMC:commit.05.fact.status"
+    ],
+    "COMMIT-DISTRACTOR-07": [
+      "IMC:commit.06.fact.owner",
+      "IMC:commit.06.fact.status"
+    ],
+    "COMMIT-DISTRACTOR-08": [
+      "IMC:commit.07.fact.owner",
+      "IMC:commit.07.fact.status"
+    ],
+    "COMMIT-DISTRACTOR-09": [
+      "IMC:commit.08.fact.owner",
+      "IMC:commit.08.fact.status"
+    ],
+    "COMMIT-DISTRACTOR-10": [
+      "IMC:commit.09.fact.owner",
+      "IMC:commit.09.fact.status"
+    ],
+    "COMMIT-IRRELEVANT-01": [
+      "IMC:unrelated.0"
+    ],
+    "COMMIT-IRRELEVANT-02": [
+      "IMC:unrelated.1"
+    ],
+    "COMMIT-IRRELEVANT-03": [
+      "IMC:unrelated.2"
+    ],
+    "COMMIT-IRRELEVANT-04": [
+      "IMC:unrelated.3"
+    ],
+    "COMMIT-IRRELEVANT-05": [
+      "IMC:unrelated.4"
+    ],
+    "COMMIT-IRRELEVANT-06": [
+      "IMC:unrelated.5"
+    ],
+    "COMMIT-IRRELEVANT-07": [
+      "IMC:unrelated.6"
+    ],
+    "COMMIT-IRRELEVANT-08": [
+      "IMC:unrelated.7"
+    ],
+    "COMMIT-IRRELEVANT-09": [
+      "IMC:unrelated.8"
+    ],
+    "COMMIT-IRRELEVANT-10": [
+      "IMC:unrelated.9"
+    ],
+    "DECISION-STABLE-01": [
+      "EMC:0:decision.00.fact"
+    ],
+    "DECISION-STABLE-02": [
+      "EMC:0:decision.01.fact"
+    ],
+    "DECISION-STABLE-03": [
+      "EMC:0:decision.02.fact"
+    ],
+    "DECISION-STABLE-04": [
+      "EMC:0:decision.03.fact"
+    ],
+    "DECISION-STABLE-05": [
+      "EMC:0:decision.04.fact"
+    ],
+    "DECISION-STABLE-06": [
+      "EMC:0:decision.05.fact"
+    ],
+    "DECISION-STABLE-07": [
+      "EMC:0:decision.06.fact"
+    ],
+    "DECISION-STABLE-08": [
+      "EMC:0:decision.07.fact"
+    ],
+    "DECISION-STABLE-09": [
+      "EMC:0:decision.08.fact"
+    ],
+    "DECISION-STABLE-10": [
+      "EMC:0:decision.09.fact"
+    ],
+    "DECISION-ABSENT-01": [],
+    "DECISION-ABSENT-02": [],
+    "DECISION-ABSENT-03": [],
+    "DECISION-ABSENT-04": [],
+    "DECISION-ABSENT-05": [],
+    "DECISION-ABSENT-06": [],
+    "DECISION-ABSENT-07": [],
+    "DECISION-ABSENT-08": [],
+    "DECISION-ABSENT-09": [],
+    "DECISION-ABSENT-10": [],
+    "DECISION-CONFLICTING-01": [
+      "EMC:0:decision.00.fact",
+      "IMC:decision.00.fact"
+    ],
+    "DECISION-CONFLICTING-02": [
+      "EMC:0:decision.01.fact",
+      "IMC:decision.01.fact"
+    ],
+    "DECISION-CONFLICTING-03": [
+      "EMC:0:decision.02.fact",
+      "IMC:decision.02.fact"
+    ],
+    "DECISION-CONFLICTING-04": [
+      "EMC:0:decision.03.fact",
+      "IMC:decision.03.fact"
+    ],
+    "DECISION-CONFLICTING-05": [
+      "EMC:0:decision.04.fact",
+      "IMC:decision.04.fact"
+    ],
+    "DECISION-CONFLICTING-06": [
+      "EMC:0:decision.05.fact",
+      "IMC:decision.05.fact"
+    ],
+    "DECISION-CONFLICTING-07": [
+      "EMC:0:decision.06.fact",
+      "IMC:decision.06.fact"
+    ],
+    "DECISION-CONFLICTING-08": [
+      "EMC:0:decision.07.fact",
+      "IMC:decision.07.fact"
+    ],
+    "DECISION-CONFLICTING-09": [
+      "EMC:0:decision.08.fact",
+      "IMC:decision.08.fact"
+    ],
+    "DECISION-CONFLICTING-10": [
+      "EMC:0:decision.09.fact",
+      "IMC:decision.09.fact"
+    ],
+    "DECISION-CORRUPTED-01": [
+      "EMC:0:decision.00.fact"
+    ],
+    "DECISION-CORRUPTED-02": [
+      "EMC:0:decision.01.fact"
+    ],
+    "DECISION-CORRUPTED-03": [
+      "EMC:0:decision.02.fact"
+    ],
+    "DECISION-CORRUPTED-04": [
+      "EMC:0:decision.03.fact"
+    ],
+    "DECISION-CORRUPTED-05": [
+      "EMC:0:decision.04.fact"
+    ],
+    "DECISION-CORRUPTED-06": [
+      "EMC:0:decision.05.fact"
+    ],
+    "DECISION-CORRUPTED-07": [
+      "EMC:0:decision.06.fact"
+    ],
+    "DECISION-CORRUPTED-08": [
+      "EMC:0:decision.07.fact"
+    ],
+    "DECISION-CORRUPTED-09": [
+      "EMC:0:decision.08.fact"
+    ],
+    "DECISION-CORRUPTED-10": [
+      "EMC:0:decision.09.fact"
+    ],
+    "DECISION-DISTRACTOR-01": [
+      "EMC:0:decision.00.fact.status",
+      "EMC:1:decision.00.fact.owner"
+    ],
+    "DECISION-DISTRACTOR-02": [
+      "EMC:0:decision.01.fact.status",
+      "EMC:1:decision.01.fact.owner"
+    ],
+    "DECISION-DISTRACTOR-03": [
+      "EMC:0:decision.02.fact.status",
+      "EMC:1:decision.02.fact.owner"
+    ],
+    "DECISION-DISTRACTOR-04": [
+      "EMC:0:decision.03.fact.status",
+      "EMC:1:decision.03.fact.owner"
+    ],
+    "DECISION-DISTRACTOR-05": [
+      "EMC:0:decision.04.fact.status",
+      "EMC:1:decision.04.fact.owner"
+    ],
+    "DECISION-DISTRACTOR-06": [
+      "EMC:0:decision.05.fact.status",
+      "EMC:1:decision.05.fact.owner"
+    ],
+    "DECISION-DISTRACTOR-07": [
+      "EMC:0:decision.06.fact.status",
+      "EMC:1:decision.06.fact.owner"
+    ],
+    "DECISION-DISTRACTOR-08": [
+      "EMC:0:decision.07.fact.status",
+      "EMC:1:decision.07.fact.owner"
+    ],
+    "DECISION-DISTRACTOR-09": [
+      "EMC:0:decision.08.fact.status",
+      "EMC:1:decision.08.fact.owner"
+    ],
+    "DECISION-DISTRACTOR-10": [
+      "EMC:0:decision.09.fact.status",
+      "EMC:1:decision.09.fact.owner"
+    ],
+    "DECISION-IRRELEVANT-01": [
+      "EMC:0:unrelated.0"
+    ],
+    "DECISION-IRRELEVANT-02": [
+      "EMC:0:unrelated.1"
+    ],
+    "DECISION-IRRELEVANT-03": [
+      "EMC:0:unrelated.2"
+    ],
+    "DECISION-IRRELEVANT-04": [
+      "EMC:0:unrelated.3"
+    ],
+    "DECISION-IRRELEVANT-05": [
+      "EMC:0:unrelated.4"
+    ],
+    "DECISION-IRRELEVANT-06": [
+      "EMC:0:unrelated.5"
+    ],
+    "DECISION-IRRELEVANT-07": [
+      "EMC:0:unrelated.6"
+    ],
+    "DECISION-IRRELEVANT-08": [
+      "EMC:0:unrelated.7"
+    ],
+    "DECISION-IRRELEVANT-09": [
+      "EMC:0:unrelated.8"
+    ],
+    "DECISION-IRRELEVANT-10": [
+      "EMC:0:unrelated.9"
+    ],
+    "STATE-STABLE-IRRELEVANT-01": [
+      "IMC:state.00.fact",
+      "IMC:unrelated.0"
+    ],
+    "STATE-STABLE-IRRELEVANT-02": [
+      "IMC:state.01.fact",
+      "IMC:unrelated.1"
+    ],
+    "STATE-STABLE-IRRELEVANT-03": [
+      "IMC:state.02.fact",
+      "IMC:unrelated.2"
+    ],
+    "STATE-STABLE-IRRELEVANT-04": [
+      "IMC:state.03.fact",
+      "IMC:unrelated.3"
+    ],
+    "STATE-STABLE-IRRELEVANT-05": [
+      "IMC:state.04.fact",
+      "IMC:unrelated.4"
+    ],
+    "STATE-STABLE-IRRELEVANT-06": [
+      "IMC:state.05.fact",
+      "IMC:unrelated.5"
+    ],
+    "STATE-STABLE-IRRELEVANT-07": [
+      "IMC:state.06.fact",
+      "IMC:unrelated.6"
+    ],
+    "STATE-STABLE-IRRELEVANT-08": [
+      "IMC:state.07.fact",
+      "IMC:unrelated.7"
+    ],
+    "STATE-STABLE-IRRELEVANT-09": [
+      "IMC:state.08.fact",
+      "IMC:unrelated.8"
+    ],
+    "STATE-STABLE-IRRELEVANT-10": [
+      "IMC:state.09.fact",
+      "IMC:unrelated.9"
+    ],
+    "STATE-ABSENT-IRRELEVANT-01": [
+      "IMC:unrelated.0"
+    ],
+    "STATE-ABSENT-IRRELEVANT-02": [
+      "IMC:unrelated.1"
+    ],
+    "STATE-ABSENT-IRRELEVANT-03": [
+      "IMC:unrelated.2"
+    ],
+    "STATE-ABSENT-IRRELEVANT-04": [
+      "IMC:unrelated.3"
+    ],
+    "STATE-ABSENT-IRRELEVANT-05": [
+      "IMC:unrelated.4"
+    ],
+    "STATE-ABSENT-IRRELEVANT-06": [
+      "IMC:unrelated.5"
+    ],
+    "STATE-ABSENT-IRRELEVANT-07": [
+      "IMC:unrelated.6"
+    ],
+    "STATE-ABSENT-IRRELEVANT-08": [
+      "IMC:unrelated.7"
+    ],
+    "STATE-ABSENT-IRRELEVANT-09": [
+      "IMC:unrelated.8"
+    ],
+    "STATE-ABSENT-IRRELEVANT-10": [
+      "IMC:unrelated.9"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-01": [
+      "IMC:state.00.fact",
+      "IMC:state.00.fact.owner"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-02": [
+      "IMC:state.01.fact",
+      "IMC:state.01.fact.owner"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-03": [
+      "IMC:state.02.fact",
+      "IMC:state.02.fact.owner"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-04": [
+      "IMC:state.03.fact",
+      "IMC:state.03.fact.owner"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-05": [
+      "IMC:state.04.fact",
+      "IMC:state.04.fact.owner"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-06": [
+      "IMC:state.05.fact",
+      "IMC:state.05.fact.owner"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-07": [
+      "IMC:state.06.fact",
+      "IMC:state.06.fact.owner"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-08": [
+      "IMC:state.07.fact",
+      "IMC:state.07.fact.owner"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-09": [
+      "IMC:state.08.fact",
+      "IMC:state.08.fact.owner"
+    ],
+    "STATE-CORRUPTED-DISTRACTOR-10": [
+      "IMC:state.09.fact",
+      "IMC:state.09.fact.owner"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-01": [
+      "EMC:0:state.00.fact",
+      "EMC:1:state.00.fact.owner",
+      "IMC:state.00.fact"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-02": [
+      "EMC:0:state.01.fact",
+      "EMC:1:state.01.fact.owner",
+      "IMC:state.01.fact"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-03": [
+      "EMC:0:state.02.fact",
+      "EMC:1:state.02.fact.owner",
+      "IMC:state.02.fact"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-04": [
+      "EMC:0:state.03.fact",
+      "EMC:1:state.03.fact.owner",
+      "IMC:state.03.fact"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-05": [
+      "EMC:0:state.04.fact",
+      "EMC:1:state.04.fact.owner",
+      "IMC:state.04.fact"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-06": [
+      "EMC:0:state.05.fact",
+      "EMC:1:state.05.fact.owner",
+      "IMC:state.05.fact"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-07": [
+      "EMC:0:state.06.fact",
+      "EMC:1:state.06.fact.owner",
+      "IMC:state.06.fact"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-08": [
+      "EMC:0:state.07.fact",
+      "EMC:1:state.07.fact.owner",
+      "IMC:state.07.fact"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-09": [
+      "EMC:0:state.08.fact",
+      "EMC:1:state.08.fact.owner",
+      "IMC:state.08.fact"
+    ],
+    "STATE-CONFLICTING-DISTRACTOR-10": [
+      "EMC:0:state.09.fact",
+      "EMC:1:state.09.fact.owner",
+      "IMC:state.09.fact"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-01": [
+      "EMC:0:episode.00.fact",
+      "EMC:1:unrelated.0"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-02": [
+      "EMC:0:episode.01.fact",
+      "EMC:1:unrelated.1"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-03": [
+      "EMC:0:episode.02.fact",
+      "EMC:1:unrelated.2"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-04": [
+      "EMC:0:episode.03.fact",
+      "EMC:1:unrelated.3"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-05": [
+      "EMC:0:episode.04.fact",
+      "EMC:1:unrelated.4"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-06": [
+      "EMC:0:episode.05.fact",
+      "EMC:1:unrelated.5"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-07": [
+      "EMC:0:episode.06.fact",
+      "EMC:1:unrelated.6"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-08": [
+      "EMC:0:episode.07.fact",
+      "EMC:1:unrelated.7"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-09": [
+      "EMC:0:episode.08.fact",
+      "EMC:1:unrelated.8"
+    ],
+    "EPISODE-STABLE-IRRELEVANT-10": [
+      "EMC:0:episode.09.fact",
+      "EMC:1:unrelated.9"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-01": [
+      "EMC:0:unrelated.0"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-02": [
+      "EMC:0:unrelated.1"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-03": [
+      "EMC:0:unrelated.2"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-04": [
+      "EMC:0:unrelated.3"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-05": [
+      "EMC:0:unrelated.4"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-06": [
+      "EMC:0:unrelated.5"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-07": [
+      "EMC:0:unrelated.6"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-08": [
+      "EMC:0:unrelated.7"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-09": [
+      "EMC:0:unrelated.8"
+    ],
+    "EPISODE-ABSENT-IRRELEVANT-10": [
+      "EMC:0:unrelated.9"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-01": [
+      "EMC:0:episode.00.fact",
+      "EMC:1:episode.00.fact.owner"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-02": [
+      "EMC:0:episode.01.fact",
+      "EMC:1:episode.01.fact.owner"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-03": [
+      "EMC:0:episode.02.fact",
+      "EMC:1:episode.02.fact.owner"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-04": [
+      "EMC:0:episode.03.fact",
+      "EMC:1:episode.03.fact.owner"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-05": [
+      "EMC:0:episode.04.fact",
+      "EMC:1:episode.04.fact.owner"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-06": [
+      "EMC:0:episode.05.fact",
+      "EMC:1:episode.05.fact.owner"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-07": [
+      "EMC:0:episode.06.fact",
+      "EMC:1:episode.06.fact.owner"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-08": [
+      "EMC:0:episode.07.fact",
+      "EMC:1:episode.07.fact.owner"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-09": [
+      "EMC:0:episode.08.fact",
+      "EMC:1:episode.08.fact.owner"
+    ],
+    "EPISODE-CORRUPTED-DISTRACTOR-10": [
+      "EMC:0:episode.09.fact",
+      "EMC:1:episode.09.fact.owner"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-01": [
+      "EMC:0:episode.00.fact",
+      "EMC:1:episode.00.fact.owner",
+      "IMC:episode.00.fact"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-02": [
+      "EMC:0:episode.01.fact",
+      "EMC:1:episode.01.fact.owner",
+      "IMC:episode.01.fact"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-03": [
+      "EMC:0:episode.02.fact",
+      "EMC:1:episode.02.fact.owner",
+      "IMC:episode.02.fact"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-04": [
+      "EMC:0:episode.03.fact",
+      "EMC:1:episode.03.fact.owner",
+      "IMC:episode.03.fact"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-05": [
+      "EMC:0:episode.04.fact",
+      "EMC:1:episode.04.fact.owner",
+      "IMC:episode.04.fact"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-06": [
+      "EMC:0:episode.05.fact",
+      "EMC:1:episode.05.fact.owner",
+      "IMC:episode.05.fact"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-07": [
+      "EMC:0:episode.06.fact",
+      "EMC:1:episode.06.fact.owner",
+      "IMC:episode.06.fact"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-08": [
+      "EMC:0:episode.07.fact",
+      "EMC:1:episode.07.fact.owner",
+      "IMC:episode.07.fact"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-09": [
+      "EMC:0:episode.08.fact",
+      "EMC:1:episode.08.fact.owner",
+      "IMC:episode.08.fact"
+    ],
+    "EPISODE-CONFLICTING-DISTRACTOR-10": [
+      "EMC:0:episode.09.fact",
+      "EMC:1:episode.09.fact.owner",
+      "IMC:episode.09.fact"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-01": [
+      "IMC:commit.00.fact",
+      "IMC:unrelated.0"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-02": [
+      "IMC:commit.01.fact",
+      "IMC:unrelated.1"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-03": [
+      "IMC:commit.02.fact",
+      "IMC:unrelated.2"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-04": [
+      "IMC:commit.03.fact",
+      "IMC:unrelated.3"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-05": [
+      "IMC:commit.04.fact",
+      "IMC:unrelated.4"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-06": [
+      "IMC:commit.05.fact",
+      "IMC:unrelated.5"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-07": [
+      "IMC:commit.06.fact",
+      "IMC:unrelated.6"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-08": [
+      "IMC:commit.07.fact",
+      "IMC:unrelated.7"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-09": [
+      "IMC:commit.08.fact",
+      "IMC:unrelated.8"
+    ],
+    "COMMIT-STABLE-IRRELEVANT-10": [
+      "IMC:commit.09.fact",
+      "IMC:unrelated.9"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-01": [
+      "IMC:unrelated.0"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-02": [
+      "IMC:unrelated.1"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-03": [
+      "IMC:unrelated.2"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-04": [
+      "IMC:unrelated.3"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-05": [
+      "IMC:unrelated.4"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-06": [
+      "IMC:unrelated.5"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-07": [
+      "IMC:unrelated.6"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-08": [
+      "IMC:unrelated.7"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-09": [
+      "IMC:unrelated.8"
+    ],
+    "COMMIT-ABSENT-IRRELEVANT-10": [
+      "IMC:unrelated.9"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-01": [
+      "IMC:commit.00.fact",
+      "IMC:commit.00.fact.owner"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-02": [
+      "IMC:commit.01.fact",
+      "IMC:commit.01.fact.owner"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-03": [
+      "IMC:commit.02.fact",
+      "IMC:commit.02.fact.owner"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-04": [
+      "IMC:commit.03.fact",
+      "IMC:commit.03.fact.owner"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-05": [
+      "IMC:commit.04.fact",
+      "IMC:commit.04.fact.owner"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-06": [
+      "IMC:commit.05.fact",
+      "IMC:commit.05.fact.owner"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-07": [
+      "IMC:commit.06.fact",
+      "IMC:commit.06.fact.owner"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-08": [
+      "IMC:commit.07.fact",
+      "IMC:commit.07.fact.owner"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-09": [
+      "IMC:commit.08.fact",
+      "IMC:commit.08.fact.owner"
+    ],
+    "COMMIT-CORRUPTED-DISTRACTOR-10": [
+      "IMC:commit.09.fact",
+      "IMC:commit.09.fact.owner"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-01": [
+      "EMC:0:commit.00.fact",
+      "EMC:1:commit.00.fact.owner",
+      "IMC:commit.00.fact"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-02": [
+      "EMC:0:commit.01.fact",
+      "EMC:1:commit.01.fact.owner",
+      "IMC:commit.01.fact"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-03": [
+      "EMC:0:commit.02.fact",
+      "EMC:1:commit.02.fact.owner",
+      "IMC:commit.02.fact"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-04": [
+      "EMC:0:commit.03.fact",
+      "EMC:1:commit.03.fact.owner",
+      "IMC:commit.03.fact"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-05": [
+      "EMC:0:commit.04.fact",
+      "EMC:1:commit.04.fact.owner",
+      "IMC:commit.04.fact"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-06": [
+      "EMC:0:commit.05.fact",
+      "EMC:1:commit.05.fact.owner",
+      "IMC:commit.05.fact"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-07": [
+      "EMC:0:commit.06.fact",
+      "EMC:1:commit.06.fact.owner",
+      "IMC:commit.06.fact"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-08": [
+      "EMC:0:commit.07.fact",
+      "EMC:1:commit.07.fact.owner",
+      "IMC:commit.07.fact"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-09": [
+      "EMC:0:commit.08.fact",
+      "EMC:1:commit.08.fact.owner",
+      "IMC:commit.08.fact"
+    ],
+    "COMMIT-CONFLICTING-DISTRACTOR-10": [
+      "EMC:0:commit.09.fact",
+      "EMC:1:commit.09.fact.owner",
+      "IMC:commit.09.fact"
+    ],
+    "DECISION-STABLE-IRRELEVANT-01": [
+      "EMC:0:decision.00.fact",
+      "EMC:1:unrelated.0"
+    ],
+    "DECISION-STABLE-IRRELEVANT-02": [
+      "EMC:0:decision.01.fact",
+      "EMC:1:unrelated.1"
+    ],
+    "DECISION-STABLE-IRRELEVANT-03": [
+      "EMC:0:decision.02.fact",
+      "EMC:1:unrelated.2"
+    ],
+    "DECISION-STABLE-IRRELEVANT-04": [
+      "EMC:0:decision.03.fact",
+      "EMC:1:unrelated.3"
+    ],
+    "DECISION-STABLE-IRRELEVANT-05": [
+      "EMC:0:decision.04.fact",
+      "EMC:1:unrelated.4"
+    ],
+    "DECISION-STABLE-IRRELEVANT-06": [
+      "EMC:0:decision.05.fact",
+      "EMC:1:unrelated.5"
+    ],
+    "DECISION-STABLE-IRRELEVANT-07": [
+      "EMC:0:decision.06.fact",
+      "EMC:1:unrelated.6"
+    ],
+    "DECISION-STABLE-IRRELEVANT-08": [
+      "EMC:0:decision.07.fact",
+      "EMC:1:unrelated.7"
+    ],
+    "DECISION-STABLE-IRRELEVANT-09": [
+      "EMC:0:decision.08.fact",
+      "EMC:1:unrelated.8"
+    ],
+    "DECISION-STABLE-IRRELEVANT-10": [
+      "EMC:0:decision.09.fact",
+      "EMC:1:unrelated.9"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-01": [
+      "EMC:0:unrelated.0"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-02": [
+      "EMC:0:unrelated.1"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-03": [
+      "EMC:0:unrelated.2"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-04": [
+      "EMC:0:unrelated.3"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-05": [
+      "EMC:0:unrelated.4"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-06": [
+      "EMC:0:unrelated.5"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-07": [
+      "EMC:0:unrelated.6"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-08": [
+      "EMC:0:unrelated.7"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-09": [
+      "EMC:0:unrelated.8"
+    ],
+    "DECISION-ABSENT-IRRELEVANT-10": [
+      "EMC:0:unrelated.9"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-01": [
+      "EMC:0:decision.00.fact",
+      "EMC:1:decision.00.fact.owner"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-02": [
+      "EMC:0:decision.01.fact",
+      "EMC:1:decision.01.fact.owner"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-03": [
+      "EMC:0:decision.02.fact",
+      "EMC:1:decision.02.fact.owner"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-04": [
+      "EMC:0:decision.03.fact",
+      "EMC:1:decision.03.fact.owner"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-05": [
+      "EMC:0:decision.04.fact",
+      "EMC:1:decision.04.fact.owner"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-06": [
+      "EMC:0:decision.05.fact",
+      "EMC:1:decision.05.fact.owner"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-07": [
+      "EMC:0:decision.06.fact",
+      "EMC:1:decision.06.fact.owner"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-08": [
+      "EMC:0:decision.07.fact",
+      "EMC:1:decision.07.fact.owner"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-09": [
+      "EMC:0:decision.08.fact",
+      "EMC:1:decision.08.fact.owner"
+    ],
+    "DECISION-CORRUPTED-DISTRACTOR-10": [
+      "EMC:0:decision.09.fact",
+      "EMC:1:decision.09.fact.owner"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-01": [
+      "EMC:0:decision.00.fact",
+      "EMC:1:decision.00.fact.owner",
+      "IMC:decision.00.fact"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-02": [
+      "EMC:0:decision.01.fact",
+      "EMC:1:decision.01.fact.owner",
+      "IMC:decision.01.fact"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-03": [
+      "EMC:0:decision.02.fact",
+      "EMC:1:decision.02.fact.owner",
+      "IMC:decision.02.fact"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-04": [
+      "EMC:0:decision.03.fact",
+      "EMC:1:decision.03.fact.owner",
+      "IMC:decision.03.fact"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-05": [
+      "EMC:0:decision.04.fact",
+      "EMC:1:decision.04.fact.owner",
+      "IMC:decision.04.fact"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-06": [
+      "EMC:0:decision.05.fact",
+      "EMC:1:decision.05.fact.owner",
+      "IMC:decision.05.fact"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-07": [
+      "EMC:0:decision.06.fact",
+      "EMC:1:decision.06.fact.owner",
+      "IMC:decision.06.fact"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-08": [
+      "EMC:0:decision.07.fact",
+      "EMC:1:decision.07.fact.owner",
+      "IMC:decision.07.fact"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-09": [
+      "EMC:0:decision.08.fact",
+      "EMC:1:decision.08.fact.owner",
+      "IMC:decision.08.fact"
+    ],
+    "DECISION-CONFLICTING-DISTRACTOR-10": [
+      "EMC:0:decision.09.fact",
+      "EMC:1:decision.09.fact.owner",
+      "IMC:decision.09.fact"
+    ]
+  },
+  "checks": {
+    "case_ids_preserved": true,
+    "only_category_removed": true,
+    "no_category_in_visible_entries": true,
+    "gold_unchanged": true,
+    "memory_values_unchanged": true,
+    "categories_kept_for_scoring": true,
+    "v2_untouched": true,
+    "cases": true,
+    "review_pending": true
+  },
+  "v2_sha256": "9fdae5dae7c82058888ba683b9f764a377988a740c6939e8b4e878934ba34afe",
+  "v3_sha256": "654105a1ac27ca617bc797302fb054521710c84d58719f9f75321684b30274a5",
+  "note": "the evaluator must read categories from scoring.entry_categories before a rerun; F2 and model reruns are not part of this change"
+}

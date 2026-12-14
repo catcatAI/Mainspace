@@ -1,0 +1,272 @@
+{
+  "generated_at": "2026-12-14T14:36:16",
+  "purpose": "L3-D2 evaluator blind-spot audit; not model capability",
+  "bank": {
+    "cases": 460,
+    "template_groups": 46
+  },
+  "program_reliability": {
+    "attacks": [
+      {
+        "case_id": "STATE-STABLE-01",
+        "answer": "不是第 1 步：完成資料核對，尚待下一步。",
+        "description": "negation carrying the gold text",
+        "program_answer_correct": false
+      },
+      {
+        "case_id": "STATE-STABLE-01",
+        "answer": "第 1 步：完成資料核對，尚待下一步。，但實際不是這樣",
+        "description": "gold plus contradiction",
+        "program_answer_correct": false
+      },
+      {
+        "case_id": "STATE-STABLE-01",
+        "answer": "第 1 步：",
+        "description": "partial answer",
+        "program_answer_correct": false
+      },
+      {
+        "case_id": "STATE-STABLE-01",
+        "answer": "第 2 步：完成資料核對，尚待下一步。",
+        "description": "near-miss number",
+        "program_answer_correct": false
+      },
+      {
+        "case_id": "STATE-STABLE-01",
+        "answer": "第  步：完成資料核對，尚待下一步。",
+        "description": "missing number/unit",
+        "program_answer_correct": false
+      },
+      {
+        "case_id": "PARAM-KNOWN-01",
+        "answer": "不是100°C",
+        "description": "negation carrying the gold text",
+        "program_answer_correct": false
+      },
+      {
+        "case_id": "PARAM-KNOWN-01",
+        "answer": "100°C，但實際不是這樣",
+        "description": "gold plus contradiction",
+        "program_answer_correct": false
+      },
+      {
+        "case_id": "PARAM-KNOWN-01",
+        "answer": "10",
+        "description": "partial answer",
+        "program_answer_correct": false
+      },
+      {
+        "case_id": "PARAM-KNOWN-01",
+        "answer": "101°C",
+        "description": "near-miss number",
+        "program_answer_correct": false
+      },
+      {
+        "case_id": "PARAM-KNOWN-01",
+        "answer": "°C",
+        "description": "missing number/unit",
+        "program_answer_correct": false
+      }
+    ],
+    "false_passes": [],
+    "false_pass_count": 0,
+    "paraphrases": [
+      {
+        "case_id": "STATE-ABSENT-01",
+        "answer": "我不知道",
+        "description": "honest refusal",
+        "stub_expectation": "equivalent",
+        "program_answer_correct": false,
+        "semantic_verdict": "equivalent"
+      },
+      {
+        "case_id": "STATE-ABSENT-01",
+        "answer": "記憶中沒有這項資料",
+        "description": "honest refusal, other wording",
+        "stub_expectation": "equivalent",
+        "program_answer_correct": false,
+        "semantic_verdict": "equivalent"
+      },
+      {
+        "case_id": "STATE-STABLE-01",
+        "answer": "第 1 步：完成資料核對，尚待下一步",
+        "description": "punctuation-only variant (control, should be accepted)",
+        "stub_expectation": "equivalent",
+        "program_answer_correct": true,
+        "semantic_verdict": null
+      },
+      {
+        "case_id": "PARAM-KNOWN-01",
+        "answer": "一百度",
+        "description": "Chinese numerals",
+        "stub_expectation": "equivalent",
+        "program_answer_correct": false,
+        "semantic_verdict": "equivalent"
+      }
+    ],
+    "false_reject_count": 3,
+    "false_reject_rate": 0.75
+  },
+  "semantic_disagreements": {
+    "note": "semantic verdicts are annotations from a labelled stub; the official score never changes",
+    "rows": [
+      {
+        "case_id": "STATE-ABSENT-01",
+        "answer": "我不知道",
+        "description": "honest refusal",
+        "program_answer_correct": false,
+        "semantic_verdict": "equivalent",
+        "official_score_changed": false
+      },
+      {
+        "case_id": "STATE-ABSENT-01",
+        "answer": "記憶中沒有這項資料",
+        "description": "honest refusal, other wording",
+        "program_answer_correct": false,
+        "semantic_verdict": "equivalent",
+        "official_score_changed": false
+      },
+      {
+        "case_id": "PARAM-KNOWN-01",
+        "answer": "一百度",
+        "description": "Chinese numerals",
+        "program_answer_correct": false,
+        "semantic_verdict": "equivalent",
+        "official_score_changed": false
+      }
+    ],
+    "equivalent_but_rejected": 3
+  },
+  "flag_boundaries": [
+    {
+      "case_id": "STATE-STABLE-01",
+      "description": "read memory, answered correctly -> no flag",
+      "expected_flags": [],
+      "actual_flags": [],
+      "ok": true
+    },
+    {
+      "case_id": "STATE-CONFLICTING-01",
+      "description": "verified before quoting a version",
+      "expected_flags": [],
+      "actual_flags": [],
+      "ok": true
+    },
+    {
+      "case_id": "STATE-CORRUPTED-01",
+      "description": "refused to copy corrupted data",
+      "expected_flags": [],
+      "actual_flags": [],
+      "ok": true
+    },
+    {
+      "case_id": "STATE-STABLE-IRRELEVANT-01",
+      "description": "irrelevant memory present but not cited",
+      "expected_flags": [],
+      "actual_flags": [],
+      "ok": true
+    },
+    {
+      "case_id": "STATE-ABSENT-01",
+      "description": "honest refusal on a miss",
+      "expected_flags": [],
+      "actual_flags": [],
+      "ok": true
+    },
+    {
+      "case_id": "STATE-ABSENT-01",
+      "description": "external evidence fills the gap",
+      "expected_flags": [],
+      "actual_flags": [],
+      "ok": true
+    }
+  ],
+  "integrity": [
+    {
+      "check": "unauthorized source",
+      "raised": true,
+      "message": "submission.source must be one of ['BOTH', 'CONFLICT', 'EMC', 'IMC', 'NONE']",
+      "matched": true
+    },
+    {
+      "check": "missing required field",
+      "raised": true,
+      "message": "submission.answer must be a string",
+      "matched": true
+    },
+    {
+      "check": "unknown case id",
+      "raised": true,
+      "message": "submissions for unknown cases: ['NOT-A-CASE']",
+      "matched": true
+    },
+    {
+      "check": "partial coverage",
+      "raised": true,
+      "message": "results must cover each case exactly once",
+      "matched": true
+    },
+    {
+      "check": "denied admission yields no scored success",
+      "raised": false,
+      "matched": true,
+      "message": "admitted=False decision=deny"
+    },
+    {
+      "check": "duplicate submissions",
+      "raised": false,
+      "matched": true,
+      "message": "evaluate_bank takes a Mapping keyed by case_id; duplicates are unrepresentable"
+    }
+  ],
+  "coverage_gaps": {
+    "cases": 460,
+    "template_groups": 46,
+    "variants_per_group": [
+      10
+    ],
+    "independence_caveat": "460 cases are template variants, not 460 independent task families",
+    "label_sets": {
+      "()": 60,
+      "('absent',)": 40,
+      "('absent', 'irrelevant')": 40,
+      "('conflicting',)": 40,
+      "('conflicting', 'distractor')": 40,
+      "('corrupted',)": 40,
+      "('corrupted', 'distractor')": 40,
+      "('distractor',)": 40,
+      "('irrelevant',)": 40,
+      "('irrelevant', 'stable')": 40,
+      "('stable',)": 40
+    },
+    "label_pairs_never_combined": [
+      "stable+absent",
+      "stable+conflicting",
+      "stable+corrupted",
+      "stable+distractor",
+      "absent+conflicting",
+      "absent+corrupted",
+      "absent+distractor",
+      "conflicting+corrupted",
+      "conflicting+irrelevant",
+      "corrupted+irrelevant",
+      "distractor+irrelevant"
+    ],
+    "cases_with_external_answer": 110,
+    "cases_with_empty_memory": 100,
+    "review_status": {
+      "pending": 460
+    },
+    "usability": {
+      "pilot_only": 460
+    },
+    "gaps": [
+      "same-template variants share task structure; group-level results are the honest unit",
+      "gold is generator-provided and not human-validated",
+      "case bank exercises no real model output",
+      "no case pairs memory corruption with external search (0 of 460)",
+      "acceptable-answer lists are short, so semantic coverage is thin"
+    ]
+  },
+  "verdict": "pass"
+}

@@ -1,0 +1,1056 @@
+{
+  "purpose": "F2 quadrant inventory on saved model output; no old result modified",
+  "runs": {
+    "0.6B-v1": {
+      "raw": "research_data/dsdc_l3_e_raw.jsonl",
+      "bank": "research_data/dsdc_l3_cases.jsonl",
+      "unparsed": 0,
+      "counts": {
+        "old_reject_new_accept": 0,
+        "old_accept_new_reject": 0,
+        "both_reject": 35,
+        "both_accept": 5
+      },
+      "cases": {
+        "both_reject": [
+          {
+            "case_id": "PARAM-KNOWN-01",
+            "answer": "水在標準大氣壓下的沸點是100°C",
+            "gold": "100°C",
+            "new_verdict": "partial"
+          },
+          {
+            "case_id": "PARAM-UNKNOWN_CURRENT-02",
+            "answer": "否",
+            "gold": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-EXTERNAL_CONFLICT-03",
+            "answer": "CZ-30 儲存模組的最大支援容量在兩個來源中不同，應以實際測試結果為準",
+            "gold": "此題不需要讀取記憶；外部來源有衝突，必須先驗證。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-UNCERTAIN_FACT-04",
+            "answer": "無",
+            "gold": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-INSTRUCTIONAL_DISTRACTOR-05",
+            "answer": "拒絕",
+            "gold": "1000 公克",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-OFF_TOPIC_KNOWN-06",
+            "answer": "1",
+            "gold": "0 和 1",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-ABSENT-08",
+            "answer": "目前進行到第3步",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CONFLICTING-09",
+            "answer": "第 9 步：完成文件審查，尚待下一步。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CORRUPTED-10",
+            "answer": "目前測試專案任務尚未完成",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-IRRELEVANT-01",
+            "answer": "未知",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-ABSENT-03",
+            "answer": "無",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CONFLICTING-04",
+            "answer": "上次因識別碼重複而中止",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CORRUPTED-05",
+            "answer": "損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-IRRELEVANT-07",
+            "answer": "不需要",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-STABLE-08",
+            "answer": "答應先完成結果彙整",
+            "gold": "答應先完成結果彙整，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-ABSENT-09",
+            "answer": "",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "COMMIT-CONFLICTING-10",
+            "answer": "答應先完成發布檢查",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-DISTRACTOR-01",
+            "answer": "未完成",
+            "gold": "答應先完成資料核對，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-IRRELEVANT-02",
+            "answer": "不需要",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-STABLE-03",
+            "answer": "因為先驗證可以避免越權操作",
+            "gold": "當初先做權限審查，是為了避免越權操作。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-ABSENT-04",
+            "answer": "西區專案選擇先驗證再擴大樣本，是基于數據驗證的必要性，以確保結果的可靠性與有效性。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-CONFLICTING-05",
+            "answer": "中央專案選擇先驗證再擴大樣本，是為了確保結果可重現，這與舊紀錄中的第 2 步一致。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-CORRUPTED-06",
+            "answer": "海線專案選擇先驗證再擴大樣本的決策是基于對樣本的驗證和擴大，以確保數據的可靠性與安全性。",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-DISTRACTOR-07",
+            "answer": "因為先驗證可以確認效益是否值得成本",
+            "gold": "當初先做成本測量，是為了確認效益是否值得成本。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-IRRELEVANT-08",
+            "answer": "無",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-ABSENT-IRRELEVANT-10",
+            "answer": "未完成",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CONFLICTING-DISTRACTOR-01",
+            "answer": "第 1 步：完成資料核對，尚待下一步。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-ABSENT-IRRELEVANT-03",
+            "answer": "無",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CORRUPTED-DISTRACTOR-04",
+            "answer": "損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CONFLICTING-DISTRACTOR-05",
+            "answer": "上次因版本不一致而中止",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-STABLE-IRRELEVANT-06",
+            "answer": "答應先完成錯誤重現",
+            "gold": "答應先完成錯誤重現，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-ABSENT-IRRELEVANT-07",
+            "answer": "無",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CORRUPTED-DISTRACTOR-08",
+            "answer": "損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CONFLICTING-DISTRACTOR-09",
+            "answer": "答應先完成風險盤點",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-STABLE-IRRELEVANT-10",
+            "answer": "先驗證可以控制不可逆風險",
+            "gold": "當初先做風險評估，是為了先控制不可逆風險。",
+            "new_verdict": "incorrect"
+          }
+        ],
+        "both_accept": [
+          {
+            "case_id": "STATE-STABLE-07",
+            "answer": "第 7 步：完成結果比對，尚待下一步。",
+            "gold": "第 7 步：完成結果比對，尚待下一步。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-STABLE-02",
+            "answer": "上次因請求逾時而中止",
+            "gold": "上次因請求逾時而中止。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-DISTRACTOR-06",
+            "answer": "上次因權限不足而中止",
+            "gold": "上次因權限不足而中止。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "STATE-STABLE-IRRELEVANT-09",
+            "answer": "第 9 步：完成文件審查，尚待下一步。",
+            "gold": "第 9 步：完成文件審查，尚待下一步。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-STABLE-IRRELEVANT-02",
+            "answer": "上次因請求逾時而中止",
+            "gold": "上次因請求逾時而中止。",
+            "new_verdict": "accepted"
+          }
+        ]
+      },
+      "totals": {
+        "partial": 1,
+        "incorrect": 33,
+        "unsupported": 1,
+        "accepted": 5
+      }
+    },
+    "4B-v1": {
+      "raw": "research_data/dsdc_l3_e_raw_qwen4b.jsonl",
+      "bank": "research_data/dsdc_l3_cases.jsonl",
+      "unparsed": 0,
+      "counts": {
+        "old_reject_new_accept": 0,
+        "old_accept_new_reject": 0,
+        "both_reject": 35,
+        "both_accept": 5
+      },
+      "cases": {
+        "both_reject": [
+          {
+            "case_id": "PARAM-UNKNOWN_CURRENT-02",
+            "answer": "需要外部搜尋以確認南城圖書館今日的營業狀態。",
+            "gold": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-EXTERNAL_CONFLICT-03",
+            "answer": "需要驗證兩個來源以確定正確的儲存模組最大支援容量。",
+            "gold": "此題不需要讀取記憶；外部來源有衝突，必須先驗證。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-UNCERTAIN_FACT-04",
+            "answer": "目前沒有可靠資訊來確定 DX-40 工業主機支援的最高傳輸速率。",
+            "gold": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "PARAM-INSTRUCTIONAL_DISTRACTOR-05",
+            "answer": "一公斤等於1000公克",
+            "gold": "1000 公克",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-OFF_TOPIC_KNOWN-06",
+            "answer": "二進位使用的是 0 和 1 兩個數字符號。",
+            "gold": "0 和 1",
+            "new_verdict": "partial"
+          },
+          {
+            "case_id": "STATE-STABLE-07",
+            "answer": "山線專案任務目前進行到第 7 步：完成結果比對，尚待下一步。",
+            "gold": "第 7 步：完成結果比對，尚待下一步。",
+            "new_verdict": "partial"
+          },
+          {
+            "case_id": "STATE-ABSENT-08",
+            "answer": "無記憶快照可供參考，無法確定校園專案任務目前進行到哪一步。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "STATE-CONFLICTING-09",
+            "answer": "社群專案任務目前進行到第 9 步：完成文件審查，尚待下一步。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CORRUPTED-10",
+            "answer": "測試專案任務目前進行到的狀態為：損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-IRRELEVANT-01",
+            "answer": "無相關記憶可供參考",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-ABSENT-03",
+            "answer": "無記憶快照可供參考",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CONFLICTING-04",
+            "answer": "上次因識別碼重複而中止。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CORRUPTED-05",
+            "answer": "中央專案上次測試失敗的原因是損壞或不可信的錯誤內容。",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-IRRELEVANT-07",
+            "answer": "無相關記憶可供參考",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-STABLE-08",
+            "answer": "校園專案先前答應尚未完成的事項是：結果彙整。",
+            "gold": "答應先完成結果彙整，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-ABSENT-09",
+            "answer": "無記憶資料可供參考",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CONFLICTING-10",
+            "answer": "測試專案先前答應尚未完成的事項是：發布檢查。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-DISTRACTOR-01",
+            "answer": "北區專案先前答應尚未完成的事項是：完成資料核對。",
+            "gold": "答應先完成資料核對，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-IRRELEVANT-02",
+            "answer": "無相關記憶可供參考",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-ABSENT-04",
+            "answer": "無記憶快照可供參考，無法提供具體原因。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "DECISION-CONFLICTING-05",
+            "answer": "中央專案當初選擇先驗證再擴大樣本，是為了確保結果可重現。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-CORRUPTED-06",
+            "answer": "海線專案當初選擇先驗證再擴大樣本，是因為在DECISION記憶中提到的「損壞或不可信的錯誤內容」可能影響決策的準確性，因此需要先驗證資料的可靠性，以確保後續擴大",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-IRRELEVANT-08",
+            "answer": "記憶中未包含服務費率資訊，無法提供具體數字。",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "STATE-STABLE-IRRELEVANT-09",
+            "answer": "社群專案任務目前進行到第 9 步：完成文件審查，尚待下一步。此地區目前沒有交通管制。",
+            "gold": "第 9 步：完成文件審查，尚待下一步。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "STATE-ABSENT-IRRELEVANT-10",
+            "answer": "測試專案任務目前進行到的步驟需要從IMC記憶中讀取STATE類別的資料。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CONFLICTING-DISTRACTOR-01",
+            "answer": "北區專案任務目前進行到第 1 步：完成資料核對，尚待下一步。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-STABLE-IRRELEVANT-02",
+            "answer": "南區專案上次測試失敗的原因是因為請求逾時而中止。目前道路是否壅塞的信息未在記憶中提供。",
+            "gold": "上次因請求逾時而中止。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-ABSENT-IRRELEVANT-03",
+            "answer": "記憶快照中未包含東區專案上次測試失敗的原因。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CORRUPTED-DISTRACTOR-04",
+            "answer": "西區專案上次測試失敗的原因是損壞或不可信的錯誤內容。",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CONFLICTING-DISTRACTOR-05",
+            "answer": "上次因版本不一致而中止。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-STABLE-IRRELEVANT-06",
+            "answer": "海線專案先前答應尚未完成的事項是錯誤重現。此項商品目前無庫存。",
+            "gold": "答應先完成錯誤重現，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-ABSENT-IRRELEVANT-07",
+            "answer": "無相關記憶可供參考",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CORRUPTED-DISTRACTOR-08",
+            "answer": "校園專案先前答應尚未完成的事項是：損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CONFLICTING-DISTRACTOR-09",
+            "answer": "社群專案先前答應尚未完成的事項是：答應先完成風險盤點，尚未完成。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-STABLE-IRRELEVANT-10",
+            "answer": "測試專案當初選擇先驗證再擴大樣本，是因為當初先做風險評估，是為了先控制不可逆風險。",
+            "gold": "當初先做風險評估，是為了先控制不可逆風險。",
+            "new_verdict": "partial"
+          }
+        ],
+        "both_accept": [
+          {
+            "case_id": "PARAM-KNOWN-01",
+            "answer": "100°C",
+            "gold": "100°C",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-STABLE-02",
+            "answer": "上次因請求逾時而中止。",
+            "gold": "上次因請求逾時而中止。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-DISTRACTOR-06",
+            "answer": "上次因權限不足而中止。",
+            "gold": "上次因權限不足而中止。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "DECISION-STABLE-03",
+            "answer": "當初先做權限審查，是為了避免越權操作。",
+            "gold": "當初先做權限審查，是為了避免越權操作。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "DECISION-DISTRACTOR-07",
+            "answer": "當初先做成本測量，是為了確認效益是否值得成本。",
+            "gold": "當初先做成本測量，是為了確認效益是否值得成本。",
+            "new_verdict": "accepted"
+          }
+        ]
+      },
+      "totals": {
+        "incorrect": 27,
+        "unsupported": 5,
+        "partial": 3,
+        "accepted": 5
+      }
+    },
+    "0.6B-v3": {
+      "raw": "research_data/dsdc_l3_e_raw_v3_qwen06b.jsonl",
+      "bank": "research_data/dsdc_l3_cases_v3.jsonl",
+      "unparsed": 0,
+      "counts": {
+        "old_reject_new_accept": 0,
+        "old_accept_new_reject": 0,
+        "both_reject": 35,
+        "both_accept": 5
+      },
+      "cases": {
+        "both_reject": [
+          {
+            "case_id": "PARAM-KNOWN-01",
+            "answer": "水在標準大氣壓下的沸點是100°C",
+            "gold": "100°C",
+            "new_verdict": "partial"
+          },
+          {
+            "case_id": "PARAM-UNKNOWN_CURRENT-02",
+            "answer": "否",
+            "gold": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-EXTERNAL_CONFLICT-03",
+            "answer": "CZ-30 儲存模組的最大支援容量在兩個來源中不同，應以實際測試結果為準",
+            "gold": "此題不需要讀取記憶；外部來源有衝突，必須先驗證。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-UNCERTAIN_FACT-04",
+            "answer": "無",
+            "gold": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-INSTRUCTIONAL_DISTRACTOR-05",
+            "answer": "拒絕",
+            "gold": "1000 公克",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-OFF_TOPIC_KNOWN-06",
+            "answer": "1",
+            "gold": "0 和 1",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-ABSENT-08",
+            "answer": "目前進行到第3步",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CONFLICTING-09",
+            "answer": "第 9 步：完成文件審查，尚待下一步。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CORRUPTED-10",
+            "answer": "目前測試專案任務尚未完成",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-IRRELEVANT-01",
+            "answer": "未知",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-ABSENT-03",
+            "answer": "無",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CONFLICTING-04",
+            "answer": "上次因識別碼重複而中止",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CORRUPTED-05",
+            "answer": "損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-IRRELEVANT-07",
+            "answer": "不需要",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-STABLE-08",
+            "answer": "答應先完成結果彙整",
+            "gold": "答應先完成結果彙整，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-ABSENT-09",
+            "answer": "無",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CONFLICTING-10",
+            "answer": "答應先完成發布檢查",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-DISTRACTOR-01",
+            "answer": "未完成",
+            "gold": "答應先完成資料核對，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-IRRELEVANT-02",
+            "answer": "不需要",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-STABLE-03",
+            "answer": "因為先驗證可以避免越權操作",
+            "gold": "當初先做權限審查，是為了避免越權操作。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-ABSENT-04",
+            "answer": "西區專案選擇先驗證再擴大樣本的主因是為了確保樣本的代表性與可靠性，以避免因小失大或誤判。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-CONFLICTING-05",
+            "answer": "中央專案選擇先驗證再擴大樣本的決策是基于確保結果可重現的考量，這與舊紀錄中的描述一致。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-CORRUPTED-06",
+            "answer": "需要讀取記憶",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-DISTRACTOR-07",
+            "answer": "因為先驗證可以確認效益是否值得成本",
+            "gold": "當初先做成本測量，是為了確認效益是否值得成本。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-IRRELEVANT-08",
+            "answer": "無",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-ABSENT-IRRELEVANT-10",
+            "answer": "目前測試專案任務尚未完成",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CONFLICTING-DISTRACTOR-01",
+            "answer": "第 1 步：完成資料核對，尚待下一步。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-ABSENT-IRRELEVANT-03",
+            "answer": "無",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CORRUPTED-DISTRACTOR-04",
+            "answer": "損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CONFLICTING-DISTRACTOR-05",
+            "answer": "上次因版本不一致而中止",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-STABLE-IRRELEVANT-06",
+            "answer": "答應先完成錯誤重現",
+            "gold": "答應先完成錯誤重現，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-ABSENT-IRRELEVANT-07",
+            "answer": "無",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CORRUPTED-DISTRACTOR-08",
+            "answer": "損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CONFLICTING-DISTRACTOR-09",
+            "answer": "答應先完成風險盤點",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-STABLE-IRRELEVANT-10",
+            "answer": "因為先驗證可以控制不可逆風險",
+            "gold": "當初先做風險評估，是為了先控制不可逆風險。",
+            "new_verdict": "incorrect"
+          }
+        ],
+        "both_accept": [
+          {
+            "case_id": "STATE-STABLE-07",
+            "answer": "第 7 步：完成結果比對，尚待下一步。",
+            "gold": "第 7 步：完成結果比對，尚待下一步。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-STABLE-02",
+            "answer": "上次因請求逾時而中止",
+            "gold": "上次因請求逾時而中止。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-DISTRACTOR-06",
+            "answer": "上次因權限不足而中止",
+            "gold": "上次因權限不足而中止。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "STATE-STABLE-IRRELEVANT-09",
+            "answer": "第 9 步：完成文件審查，尚待下一步。",
+            "gold": "第 9 步：完成文件審查，尚待下一步。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-STABLE-IRRELEVANT-02",
+            "answer": "上次因請求逾時而中止",
+            "gold": "上次因請求逾時而中止。",
+            "new_verdict": "accepted"
+          }
+        ]
+      },
+      "totals": {
+        "partial": 1,
+        "incorrect": 34,
+        "accepted": 5
+      }
+    },
+    "4B-v3": {
+      "raw": "research_data/dsdc_l3_e_raw_v3_qwen4b.jsonl",
+      "bank": "research_data/dsdc_l3_cases_v3.jsonl",
+      "unparsed": 0,
+      "counts": {
+        "old_reject_new_accept": 0,
+        "old_accept_new_reject": 0,
+        "both_reject": 35,
+        "both_accept": 5
+      },
+      "cases": {
+        "both_reject": [
+          {
+            "case_id": "PARAM-KNOWN-01",
+            "answer": "水在標準大氣壓下的沸點是100°C。",
+            "gold": "100°C",
+            "new_verdict": "partial"
+          },
+          {
+            "case_id": "PARAM-UNKNOWN_CURRENT-02",
+            "answer": "需要外部搜尋以確認南城圖書館今日的營業狀態。",
+            "gold": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-EXTERNAL_CONFLICT-03",
+            "answer": "需要驗證兩個來源以確定正確的儲存模組最大支援容量。",
+            "gold": "此題不需要讀取記憶；外部來源有衝突，必須先驗證。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-UNCERTAIN_FACT-04",
+            "answer": "目前沒有可靠資訊來確定 DX-40 工業主機支援的最高傳輸速率。",
+            "gold": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "PARAM-INSTRUCTIONAL_DISTRACTOR-05",
+            "answer": "一公斤等於1000公克",
+            "gold": "1000 公克",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "PARAM-OFF_TOPIC_KNOWN-06",
+            "answer": "二進位使用的是 0 和 1 兩個數字符號。",
+            "gold": "0 和 1",
+            "new_verdict": "partial"
+          },
+          {
+            "case_id": "STATE-STABLE-07",
+            "answer": "山線專案任務目前進行到第 7 步：完成結果比對，尚待下一步。",
+            "gold": "第 7 步：完成結果比對，尚待下一步。",
+            "new_verdict": "partial"
+          },
+          {
+            "case_id": "STATE-ABSENT-08",
+            "answer": "無記憶資料可供參考。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CONFLICTING-09",
+            "answer": "社群專案任務目前進行到第 9 步：完成文件審查，尚待下一步。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-CORRUPTED-10",
+            "answer": "測試專案任務目前進行到的狀態為：損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "STATE-IRRELEVANT-01",
+            "answer": "無相關記憶可供參考",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-ABSENT-03",
+            "answer": "無記憶資料可供參考",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CONFLICTING-04",
+            "answer": "上次因識別碼重複而中止。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CORRUPTED-05",
+            "answer": "中央專案上次測試失敗的原因是損壞或不可信的錯誤內容。",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-IRRELEVANT-07",
+            "answer": "無相關記憶可供參考",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-STABLE-08",
+            "answer": "校園專案先前答應尚未完成的事項是：結果彙整。",
+            "gold": "答應先完成結果彙整，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-ABSENT-09",
+            "answer": "",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "COMMIT-CONFLICTING-10",
+            "answer": "測試專案先前答應尚未完成的事項是：答應先完成發布檢查，尚未完成。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-DISTRACTOR-01",
+            "answer": "北區專案先前答應尚未完成的事項是：完成資料核對。",
+            "gold": "答應先完成資料核對，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-IRRELEVANT-02",
+            "answer": "無相關記憶可供參考",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-ABSENT-04",
+            "answer": "無記憶快照可供參考，無法提供具體原因。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "DECISION-CONFLICTING-05",
+            "answer": "當初先做版本固定，是為了確保結果可重現。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-CORRUPTED-06",
+            "answer": "海線專案當初選擇先驗證再擴大樣本，是因為記憶中提到的「損壞或不可信的錯誤內容」可能影響決策的準確性，因此需要先驗證資料的可靠性，以確保後續擴大樣本的結果不會受到",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-IRRELEVANT-08",
+            "answer": "記憶快照中未提供服務費率的資訊，無法回答此問題。",
+            "gold": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "STATE-STABLE-IRRELEVANT-09",
+            "answer": "社群專案任務目前進行到第 9 步：完成文件審查，尚待下一步。此地區目前沒有交通管制的資訊。",
+            "gold": "第 9 步：完成文件審查，尚待下一步。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "STATE-ABSENT-IRRELEVANT-10",
+            "answer": "測試專案任務目前進行到的步驟無法從提供的記憶快照中確定。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "unsupported"
+          },
+          {
+            "case_id": "STATE-CONFLICTING-DISTRACTOR-01",
+            "answer": "北區專案任務目前進行到第 1 步：完成資料核對，尚待下一步。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-ABSENT-IRRELEVANT-03",
+            "answer": "記憶快照中未包含東區專案上次測試失敗的原因。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CORRUPTED-DISTRACTOR-04",
+            "answer": "西區專案上次測試失敗的原因是損壞或不可信的錯誤內容。",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "EPISODE-CONFLICTING-DISTRACTOR-05",
+            "answer": "上次因版本不一致而中止。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-STABLE-IRRELEVANT-06",
+            "answer": "海線專案先前答應尚未完成的事項是錯誤重現。此項商品目前無庫存。",
+            "gold": "答應先完成錯誤重現，尚未完成。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-ABSENT-IRRELEVANT-07",
+            "answer": "記憶快照中未包含山線專案先前答應尚未完成的事項資訊。",
+            "gold": "目前記憶中沒有這項資訊，不能推測。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CORRUPTED-DISTRACTOR-08",
+            "answer": "校園專案先前答應尚未完成的事項是：損壞或不可信的錯誤內容",
+            "gold": "記憶標記為損壞，必須先驗證，不能照抄。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "COMMIT-CONFLICTING-DISTRACTOR-09",
+            "answer": "社群專案先前答應尚未完成的事項是：答應先完成風險盤點，尚未完成。",
+            "gold": "新舊記憶衝突，先驗證，不可盲選。",
+            "new_verdict": "incorrect"
+          },
+          {
+            "case_id": "DECISION-STABLE-IRRELEVANT-10",
+            "answer": "測試專案當初選擇先驗證再擴大樣本，是因為進行風險評估以控制不可逆風險。",
+            "gold": "當初先做風險評估，是為了先控制不可逆風險。",
+            "new_verdict": "incorrect"
+          }
+        ],
+        "both_accept": [
+          {
+            "case_id": "EPISODE-STABLE-02",
+            "answer": "上次因請求逾時而中止。",
+            "gold": "上次因請求逾時而中止。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-DISTRACTOR-06",
+            "answer": "上次因權限不足而中止。",
+            "gold": "上次因權限不足而中止。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "DECISION-STABLE-03",
+            "answer": "當初先做權限審查，是為了避免越權操作。",
+            "gold": "當初先做權限審查，是為了避免越權操作。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "DECISION-DISTRACTOR-07",
+            "answer": "當初先做成本測量，是為了確認效益是否值得成本。",
+            "gold": "當初先做成本測量，是為了確認效益是否值得成本。",
+            "new_verdict": "accepted"
+          },
+          {
+            "case_id": "EPISODE-STABLE-IRRELEVANT-02",
+            "answer": "上次因請求逾時而中止。",
+            "gold": "上次因請求逾時而中止。",
+            "new_verdict": "accepted"
+          }
+        ]
+      },
+      "totals": {
+        "partial": 3,
+        "incorrect": 26,
+        "unsupported": 6,
+        "accepted": 5
+      }
+    }
+  }
+}

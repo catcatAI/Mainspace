@@ -1,0 +1,23 @@
+{
+  "bank": {
+    "path": "research_data/dsdc_l3_cases_v3.jsonl",
+    "cases": 460,
+    "groups": 46
+  },
+  "prompt_findings": {
+    "type_hint_in_scenario_or_query": 0,
+    "memory_category_reveals_type": 0,
+    "gold_in_scenario_or_query": 0,
+    "acceptable_in_scenario_or_query": 0,
+    "must_not_in_prompt": 0,
+    "condition_label_in_prompt": 0,
+    "answer_key_in_scenario_or_query": 0
+  },
+  "gold_isolation": {
+    "runner_does_not_fetch_remote_gold": true,
+    "runner_does_not_read_remote_repo": true,
+    "no_local_gold_copy": true
+  },
+  "semantic_note": "Queries still describe the task in natural language (e.g. '任務進行到哪一步'); that is the task, not a category label. Scenarios no longer name the type.",
+  "verdict": "pass"
+}

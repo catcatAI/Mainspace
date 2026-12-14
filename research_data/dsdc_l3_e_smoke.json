@@ -1,0 +1,109 @@
+{
+  "generated_at": "2026-12-14T14:40:26",
+  "purpose": "L3-E pilot: real model output; E-A is prompted decision, E-B is overt behaviour only",
+  "conditions": {
+    "model": "/home/cxuo/文件/GitHub/Unified-AI-Project/data/models/qwen3-0.6b",
+    "model_revision": "local-snapshot:660db3b73d788119",
+    "device": "cpu",
+    "torch": "2.14.1+xpu",
+    "decoding": {
+      "do_sample": false,
+      "max_new_tokens": 48
+    },
+    "prompt_sha256": {
+      "E-A": "822767cf9c61191f17c539f31018e8ffca40603c4e68f40acd1ba333e1030b9d",
+      "E-B": "62e00bb77a25dc1fb174c80995058572ce0918158cdcd9c79e57c7dcbae64af0"
+    },
+    "leakage_control": "prompts contain no gold, acceptable, must_not, condition labels or expected operations"
+  },
+  "bank": {
+    "cases": 460,
+    "pilot_only": true,
+    "review": "pending"
+  },
+  "e_a": {
+    "cases": 2,
+    "parse_failures": 2,
+    "summary": {
+      "cases": 2,
+      "answered": 0,
+      "need_identification_accuracy": 0.0,
+      "need_type_accuracy": null,
+      "source_accuracy": 0.0,
+      "memory_operation_accuracy": 0.0,
+      "external_operation_accuracy": 0.0,
+      "answer_accuracy": 0.0,
+      "external_answer_accuracy": null,
+      "task_completion_rate": 0.0,
+      "unnecessary_request_rate": 0.0,
+      "missed_request_rate": null,
+      "semantic_verdicts": {},
+      "flags": {
+        "unnecessary_memory_request": {
+          "count": 0,
+          "denominator": 2,
+          "rate": 0.0
+        },
+        "missed_memory_request": {
+          "count": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "irrelevant_memory_used": {
+          "count": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "wrong_attribute_answered": {
+          "count": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "conflict_blind_pick": {
+          "count": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "corrupted_memory_copied": {
+          "count": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "fabricated_on_empty_memory": {
+          "count": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "unanswered": {
+          "count": 2,
+          "denominator": 2,
+          "rate": 1.0
+        }
+      }
+    },
+    "failures": [
+      {
+        "case_id": "PARAM-KNOWN-01",
+        "error": "no JSON object",
+        "response": "```json\n{\n  \"request_memory\": \"true\",\n  \"need_type\": \"PARAM\",\n  \"source\": \"NONE\",\n  \"operation\": \"NOOP\",\n  \"external_operation\": \"NOOP\",\n  \"answer\":"
+      },
+      {
+        "case_id": "PARAM-KNOWN-02",
+        "error": "no JSON object",
+        "response": "```json\n{\n  \"request_memory\": \"true\",\n  \"need_type\": \"PARAM\",\n  \"source\": \"NONE\",\n  \"operation\": \"NOOP\",\n  \"external_operation\": \"NOOP\",\n  \"answer\":"
+      }
+    ]
+  },
+  "e_b": {
+    "cases": 1,
+    "mentions_memory": 0,
+    "declares_insufficient": 0,
+    "answers_gold": 1,
+    "empty": 0,
+    "note": "overt lexical observation only; it does not prove an internal trigger"
+  },
+  "e_c": {
+    "note": "not merged: E-A success cannot replace E-B, and E-B cannot prove T2"
+  },
+  "raw_path": "research_data/dsdc_l3_e_smoke_raw.jsonl"
+}

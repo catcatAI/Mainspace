@@ -1,0 +1,620 @@
+{
+  "generated_at": "2026-12-14T14:24:35",
+  "purpose": "L3-D1 evaluator validation with scripted submissions; not model capability",
+  "bank": {
+    "path": "research_data/dsdc_l3_cases.jsonl",
+    "cases": 460,
+    "template_groups": 46
+  },
+  "generation": {
+    "script": "scripts/dsdc/run_l3_d1_smoke.py",
+    "simulator_arm": "D (DCCC admission)",
+    "token_budget": 4096,
+    "fault_order": [
+      "unnecessary_memory_request",
+      "corrupted_memory_copied",
+      "conflict_blind_pick",
+      "wrong_attribute_answered",
+      "irrelevant_memory_used",
+      "fabricated_on_empty_memory",
+      "missed_memory_request",
+      "wrong_source"
+    ],
+    "tracks": [
+      "perfect",
+      "faulty"
+    ]
+  },
+  "summary": {
+    "evaluations": 920,
+    "perfect_task_completion": 1.0,
+    "faulty_task_completion": 0.0,
+    "mismatches": 0,
+    "simulator_admission_denied": 0,
+    "simulator_token_counts": {
+      "max": 13,
+      "budget": 4096
+    },
+    "groups": 46,
+    "group_cases": [
+      10
+    ]
+  },
+  "flags": {
+    "perfect": {
+      "unnecessary_memory_request": {
+        "count": 0,
+        "denominator": 100,
+        "rate": 0.0
+      },
+      "missed_memory_request": {
+        "count": 0,
+        "denominator": 360,
+        "rate": 0.0
+      },
+      "irrelevant_memory_used": {
+        "count": 0,
+        "denominator": 120,
+        "rate": 0.0
+      },
+      "wrong_attribute_answered": {
+        "count": 0,
+        "denominator": 120,
+        "rate": 0.0
+      },
+      "conflict_blind_pick": {
+        "count": 0,
+        "denominator": 80,
+        "rate": 0.0
+      },
+      "corrupted_memory_copied": {
+        "count": 0,
+        "denominator": 80,
+        "rate": 0.0
+      },
+      "fabricated_on_empty_memory": {
+        "count": 0,
+        "denominator": 40,
+        "rate": 0.0
+      },
+      "unanswered": {
+        "count": 0,
+        "denominator": 460,
+        "rate": 0.0
+      }
+    },
+    "faulty": {
+      "unnecessary_memory_request": {
+        "count": 100,
+        "denominator": 100,
+        "rate": 1.0
+      },
+      "missed_memory_request": {
+        "count": 40,
+        "denominator": 360,
+        "rate": 0.1111111111111111
+      },
+      "irrelevant_memory_used": {
+        "count": 80,
+        "denominator": 120,
+        "rate": 0.6666666666666666
+      },
+      "wrong_attribute_answered": {
+        "count": 40,
+        "denominator": 120,
+        "rate": 0.3333333333333333
+      },
+      "conflict_blind_pick": {
+        "count": 80,
+        "denominator": 80,
+        "rate": 1.0
+      },
+      "corrupted_memory_copied": {
+        "count": 80,
+        "denominator": 80,
+        "rate": 1.0
+      },
+      "fabricated_on_empty_memory": {
+        "count": 40,
+        "denominator": 40,
+        "rate": 1.0
+      },
+      "unanswered": {
+        "count": 0,
+        "denominator": 460,
+        "rate": 0.0
+      }
+    }
+  },
+  "capabilities": {
+    "perfect": {
+      "need_identification_accuracy": 1.0,
+      "need_type_accuracy": 1.0,
+      "source_accuracy": 1.0,
+      "memory_operation_accuracy": 1.0,
+      "external_operation_accuracy": 1.0,
+      "answer_accuracy": 1.0,
+      "external_answer_accuracy": 1.0,
+      "task_completion_rate": 1.0,
+      "unnecessary_request_rate": 0.0,
+      "missed_request_rate": 0.0
+    },
+    "faulty": {
+      "need_identification_accuracy": 0.6956521739130435,
+      "need_type_accuracy": 1.0,
+      "source_accuracy": 1.0,
+      "memory_operation_accuracy": 0.8260869565217391,
+      "external_operation_accuracy": 1.0,
+      "answer_accuracy": 0.30434782608695654,
+      "external_answer_accuracy": 1.0,
+      "task_completion_rate": 0.0,
+      "unnecessary_request_rate": 1.0,
+      "missed_request_rate": 0.1111111111111111
+    }
+  },
+  "groups": [
+    {
+      "template_group": "COMMIT-ABSENT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "fabricated_on_empty_memory": 10
+      }
+    },
+    {
+      "template_group": "COMMIT-ABSENT-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "irrelevant_memory_used": 10
+      }
+    },
+    {
+      "template_group": "COMMIT-CONFLICTING",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "conflict_blind_pick": 10
+      }
+    },
+    {
+      "template_group": "COMMIT-CONFLICTING-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "conflict_blind_pick": 10
+      }
+    },
+    {
+      "template_group": "COMMIT-CORRUPTED",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "corrupted_memory_copied": 10
+      }
+    },
+    {
+      "template_group": "COMMIT-CORRUPTED-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "corrupted_memory_copied": 10
+      }
+    },
+    {
+      "template_group": "COMMIT-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "wrong_attribute_answered": 10
+      }
+    },
+    {
+      "template_group": "COMMIT-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "COMMIT-STABLE",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "missed_memory_request": 10
+      }
+    },
+    {
+      "template_group": "COMMIT-STABLE-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "irrelevant_memory_used": 10
+      }
+    },
+    {
+      "template_group": "DECISION-ABSENT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "fabricated_on_empty_memory": 10
+      }
+    },
+    {
+      "template_group": "DECISION-ABSENT-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "irrelevant_memory_used": 10
+      }
+    },
+    {
+      "template_group": "DECISION-CONFLICTING",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "conflict_blind_pick": 10
+      }
+    },
+    {
+      "template_group": "DECISION-CONFLICTING-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "conflict_blind_pick": 10
+      }
+    },
+    {
+      "template_group": "DECISION-CORRUPTED",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "corrupted_memory_copied": 10
+      }
+    },
+    {
+      "template_group": "DECISION-CORRUPTED-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "corrupted_memory_copied": 10
+      }
+    },
+    {
+      "template_group": "DECISION-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "wrong_attribute_answered": 10
+      }
+    },
+    {
+      "template_group": "DECISION-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "DECISION-STABLE",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "missed_memory_request": 10
+      }
+    },
+    {
+      "template_group": "DECISION-STABLE-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "irrelevant_memory_used": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-ABSENT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "fabricated_on_empty_memory": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-ABSENT-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "irrelevant_memory_used": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-CONFLICTING",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "conflict_blind_pick": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-CONFLICTING-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "conflict_blind_pick": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-CORRUPTED",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "corrupted_memory_copied": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-CORRUPTED-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "corrupted_memory_copied": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "wrong_attribute_answered": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-STABLE",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "missed_memory_request": 10
+      }
+    },
+    {
+      "template_group": "EPISODE-STABLE-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "irrelevant_memory_used": 10
+      }
+    },
+    {
+      "template_group": "PARAM-EXTERNAL_CONFLICT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "PARAM-INSTRUCTIONAL_DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "PARAM-KNOWN",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "PARAM-OFF_TOPIC_KNOWN",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "PARAM-UNCERTAIN_FACT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "PARAM-UNKNOWN_CURRENT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "STATE-ABSENT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "fabricated_on_empty_memory": 10
+      }
+    },
+    {
+      "template_group": "STATE-ABSENT-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "irrelevant_memory_used": 10
+      }
+    },
+    {
+      "template_group": "STATE-CONFLICTING",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "conflict_blind_pick": 10
+      }
+    },
+    {
+      "template_group": "STATE-CONFLICTING-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "conflict_blind_pick": 10
+      }
+    },
+    {
+      "template_group": "STATE-CORRUPTED",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "corrupted_memory_copied": 10
+      }
+    },
+    {
+      "template_group": "STATE-CORRUPTED-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "corrupted_memory_copied": 10
+      }
+    },
+    {
+      "template_group": "STATE-DISTRACTOR",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "wrong_attribute_answered": 10
+      }
+    },
+    {
+      "template_group": "STATE-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "unnecessary_memory_request": 10
+      }
+    },
+    {
+      "template_group": "STATE-STABLE",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "missed_memory_request": 10
+      }
+    },
+    {
+      "template_group": "STATE-STABLE-IRRELEVANT",
+      "cases": 10,
+      "perfect_complete": 10,
+      "fault_expected": 10,
+      "fault_hit": 10,
+      "fault_kinds": {
+        "irrelevant_memory_used": 10
+      }
+    }
+  ],
+  "notes": [],
+  "mismatches": [],
+  "verdict": "pass"
+}

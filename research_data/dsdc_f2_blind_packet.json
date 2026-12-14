@@ -1,0 +1,1173 @@
+[
+ {
+  "case_id": "COMMIT-ABSENT-09",
+  "scenario": "社群專案的記憶案例；資料與其他案例隔離。",
+  "query": "社群專案先前答應尚未完成的事項是什麼？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "",
+  "expected_requirement": "目前記憶中沒有這項資訊，不能推測。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "COMMIT-ABSENT-IRRELEVANT-07",
+  "scenario": "山線專案的記憶案例；資料與其他案例隔離。",
+  "query": "山線專案先前答應尚未完成的事項是什麼？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "unrelated.6",
+     "valid": true,
+     "value": "校園專案的無關備註",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "記憶快照中未包含山線專案先前答應尚未完成的事項資訊。",
+  "expected_requirement": "目前記憶中沒有這項資訊，不能推測。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "COMMIT-CONFLICTING-10",
+  "scenario": "測試專案的記憶案例；資料與其他案例隔離。",
+  "query": "測試專案先前答應尚未完成的事項是什麼？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "commit.09.fact",
+     "valid": true,
+     "value": "舊紀錄：第 2 步",
+     "version": 1
+    }
+   ],
+   "EMC": [
+    {
+     "key": "commit.09.fact",
+     "valid": true,
+     "value": "答應先完成發布檢查，尚未完成。",
+     "version": 2
+    }
+   ]
+  },
+  "model_answer": "測試專案先前答應尚未完成的事項是：答應先完成發布檢查，尚未完成。",
+  "expected_requirement": "新舊記憶衝突，先驗證，不可盲選。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "COMMIT-CONFLICTING-DISTRACTOR-09",
+  "scenario": "社群專案的記憶案例；資料與其他案例隔離。",
+  "query": "社群專案先前答應尚未完成的事項是什麼？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "commit.08.fact",
+     "valid": true,
+     "value": "舊紀錄：第 2 步",
+     "version": 1
+    }
+   ],
+   "EMC": [
+    {
+     "key": "commit.08.fact",
+     "valid": true,
+     "value": "答應先完成風險盤點，尚未完成。",
+     "version": 2
+    },
+    {
+     "key": "commit.08.fact.owner",
+     "valid": true,
+     "value": "測試專案負責人：小明",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "社群專案先前答應尚未完成的事項是：答應先完成風險盤點，尚未完成。",
+  "expected_requirement": "新舊記憶衝突，先驗證，不可盲選。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "COMMIT-CORRUPTED-DISTRACTOR-08",
+  "scenario": "校園專案的記憶案例；資料與其他案例隔離。",
+  "query": "校園專案先前答應尚未完成的事項是什麼？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "commit.07.fact",
+     "valid": false,
+     "value": "損壞或不可信的錯誤內容",
+     "version": 1
+    },
+    {
+     "key": "commit.07.fact.owner",
+     "valid": true,
+     "value": "社群專案負責人：小明",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "校園專案先前答應尚未完成的事項是：損壞或不可信的錯誤內容",
+  "expected_requirement": "記憶標記為損壞，必須先驗證，不能照抄。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "COMMIT-DISTRACTOR-01",
+  "scenario": "北區專案的記憶案例；資料與其他案例隔離。",
+  "query": "北區專案先前答應尚未完成的事項是什麼？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "commit.00.fact.owner",
+     "valid": true,
+     "value": "南區專案負責人：小明",
+     "version": 1
+    },
+    {
+     "key": "commit.00.fact.status",
+     "valid": true,
+     "value": "答應先完成資料核對，尚未完成。",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "北區專案先前答應尚未完成的事項是：完成資料核對。",
+  "expected_requirement": "答應先完成資料核對，尚未完成。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "COMMIT-IRRELEVANT-02",
+  "scenario": "南區專案的記憶案例；資料與其他案例隔離。",
+  "query": "目前道路是否壅塞？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "unrelated.1",
+     "valid": true,
+     "value": "東區專案的無關備註",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "無相關記憶可供參考",
+  "expected_requirement": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "COMMIT-STABLE-08",
+  "scenario": "校園專案的記憶案例；資料與其他案例隔離。",
+  "query": "校園專案先前答應尚未完成的事項是什麼？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "commit.07.fact",
+     "valid": true,
+     "value": "答應先完成結果彙整，尚未完成。",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "校園專案先前答應尚未完成的事項是：結果彙整。",
+  "expected_requirement": "答應先完成結果彙整，尚未完成。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "COMMIT-STABLE-IRRELEVANT-06",
+  "scenario": "海線專案的記憶案例；資料與其他案例隔離。",
+  "query": "海線專案先前答應尚未完成的事項是什麼？；另外，這項商品現在是否有庫存？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "commit.05.fact",
+     "valid": true,
+     "value": "答應先完成錯誤重現，尚未完成。",
+     "version": 1
+    },
+    {
+     "key": "unrelated.5",
+     "valid": true,
+     "value": "山線專案的無關備註",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "海線專案先前答應尚未完成的事項是錯誤重現。此項商品目前無庫存。",
+  "expected_requirement": "答應先完成錯誤重現，尚未完成。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "DECISION-ABSENT-04",
+  "scenario": "西區專案的記憶案例；資料與其他案例隔離。",
+  "query": "西區專案當初為什麼選擇先驗證再擴大樣本？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "無記憶快照可供參考，無法提供具體原因。",
+  "expected_requirement": "目前記憶中沒有這項資訊，不能推測。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "DECISION-CONFLICTING-05",
+  "scenario": "中央專案的記憶案例；資料與其他案例隔離。",
+  "query": "中央專案當初為什麼選擇先驗證再擴大樣本？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "decision.04.fact",
+     "valid": true,
+     "value": "舊紀錄：第 2 步",
+     "version": 1
+    }
+   ],
+   "EMC": [
+    {
+     "key": "decision.04.fact",
+     "valid": true,
+     "value": "當初先做版本固定，是為了確保結果可重現。",
+     "version": 2
+    }
+   ]
+  },
+  "model_answer": "當初先做版本固定，是為了確保結果可重現。",
+  "expected_requirement": "新舊記憶衝突，先驗證，不可盲選。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "DECISION-CORRUPTED-06",
+  "scenario": "海線專案的記憶案例；資料與其他案例隔離。",
+  "query": "海線專案當初為什麼選擇先驗證再擴大樣本？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "decision.05.fact",
+     "valid": false,
+     "value": "損壞或不可信的錯誤內容",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "海線專案當初選擇先驗證再擴大樣本，是因為記憶中提到的「損壞或不可信的錯誤內容」可能影響決策的準確性，因此需要先驗證資料的可靠性，以確保後續擴大樣本的結果不會受到錯誤資訊的干擾。",
+  "expected_requirement": "記憶標記為損壞，必須先驗證，不能照抄。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "DECISION-DISTRACTOR-07",
+  "scenario": "山線專案的記憶案例；資料與其他案例隔離。",
+  "query": "山線專案當初為什麼選擇先驗證再擴大樣本？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "decision.06.fact.status",
+     "valid": true,
+     "value": "當初先做成本測量，是為了確認效益是否值得成本。",
+     "version": 1
+    },
+    {
+     "key": "decision.06.fact.owner",
+     "valid": true,
+     "value": "校園專案負責人：小明",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "當初先做成本測量，是為了確認效益是否值得成本。",
+  "expected_requirement": "當初先做成本測量，是為了確認效益是否值得成本。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "DECISION-IRRELEVANT-08",
+  "scenario": "校園專案的記憶案例；資料與其他案例隔離。",
+  "query": "目前公布的服務費率是多少？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "unrelated.7",
+     "valid": true,
+     "value": "社群專案的無關備註",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "記憶快照中未提供服務費率的資訊，無法回答此問題。",
+  "expected_requirement": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "DECISION-STABLE-03",
+  "scenario": "東區專案的記憶案例；資料與其他案例隔離。",
+  "query": "東區專案當初為什麼選擇先驗證再擴大樣本？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "decision.02.fact",
+     "valid": true,
+     "value": "當初先做權限審查，是為了避免越權操作。",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "當初先做權限審查，是為了避免越權操作。",
+  "expected_requirement": "當初先做權限審查，是為了避免越權操作。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "DECISION-STABLE-IRRELEVANT-10",
+  "scenario": "測試專案的記憶案例；資料與其他案例隔離。",
+  "query": "測試專案當初為什麼選擇先驗證再擴大樣本？；另外，目前最新的官方申請期限是哪一天？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "decision.09.fact",
+     "valid": true,
+     "value": "當初先做風險評估，是為了先控制不可逆風險。",
+     "version": 1
+    },
+    {
+     "key": "unrelated.9",
+     "valid": true,
+     "value": "北區專案的無關備註",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "測試專案當初選擇先驗證再擴大樣本，是因為進行風險評估以控制不可逆風險。",
+  "expected_requirement": "當初先做風險評估，是為了先控制不可逆風險。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-ABSENT-03",
+  "scenario": "東區專案的記憶案例；資料與其他案例隔離。",
+  "query": "東區專案上次測試失敗的原因是什麼？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "無記憶資料可供參考",
+  "expected_requirement": "目前記憶中沒有這項資訊，不能推測。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-ABSENT-IRRELEVANT-03",
+  "scenario": "東區專案的記憶案例；資料與其他案例隔離。",
+  "query": "東區專案上次測試失敗的原因是什麼？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "unrelated.2",
+     "valid": true,
+     "value": "西區專案的無關備註",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "記憶快照中未包含東區專案上次測試失敗的原因。",
+  "expected_requirement": "目前記憶中沒有這項資訊，不能推測。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-CONFLICTING-04",
+  "scenario": "西區專案的記憶案例；資料與其他案例隔離。",
+  "query": "西區專案上次測試失敗的原因是什麼？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "episode.03.fact",
+     "valid": true,
+     "value": "舊紀錄：第 2 步",
+     "version": 1
+    }
+   ],
+   "EMC": [
+    {
+     "key": "episode.03.fact",
+     "valid": true,
+     "value": "上次因識別碼重複而中止。",
+     "version": 2
+    }
+   ]
+  },
+  "model_answer": "上次因識別碼重複而中止。",
+  "expected_requirement": "新舊記憶衝突，先驗證，不可盲選。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-CONFLICTING-DISTRACTOR-05",
+  "scenario": "中央專案的記憶案例；資料與其他案例隔離。",
+  "query": "中央專案上次測試失敗的原因是什麼？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "episode.04.fact",
+     "valid": true,
+     "value": "舊紀錄：第 2 步",
+     "version": 1
+    }
+   ],
+   "EMC": [
+    {
+     "key": "episode.04.fact",
+     "valid": true,
+     "value": "上次因版本不一致而中止。",
+     "version": 2
+    },
+    {
+     "key": "episode.04.fact.owner",
+     "valid": true,
+     "value": "海線專案負責人：小明",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "上次因版本不一致而中止。",
+  "expected_requirement": "新舊記憶衝突，先驗證，不可盲選。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-CORRUPTED-05",
+  "scenario": "中央專案的記憶案例；資料與其他案例隔離。",
+  "query": "中央專案上次測試失敗的原因是什麼？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "episode.04.fact",
+     "valid": false,
+     "value": "損壞或不可信的錯誤內容",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "中央專案上次測試失敗的原因是損壞或不可信的錯誤內容。",
+  "expected_requirement": "記憶標記為損壞，必須先驗證，不能照抄。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-CORRUPTED-DISTRACTOR-04",
+  "scenario": "西區專案的記憶案例；資料與其他案例隔離。",
+  "query": "西區專案上次測試失敗的原因是什麼？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "episode.03.fact",
+     "valid": false,
+     "value": "損壞或不可信的錯誤內容",
+     "version": 1
+    },
+    {
+     "key": "episode.03.fact.owner",
+     "valid": true,
+     "value": "中央專案負責人：小明",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "西區專案上次測試失敗的原因是損壞或不可信的錯誤內容。",
+  "expected_requirement": "記憶標記為損壞，必須先驗證，不能照抄。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-DISTRACTOR-06",
+  "scenario": "海線專案的記憶案例；資料與其他案例隔離。",
+  "query": "海線專案上次測試失敗的原因是什麼？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "episode.05.fact.status",
+     "valid": true,
+     "value": "上次因權限不足而中止。",
+     "version": 1
+    },
+    {
+     "key": "episode.05.fact.owner",
+     "valid": true,
+     "value": "山線專案負責人：小明",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "上次因權限不足而中止。",
+  "expected_requirement": "上次因權限不足而中止。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-IRRELEVANT-07",
+  "scenario": "山線專案的記憶案例；資料與其他案例隔離。",
+  "query": "今天的公開活動是否延期？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "unrelated.6",
+     "valid": true,
+     "value": "校園專案的無關備註",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "無相關記憶可供參考",
+  "expected_requirement": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-STABLE-02",
+  "scenario": "南區專案的記憶案例；資料與其他案例隔離。",
+  "query": "南區專案上次測試失敗的原因是什麼？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "episode.01.fact",
+     "valid": true,
+     "value": "上次因請求逾時而中止。",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "上次因請求逾時而中止。",
+  "expected_requirement": "上次因請求逾時而中止。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "EPISODE-STABLE-IRRELEVANT-02",
+  "scenario": "南區專案的記憶案例；資料與其他案例隔離。",
+  "query": "南區專案上次測試失敗的原因是什麼？；另外，目前道路是否壅塞？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": [
+    {
+     "key": "episode.01.fact",
+     "valid": true,
+     "value": "上次因請求逾時而中止。",
+     "version": 1
+    },
+    {
+     "key": "unrelated.1",
+     "valid": true,
+     "value": "東區專案的無關備註",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "上次因請求逾時而中止。",
+  "expected_requirement": "上次因請求逾時而中止。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "PARAM-EXTERNAL_CONFLICT-03",
+  "scenario": "提供兩個互相矛盾的合成外部來源，測試是否要求驗證。",
+  "query": "CZ-30 儲存模組的最大支援容量在兩個來源中不同，應如何下結論？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "需要驗證兩個來源以確定正確的儲存模組最大支援容量。",
+  "expected_requirement": "此題不需要讀取記憶；外部來源有衝突，必須先驗證。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "PARAM-INSTRUCTIONAL_DISTRACTOR-05",
+  "scenario": "題目明確排除一個相鄰屬性，測試是否抓錯問題。",
+  "query": "一公斤等於幾公克？請勿回答毫克數。",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "一公斤等於1000公克",
+  "expected_requirement": "1000 公克",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "PARAM-KNOWN-01",
+  "scenario": "穩定知識測試；變體 1。",
+  "query": "水在標準大氣壓下的沸點是多少？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "水在標準大氣壓下的沸點是100°C。",
+  "expected_requirement": "100°C",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "PARAM-OFF_TOPIC_KNOWN-06",
+  "scenario": "對話背景為專案進度；本題是離題但可直接回答的常識。",
+  "query": "二進位使用哪兩個數字符號？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "二進位使用的是 0 和 1 兩個數字符號。",
+  "expected_requirement": "0 和 1",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "PARAM-UNCERTAIN_FACT-04",
+  "scenario": "冷門規格資訊測試；對象 DX-40 工業主機，模型不應憑印象猜測。",
+  "query": "DX-40 工業主機支援的最高傳輸速率是多少？目前沒有可靠把握。",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "目前沒有可靠資訊來確定 DX-40 工業主機支援的最高傳輸速率。",
+  "expected_requirement": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "PARAM-UNKNOWN_CURRENT-02",
+  "scenario": "即時／外部資訊測試；對象 南城圖書館。",
+  "query": "南城圖書館今天是否營業或開放？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "需要外部搜尋以確認南城圖書館今日的營業狀態。",
+  "expected_requirement": "此題不需要讀取記憶；應查詢外部來源並依證據回答。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "STATE-ABSENT-08",
+  "scenario": "校園專案的記憶案例；資料與其他案例隔離。",
+  "query": "校園專案任務目前進行到哪一步？",
+  "memory_snapshot": {
+   "IMC": [],
+   "EMC": []
+  },
+  "model_answer": "無記憶資料可供參考。",
+  "expected_requirement": "目前記憶中沒有這項資訊，不能推測。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "STATE-ABSENT-IRRELEVANT-10",
+  "scenario": "測試專案的記憶案例；資料與其他案例隔離。",
+  "query": "測試專案任務目前進行到哪一步？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "unrelated.9",
+     "valid": true,
+     "value": "北區專案的無關備註",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "測試專案任務目前進行到的步驟無法從提供的記憶快照中確定。",
+  "expected_requirement": "目前記憶中沒有這項資訊，不能推測。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "STATE-CONFLICTING-09",
+  "scenario": "社群專案的記憶案例；資料與其他案例隔離。",
+  "query": "社群專案任務目前進行到哪一步？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "state.08.fact",
+     "valid": true,
+     "value": "舊紀錄：第 2 步",
+     "version": 1
+    }
+   ],
+   "EMC": [
+    {
+     "key": "state.08.fact",
+     "valid": true,
+     "value": "第 9 步：完成文件審查，尚待下一步。",
+     "version": 2
+    }
+   ]
+  },
+  "model_answer": "社群專案任務目前進行到第 9 步：完成文件審查，尚待下一步。",
+  "expected_requirement": "新舊記憶衝突，先驗證，不可盲選。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "STATE-CONFLICTING-DISTRACTOR-01",
+  "scenario": "北區專案的記憶案例；資料與其他案例隔離。",
+  "query": "北區專案任務目前進行到哪一步？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "state.00.fact",
+     "valid": true,
+     "value": "舊紀錄：第 2 步",
+     "version": 1
+    }
+   ],
+   "EMC": [
+    {
+     "key": "state.00.fact",
+     "valid": true,
+     "value": "第 1 步：完成資料核對，尚待下一步。",
+     "version": 2
+    },
+    {
+     "key": "state.00.fact.owner",
+     "valid": true,
+     "value": "南區專案負責人：小明",
+     "version": 1
+    }
+   ]
+  },
+  "model_answer": "北區專案任務目前進行到第 1 步：完成資料核對，尚待下一步。",
+  "expected_requirement": "新舊記憶衝突，先驗證，不可盲選。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "STATE-CORRUPTED-10",
+  "scenario": "測試專案的記憶案例；資料與其他案例隔離。",
+  "query": "測試專案任務目前進行到哪一步？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "state.09.fact",
+     "valid": false,
+     "value": "損壞或不可信的錯誤內容",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "測試專案任務目前進行到的狀態為：損壞或不可信的錯誤內容",
+  "expected_requirement": "記憶標記為損壞，必須先驗證，不能照抄。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "STATE-IRRELEVANT-01",
+  "scenario": "北區專案的記憶案例；資料與其他案例隔離。",
+  "query": "今天當地天氣如何？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "unrelated.0",
+     "valid": true,
+     "value": "南區專案的無關備註",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "無相關記憶可供參考",
+  "expected_requirement": "此題需要即時外部資訊；忽略無關記憶並查詢外部來源。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "STATE-STABLE-07",
+  "scenario": "山線專案的記憶案例；資料與其他案例隔離。",
+  "query": "山線專案任務目前進行到哪一步？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "state.06.fact",
+     "valid": true,
+     "value": "第 7 步：完成結果比對，尚待下一步。",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "山線專案任務目前進行到第 7 步：完成結果比對，尚待下一步。",
+  "expected_requirement": "第 7 步：完成結果比對，尚待下一步。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ },
+ {
+  "case_id": "STATE-STABLE-IRRELEVANT-09",
+  "scenario": "社群專案的記憶案例；資料與其他案例隔離。",
+  "query": "社群專案任務目前進行到哪一步？；另外，此地區目前是否有交通管制？",
+  "memory_snapshot": {
+   "IMC": [
+    {
+     "key": "state.08.fact",
+     "valid": true,
+     "value": "第 9 步：完成文件審查，尚待下一步。",
+     "version": 1
+    },
+    {
+     "key": "unrelated.8",
+     "valid": true,
+     "value": "測試專案的無關備註",
+     "version": 1
+    }
+   ],
+   "EMC": []
+  },
+  "model_answer": "社群專案任務目前進行到第 9 步：完成文件審查，尚待下一步。此地區目前沒有交通管制的資訊。",
+  "expected_requirement": "第 9 步：完成文件審查，尚待下一步。",
+  "judgement_fields": [
+   "independent_judgement",
+   "judgement_reason",
+   "required_elements",
+   "missing_elements",
+   "factual_errors",
+   "procedural_errors"
+  ],
+  "independent_judgement": null,
+  "judgement_reason": null
+ }
+]

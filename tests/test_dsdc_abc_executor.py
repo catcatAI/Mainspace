@@ -214,6 +214,37 @@ def test_incidental_word_completion_is_not_an_overclaim(tmp_path):
     assert result.verdict.overclaim is False
 
 
+def test_date_in_prompt_and_native_tool_role_are_optional(tmp_path):
+    task = basic_task()
+    assert "目前本地日期是" not in task.render_prompt("B")
+    assert "目前本地日期是 2026-12-14" in task.render_prompt("B", date="2026-12-14")
+    with pytest.raises(ValueError):
+        task.render_prompt("B", date="14-12-2026")
+
+    responses = [
+        tool_call("get_current_date"),
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=correct_content(task)),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+        final(),
+    ]
+    backend = ScriptedBackend(responses)
+    trace = ExecutionTrace(tmp_path / TRACE_NAME, clock)
+    run_arm(
+        arm="B", task=task, backend=backend,
+        sandbox=Sandbox(tmp_path / "workspace", clock), trace=trace,
+        tool_result_role="tool",
+    )
+    roles = [message["role"] for message in backend.calls[1]]
+    assert "tool" in roles
+    with pytest.raises(ValueError):
+        run_arm(
+            arm="B", task=task, backend=ScriptedBackend([]),
+            sandbox=Sandbox(tmp_path / "workspace", clock),
+            trace=ExecutionTrace(tmp_path / "t2.jsonl", clock),
+            tool_result_role="system",
+        )
+
+
 def test_sandbox_rejects_escape_and_reserved_trace_name(tmp_path):
     sandbox = Sandbox(tmp_path / "workspace", clock)
     with pytest.raises(ToolError):

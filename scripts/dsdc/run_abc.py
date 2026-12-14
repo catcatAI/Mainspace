@@ -89,6 +89,10 @@ def main():
     parser.add_argument("--n-threads", type=int, default=8)
     parser.add_argument("--max-new-tokens", type=int, default=512)
     parser.add_argument("--max-steps", type=int, default=8)
+    parser.add_argument(
+        "--date-delivery", choices=("legacy", "native", "prompt"), default="legacy",
+        help="P2 legacy user message, P1 native tool role, P0 date in the prompt",
+    )
     args = parser.parse_args()
 
     arms = "".join(arm for arm in "ABC" if arm in set(args.arms.upper()))
@@ -124,11 +128,13 @@ def main():
         },
         "arms": arms,
         "tasks": [task.task_id for task in tasks],
+        "date_delivery": args.date_delivery,
         "pilot_only": True,
         "note": "only tool permissions differ between arms; B and C see identical messages",
     }
 
     records = []
+    today = datetime.now().astimezone().date().isoformat()
     for arm in arms:
         for task in tasks:
             run_dir = out / args.model_id / arm / task.task_id
@@ -136,6 +142,8 @@ def main():
                 arm=arm, task=task, backend=backend, run_dir=run_dir,
                 now=lambda: datetime.now().astimezone(),
                 max_steps=args.max_steps, max_new_tokens=args.max_new_tokens,
+                tool_result_role="tool" if args.date_delivery == "native" else "user",
+                date_in_prompt=today if args.date_delivery == "prompt" else None,
             )
             record = result_record(task, task_run)
             records.append(record)

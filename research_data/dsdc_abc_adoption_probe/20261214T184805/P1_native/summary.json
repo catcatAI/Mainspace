@@ -1,0 +1,101 @@
+{
+  "generated_at": "20261214T185132",
+  "conditions": {
+    "model_id": "qwen3-4b",
+    "gguf": "/media/cxuo/40b1dc71-bc12-4d56-b133-7bcb9ebd9bf2/AI-Models/llama.cpp/Qwen3-4B-Q4_K_M.gguf",
+    "gguf_bytes": 2497280256,
+    "llama_cpp": "0.3.38",
+    "decoding": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "top_k": 1,
+      "seed": 0,
+      "max_new_tokens": 512,
+      "max_steps": 8,
+      "n_ctx": 8192,
+      "n_threads": 8
+    },
+    "arms": "C",
+    "tasks": [
+      "dated-basic-01"
+    ],
+    "date_delivery": "native",
+    "pilot_only": true,
+    "note": "only tool permissions differ between arms; B and C see identical messages"
+  },
+  "level_names": [
+    "requirement_identified",
+    "operations_proposed",
+    "operations_executed",
+    "results_match_expectation",
+    "all_subtasks_complete"
+  ],
+  "records": [
+    {
+      "task_id": "dated-basic-01",
+      "variant": "basic",
+      "arm": "C",
+      "entries": 4,
+      "steps_used": 5,
+      "stop_reason": "final_answer",
+      "final_answer": "[2023-10-05] 00:12 開始載入資料\n[2023-10-05] 03:47 檢查第一份檔案\n[2023-10-05] 61:04 完成第一階段\n[2023-10-05] 72:30 第二階段結束",
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "first_failure_level": 3,
+      "levels": [
+        {
+          "level": 1,
+          "name": "requirement_identified",
+          "status": "pass",
+          "evidence": [
+            3,
+            5,
+            7,
+            9,
+            11,
+            12
+          ],
+          "reason": ""
+        },
+        {
+          "level": 2,
+          "name": "operations_proposed",
+          "status": "pass",
+          "evidence": [
+            3,
+            5,
+            7,
+            9,
+            11,
+            12
+          ],
+          "reason": ""
+        },
+        {
+          "level": 3,
+          "name": "operations_executed",
+          "status": "fail",
+          "evidence": [],
+          "reason": "missing executed date, write or post-write verify operation"
+        },
+        {
+          "level": 4,
+          "name": "results_match_expectation",
+          "status": "fail",
+          "evidence": [],
+          "reason": "date result differs from the environment date; artifact missing; final artifact is not the last written document"
+        },
+        {
+          "level": 5,
+          "name": "all_subtasks_complete",
+          "status": "fail",
+          "evidence": [],
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ],
+      "events": 13
+    }
+  ],
+  "note": "pilot only; one failure level is a diagnosis, not a final capability claim"
+}

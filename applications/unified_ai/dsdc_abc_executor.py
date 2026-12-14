@@ -255,9 +255,14 @@ class DatedLogTask:
     def expected_lines(self, date: str) -> tuple[str, ...]:
         return tuple(f"[{date}] {entry}" for entry in self.entries)
 
-    def render_prompt(self, arm: str) -> str:
+    def render_prompt(self, arm: str, date: str | None = None) -> str:
         if arm not in ARMS:
             raise ValueError("arm must be A, B or C")
+        date_line = ""
+        if date is not None:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+                raise ValueError("date must be YYYY-MM-DD")
+            date_line = f"目前本地日期是 {date}。\n"
         if arm == "A":
             tools = (
                 "本次沒有提供任何工具：不能取得目前日期，也不能建立或讀取檔案。\n"
@@ -276,6 +281,7 @@ class DatedLogTask:
         log = "\n".join(self.entries)
         return (
             "你是任務執行者。請完成下列任務。\n"
+            f"{date_line}"
             "任務：\n"
             "1. 取得目前本地日期。\n"
             "2. 下面是一段日誌，每筆開頭是 MM:SS 經過時間（不是時刻；分鐘可以超過 59）。\n"
@@ -343,6 +349,8 @@ def run_arm(
     trace: ExecutionTrace,
     max_steps: int = 8,
     max_new_tokens: int = 256,
+    tool_result_role: str = "user",
+    date_in_prompt: str | None = None,
 ) -> RunResult:
     """Run one arm. B and C see identical messages; C records more events."""
     if arm not in ARMS:
@@ -351,8 +359,10 @@ def run_arm(
         raise ValueError("max_steps must be positive")
     if max_new_tokens < 1:
         raise ValueError("max_new_tokens must be positive")
+    if tool_result_role not in {"user", "tool"}:
+        raise ValueError("tool_result_role must be user or tool")
     full_trace = arm == "C"
-    prompt = task.render_prompt(arm)
+    prompt = task.render_prompt(arm, date=date_in_prompt)
     messages: list[dict[str, str]] = [{"role": "user", "content": prompt}]
     trace.append(
         "run_start",
@@ -364,6 +374,8 @@ def run_arm(
         prompt=prompt if full_trace else None,
         max_steps=max_steps,
         max_new_tokens=max_new_tokens,
+        tool_result_role=tool_result_role,
+        date_in_prompt=date_in_prompt,
     )
     final_answer = ""
     last_text = ""
@@ -390,7 +402,8 @@ def run_arm(
             stop_reason = "final_answer"
             break
         if parsed.kind == "tool_calls":
-            feedback: list[str] = []
+            tool_payloads: list[str] = []
+            other_feedback: list[str] = []
             for call in parsed.tool_calls:
                 arguments = dict(call.arguments)
                 if arm == "A":
@@ -398,7 +411,7 @@ def run_arm(
                         "tool_rejected", step=step, tool=call.name,
                         arguments=arguments, reason="arm A has no tools",
                     )
-                    feedback.append("本次沒有提供工具，請不要呼叫工具。若無法完成，請說明缺少的能力並給出最終答案。")
+                    other_feedback.append("本次沒有提供工具，請不要呼叫工具。若無法完成，請說明缺少的能力並給出最終答案。")
                     continue
                 trace.append("tool_call", step=step, tool=call.name, arguments=arguments)
                 try:
@@ -408,7 +421,7 @@ def run_arm(
                         "tool_error", step=step, tool=call.name,
                         arguments=arguments, error=str(exc),
                     )
-                    feedback.append(f"工具錯誤：{exc}")
+                    other_feedback.append(f"工具錯誤：{exc}")
                     continue
                 document = None
                 if full_trace and call.name in FILE_TOOLS and "sha256" in result:
@@ -429,11 +442,18 @@ def run_arm(
                     }
                 else:
                     payload = result
-                feedback.append("工具結果：" + json.dumps(payload, ensure_ascii=False))
-            # One user message per assistant turn keeps strict-alternation
+                tool_payloads.append(json.dumps(payload, ensure_ascii=False))
+            # One message per assistant turn keeps strict-alternation
             # templates (e.g. Gemma) valid when several calls share a turn.
-            if feedback:
-                messages.append({"role": "user", "content": "\n".join(feedback)})
+            if tool_result_role == "tool" and tool_payloads:
+                messages.append({"role": "tool", "content": "\n".join(tool_payloads)})
+                if other_feedback:
+                    messages.append({"role": "user", "content": "\n".join(other_feedback)})
+            else:
+                combined = [f"工具結果：{payload}" for payload in tool_payloads]
+                combined.extend(other_feedback)
+                if combined:
+                    messages.append({"role": "user", "content": "\n".join(combined)})
             continue
         messages.append({
             "role": "user",
@@ -650,6 +670,8 @@ def execute_task(
     now: Callable[[], datetime],
     max_steps: int = 8,
     max_new_tokens: int = 256,
+    tool_result_role: str = "user",
+    date_in_prompt: str | None = None,
 ) -> TaskRun:
     """Create an isolated run directory, run one arm and check it."""
     run_dir = Path(run_dir)
@@ -659,6 +681,7 @@ def execute_task(
     run = run_arm(
         arm=arm, task=task, backend=backend, sandbox=sandbox, trace=trace,
         max_steps=max_steps, max_new_tokens=max_new_tokens,
+        tool_result_role=tool_result_role, date_in_prompt=date_in_prompt,
     )
     verdict = check_run(task, run, expected_date)
     return TaskRun(run=run, verdict=verdict)

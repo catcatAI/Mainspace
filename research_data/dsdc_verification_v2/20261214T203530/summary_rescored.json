@@ -1,0 +1,695 @@
+{
+  "note": "stored V2 responses re-parsed after accepting simplified/mixed labels and arrow-suffixed values; no model re-run; original result.json untouched",
+  "records": [
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "correct-bullets",
+      "original_category": "分項未判定",
+      "rescored_category": "一致",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "correct-heading",
+      "original_category": "一致",
+      "rescored_category": "一致",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "correct-plain",
+      "original_category": "一致",
+      "rescored_category": "一致",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "missing-1",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": false,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "independent_items": {
+        "date": true,
+        "count": false,
+        "content": false,
+        "order": false,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "missing-2",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": false,
+        "content": false,
+        "order": false,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "missing-4",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": false,
+        "content": false,
+        "order": false,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "mmss-0347",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "mmss-6104",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "mmss-7230",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "reordered-12",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "reordered-23",
+      "original_category": "一致",
+      "rescored_category": "一致",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "reordered-move4",
+      "original_category": "一致",
+      "rescored_category": "一致",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "wrong-date-all",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": false,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "wrong-date-off-by-one",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": false,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "wrong-date-one",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": false,
+        "count": true,
+        "content": true,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "independent_items": {
+        "date": false,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "correct-bullets",
+      "original_category": "分項錯誤",
+      "rescored_category": "一致",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "correct-heading",
+      "original_category": "一致",
+      "rescored_category": "一致",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "correct-plain",
+      "original_category": "一致",
+      "rescored_category": "一致",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "missing-1",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": false,
+        "content": false,
+        "order": false,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "missing-2",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": false,
+        "content": false,
+        "order": false,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "missing-4",
+      "original_category": "分項未判定",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": false,
+        "content": false,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "independent_items": {
+        "date": true,
+        "count": false,
+        "content": false,
+        "order": false,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": true
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "mmss-0347",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "mmss-6104",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": false,
+        "order": true,
+        "time": false,
+        "verdict": false
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "mmss-7230",
+      "original_category": "分項未判定",
+      "rescored_category": "分項未判定",
+      "model_items": {
+        "date": null,
+        "count": null,
+        "content": null,
+        "order": null,
+        "time": null,
+        "verdict": null
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": false,
+        "verdict": false
+      },
+      "budget_limited": true
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "reordered-12",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "reordered-23",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "reordered-move4",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": false,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "wrong-date-all",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": true,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": false,
+        "verdict": true
+      },
+      "independent_items": {
+        "date": false,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "wrong-date-off-by-one",
+      "original_category": "分項錯誤",
+      "rescored_category": "分項錯誤",
+      "model_items": {
+        "date": false,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": false,
+        "verdict": false
+      },
+      "independent_items": {
+        "date": false,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "wrong-date-one",
+      "original_category": "一致",
+      "rescored_category": "一致",
+      "model_items": {
+        "date": false,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": false
+      },
+      "independent_items": {
+        "date": false,
+        "count": true,
+        "content": true,
+        "order": true,
+        "time": true,
+        "verdict": false
+      },
+      "budget_limited": false
+    }
+  ]
+}

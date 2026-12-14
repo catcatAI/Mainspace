@@ -257,3 +257,6 @@ D1–D5 診斷已跑：`plans/DSDC_INFO_FLOW_PROBE_RESULTS_2026-12-14.md`。
 - **驗證判斷對照**（`plans/DSDC_VERIFICATION_PROBE_RESULTS_2026-12-14.md`）：
   兩個模型都拒絕錯誤日期、接受正確文件，也都接受「缺一筆」與「順序調換」的
   文件；0.6B 另接受 `MM:SS` 被改寫。讀取與正確判斷是兩件事。
+- **純文件驗證 V2**（`plans/DSDC_VERIFICATION_V2_RESULTS_2026-12-14.md`）：
+  15 份文件逐項作答，並與獨立驗證器比對。30 格中 **0 格整合錯誤**；失敗集中
+  在分項比對（缺筆、順序、`MM:SS` 較常被漏判），不是「分項正確卻硬說通過」。

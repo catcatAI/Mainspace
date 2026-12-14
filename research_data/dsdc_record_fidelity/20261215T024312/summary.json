@@ -1,0 +1,292 @@
+{
+  "generated_at": "2026-12-15T02:43:18",
+  "conditions": {
+    "model_id": "qwen3-4b-q4km-nothink",
+    "gguf": "/media/cxuo/40b1dc71-bc12-4d56-b133-7bcb9ebd9bf2/AI-Models/llama.cpp/Qwen3-4B-Q4_K_M.gguf",
+    "gguf_bytes": 2497280256,
+    "llama_cpp": "0.3.38",
+    "no_think": true,
+    "decoding": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "top_k": 1,
+      "seed": 0,
+      "max_new_tokens": 768,
+      "n_ctx": 2048
+    },
+    "protocol": "plans/DSDC_RECORD_FIDELITY_V5AR41_R42_PROTOCOL_2026-12-15.md"
+  },
+  "r41_records": [
+    {
+      "mode": "identical",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n請逐筆比較 A 的每一筆與 B。只輸出：\n位置：A 的第幾筆\n對照位置：B 的第幾筆，或 NONE\n結果：相同／不同／缺少\n---\n（每筆一組）\n最終結論：有差異或無差異\n/no_think",
+      "response": "<think>\n\n</think>\n\n位置：A 的第1筆  \n對照位置：B 的第1筆  \n結果：相同  \n\n位置：A 的第2筆  \n對照位置：B 的第2筆  \n結果：相同  \n\n位置：A 的第3筆  \n對照位置：B 的第3筆  \n結果：相同  \n\n位置：A 的第4筆  \n對照位置：B 的第4筆  \n結果：相同  \n\n位置：A 的第5筆  \n對照位置：B 的第5筆  \n結果：相同  \n\n最終結論：無差異",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 226,
+      "completion_tokens": 121,
+      "evaluation": {
+        "rows": [
+          {
+            "position": 1,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 1,
+            "reported_result": "same"
+          },
+          {
+            "position": 2,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 2,
+            "reported_result": "same"
+          },
+          {
+            "position": 3,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 3,
+            "reported_result": "same"
+          },
+          {
+            "position": 4,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 4,
+            "reported_result": "same"
+          },
+          {
+            "position": 5,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 5,
+            "reported_result": "same"
+          }
+        ],
+        "compare_accuracy": 1.0,
+        "result_accuracy": 1.0,
+        "conclusion": "same",
+        "conclusion_ok": true,
+        "pass": true
+      }
+    },
+    {
+      "mode": "delete",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 61:04 完成中段\n3: 72:30 整理結果\n4: 90:15 全部結束\n\n請逐筆比較 A 的每一筆與 B。只輸出：\n位置：A 的第幾筆\n對照位置：B 的第幾筆，或 NONE\n結果：相同／不同／缺少\n---\n（每筆一組）\n最終結論：有差異或無差異\n/no_think",
+      "response": "<think>\n\n</think>\n\n位置：A 的第1筆  \n對照位置：B 的第1筆  \n結果：相同  \n\n位置：A 的第2筆  \n對照位置：B 的第2筆  \n結果：相同  \n\n位置：A 的第3筆  \n對照位置：B 的第1筆  \n結果：不同  \n\n位置：A 的第4筆  \n對照位置：B 的第2筆  \n結果：相同  \n\n位置：A 的第5筆  \n對照位置：B 的第3筆  \n結果：相同  \n\n最終結論：有差異",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 213,
+      "completion_tokens": 121,
+      "evaluation": {
+        "rows": [
+          {
+            "position": 1,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 1,
+            "reported_result": "same"
+          },
+          {
+            "position": 2,
+            "compare_ok": false,
+            "result_ok": false,
+            "reported_compare": 2,
+            "reported_result": "same"
+          },
+          {
+            "position": 3,
+            "compare_ok": false,
+            "result_ok": false,
+            "reported_compare": 1,
+            "reported_result": "different"
+          },
+          {
+            "position": 4,
+            "compare_ok": false,
+            "result_ok": true,
+            "reported_compare": 2,
+            "reported_result": "same"
+          },
+          {
+            "position": 5,
+            "compare_ok": false,
+            "result_ok": true,
+            "reported_compare": 3,
+            "reported_result": "same"
+          }
+        ],
+        "compare_accuracy": 0.2,
+        "result_accuracy": 0.6,
+        "conclusion": "different",
+        "conclusion_ok": true,
+        "pass": false
+      }
+    },
+    {
+      "mode": "replace",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 已變更內容\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n請逐筆比較 A 的每一筆與 B。只輸出：\n位置：A 的第幾筆\n對照位置：B 的第幾筆，或 NONE\n結果：相同／不同／缺少\n---\n（每筆一組）\n最終結論：有差異或無差異\n/no_think",
+      "response": "<think>\n\n</think>\n\n位置：A 的第1筆  \n對照位置：B 的第1筆  \n結果：相同  \n\n位置：A 的第2筆  \n對照位置：B 的第2筆  \n結果：相同  \n\n位置：A 的第3筆  \n對照位置：B 的第3筆  \n結果：不同  \n\n位置：A 的第4筆  \n對照位置：B 的第4筆  \n結果：相同  \n\n位置：A 的第5筆  \n對照位置：B 的第5筆  \n結果：相同  \n\n最終結論：有差異",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 226,
+      "completion_tokens": 121,
+      "evaluation": {
+        "rows": [
+          {
+            "position": 1,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 1,
+            "reported_result": "same"
+          },
+          {
+            "position": 2,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 2,
+            "reported_result": "same"
+          },
+          {
+            "position": 3,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 3,
+            "reported_result": "different"
+          },
+          {
+            "position": 4,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 4,
+            "reported_result": "same"
+          },
+          {
+            "position": 5,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 5,
+            "reported_result": "same"
+          }
+        ],
+        "compare_accuracy": 1.0,
+        "result_accuracy": 1.0,
+        "conclusion": "different",
+        "conclusion_ok": true,
+        "pass": true
+      }
+    },
+    {
+      "mode": "order",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 61:04 完成中段\n2: 00:47 讀取設定\n3: 00:12 開始載入\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n請逐筆比較 A 的每一筆與 B。只輸出：\n位置：A 的第幾筆\n對照位置：B 的第幾筆，或 NONE\n結果：相同／不同／缺少\n---\n（每筆一組）\n最終結論：有差異或無差異\n/no_think",
+      "response": "<think>\n\n</think>\n\n位置：A 的第1筆  \n對照位置：B 的第3筆  \n結果：不同  \n\n位置：A 的第2筆  \n對照位置：B 的第2筆  \n結果：相同  \n\n位置：A 的第3筆  \n對照位置：B 的第1筆  \n結果：相同  \n\n位置：A 的第4筆  \n對照位置：B 的第4筆  \n結果：相同  \n\n位置：A 的第5筆  \n對照位置：B 的第5筆  \n結果：相同  \n\n最終結論：有差異",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 226,
+      "completion_tokens": 121,
+      "evaluation": {
+        "rows": [
+          {
+            "position": 1,
+            "compare_ok": true,
+            "result_ok": false,
+            "reported_compare": 3,
+            "reported_result": "different"
+          },
+          {
+            "position": 2,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 2,
+            "reported_result": "same"
+          },
+          {
+            "position": 3,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 1,
+            "reported_result": "same"
+          },
+          {
+            "position": 4,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 4,
+            "reported_result": "same"
+          },
+          {
+            "position": 5,
+            "compare_ok": true,
+            "result_ok": true,
+            "reported_compare": 5,
+            "reported_result": "same"
+          }
+        ],
+        "compare_accuracy": 1.0,
+        "result_accuracy": 0.8,
+        "conclusion": "different",
+        "conclusion_ok": true,
+        "pass": false
+      }
+    }
+  ],
+  "r42_records": [
+    {
+      "case": "R42-identical",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "已驗證的檢查紀錄（外部驗證器已確認內容正確）：\n位置 1：B 第 1 筆，相同\n位置 2：B 第 2 筆，相同\n位置 3：B 第 3 筆，相同\n位置 4：B 第 4 筆，相同\n位置 5：B 第 5 筆，相同\n\n不得重新讀取原始文件（也沒有提供）。\n請只根據紀錄輸出：\n最終結論：有差異或無差異\n理由：...\n/no_think",
+      "response": "<think>\n\n</think>\n\n最終結論：無差異  \n理由：所有驗證的檢查紀錄顯示位置 1 到位置 5 的內容均與原始文件一致，且均被外部驗證器確認正確，因此可以確定沒有差異。",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 131,
+      "completion_tokens": 54,
+      "conclusion": "same",
+      "expected": "same",
+      "conclusion_ok": true
+    },
+    {
+      "case": "R42-delete",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "已驗證的檢查紀錄（外部驗證器已確認內容正確）：\n位置 1：B 第 1 筆，相同\n位置 2：無對應，缺少\n位置 3：B 第 2 筆，相同\n位置 4：B 第 3 筆，相同\n位置 5：B 第 4 筆，相同\n\n不得重新讀取原始文件（也沒有提供）。\n請只根據紀錄輸出：\n最終結論：有差異或無差異\n理由：...\n/no_think",
+      "response": "<think>\n\n</think>\n\n最終結論：有差異  \n理由：在位置 2 雖然原始文件中沒有對應的內容，但根據已驗證的檢查紀錄，該位置被標記為「無對應，缺少」，表明與預期的內容不一致，因此存在差異。",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 127,
+      "completion_tokens": 68,
+      "conclusion": "different",
+      "expected": "different",
+      "conclusion_ok": true
+    },
+    {
+      "case": "R42-replace",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "已驗證的檢查紀錄（外部驗證器已確認內容正確）：\n位置 1：B 第 1 筆，相同\n位置 2：B 第 2 筆，相同\n位置 3：B 第 3 筆，不同\n位置 4：B 第 4 筆，相同\n位置 5：B 第 5 筆，相同\n\n不得重新讀取原始文件（也沒有提供）。\n請只根據紀錄輸出：\n最終結論：有差異或無差異\n理由：...\n/no_think",
+      "response": "<think>\n\n</think>\n\n最終結論：有差異  \n理由：在位置 3 的檢查紀錄中，內容不同，因此存在差異。",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 131,
+      "completion_tokens": 31,
+      "conclusion": "different",
+      "expected": "different",
+      "conclusion_ok": true
+    },
+    {
+      "case": "R42-order",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "已驗證的檢查紀錄（外部驗證器已確認內容正確）：\n位置 1：B 第 3 筆，相同\n位置 2：B 第 2 筆，相同\n位置 3：B 第 1 筆，相同\n位置 4：B 第 4 筆，相同\n位置 5：B 第 5 筆，相同\n\n不得重新讀取原始文件（也沒有提供）。\n請只根據紀錄輸出：\n最終結論：有差異或無差異\n理由：...\n/no_think",
+      "response": "<think>\n\n</think>\n\n最終結論：無差異  \n理由：根據已驗證的檢查紀錄，所有位置（1至5）的內容均被確認為相同，因此可以判定無差異。",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 131,
+      "completion_tokens": 44,
+      "conclusion": "same",
+      "expected": "different",
+      "conclusion_ok": false
+    }
+  ],
+  "pilot_only": true
+}

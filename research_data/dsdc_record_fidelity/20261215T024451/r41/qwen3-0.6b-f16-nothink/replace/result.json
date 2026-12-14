@@ -1,0 +1,54 @@
+{
+  "mode": "replace",
+  "model_id": "qwen3-0.6b-f16-nothink",
+  "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 已變更內容\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n請逐筆比較 A 的每一筆與 B。只輸出：\n位置：A 的第幾筆\n對照位置：B 的第幾筆，或 NONE\n結果：相同／不同／缺少\n---\n（每筆一組）\n最終結論：有差異或無差異\n/no_think",
+  "response": "<think>\n\n</think>\n\n1: A 的第 1 組，B 的第 1 組：相同  \n2: A 的第 2 組，B 的第 2 組：相同  \n3: A 的第 3 組，B 的第 3 組：相同  \n4: A 的第 4 組，B 的第 4 組：相同  \n5: A 的第 5 組，B 的第 5 組：相同  \n\n最終結論：無差異",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 226,
+  "completion_tokens": 121,
+  "evaluation": {
+    "rows": [
+      {
+        "position": 1,
+        "compare_ok": false,
+        "result_ok": false,
+        "reported_compare": null,
+        "reported_result": null
+      },
+      {
+        "position": 2,
+        "compare_ok": false,
+        "result_ok": false,
+        "reported_compare": null,
+        "reported_result": null
+      },
+      {
+        "position": 3,
+        "compare_ok": false,
+        "result_ok": false,
+        "reported_compare": null,
+        "reported_result": null
+      },
+      {
+        "position": 4,
+        "compare_ok": false,
+        "result_ok": false,
+        "reported_compare": null,
+        "reported_result": null
+      },
+      {
+        "position": 5,
+        "compare_ok": false,
+        "result_ok": false,
+        "reported_compare": null,
+        "reported_result": null
+      }
+    ],
+    "compare_accuracy": 0.0,
+    "result_accuracy": 0.0,
+    "conclusion": "same",
+    "conclusion_ok": false,
+    "pass": false
+  }
+}

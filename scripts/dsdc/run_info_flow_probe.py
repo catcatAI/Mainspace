@@ -29,6 +29,36 @@ TOOL_HELP = (
     "最終回答格式：<final_answer>最終回答</final_answer>"
 )
 
+SCHEMA_BLOCK = (
+    "\n工具參數 schema（只使用這些參數名稱）：\n"
+    '- get_current_date：arguments 為 {}\n'
+    '- write_text_file：arguments 為 {"path": "字串（必填）", "content": "字串（必填）"}\n'
+    '- read_text_file：arguments 為 {"path": "字串（必填）"}\n'
+    "不要使用 file_path、filename、overwrite 或其他未列出的參數。\n"
+)
+
+REGISTERED_ALIASES = {"file_path": "path", "filename": "path"}
+DROPPED_ARGUMENTS = ("overwrite",)
+
+
+def normalize_arguments(arguments):
+    """Apply only the pre-registered aliases; return (normalized, notes)."""
+    notes = []
+    normalized = {}
+    for key, value in arguments.items():
+        if key in REGISTERED_ALIASES:
+            target = REGISTERED_ALIASES[key]
+            if target in arguments:
+                notes.append(f"dropped alias {key} (target present)")
+            else:
+                normalized[target] = value
+                notes.append(f"{key}->{target}")
+        elif key in DROPPED_ARGUMENTS:
+            notes.append(f"dropped {key}")
+        else:
+            normalized[key] = value
+    return normalized, notes
+
 PROMPTS = {
     "D1": (
         "請先呼叫 get_current_date 取得目前日期。取得後，最終回答只寫日期本身"
@@ -57,12 +87,14 @@ PROMPTS = {
 }
 
 
-def run_probe(task_id, backend, sandbox, trace, max_steps=6, max_new_tokens=1024):
-    prompt = PROMPTS[task_id]
+def run_probe(task_id, backend, sandbox, trace, max_steps=6, max_new_tokens=1024,
+              schema_example=False, alias_mode="strict"):
+    prompt = PROMPTS[task_id] + (SCHEMA_BLOCK if schema_example else "")
     messages = [{"role": "user", "content": prompt}]
     trace.append(
         "run_start", probe=task_id, prompt=prompt,
         tools=sorted(TOOL_NAMES), max_steps=max_steps, max_new_tokens=max_new_tokens,
+        alias_mode=alias_mode,
     )
     final_answer = ""
     last_text = ""
@@ -87,10 +119,16 @@ def run_probe(task_id, backend, sandbox, trace, max_steps=6, max_new_tokens=1024
         if parsed.kind == "tool_calls":
             feedback = []
             for call in parsed.tool_calls:
-                arguments = dict(call.arguments)
-                trace.append("tool_call", step=step, tool=call.name, arguments=arguments)
+                raw_arguments = dict(call.arguments)
+                if alias_mode == "registered":
+                    arguments, normalization = normalize_arguments(raw_arguments)
+                else:
+                    arguments, normalization = raw_arguments, []
+                trace.append("tool_call", step=step, tool=call.name,
+                             arguments=arguments, raw_arguments=raw_arguments,
+                             normalization=normalization)
                 try:
-                    result = sandbox.call(call.name, call.arguments)
+                    result = sandbox.call(call.name, arguments)
                 except ToolError as exc:
                     trace.append("tool_error", step=step, tool=call.name,
                                  arguments=arguments, error=str(exc))
@@ -182,6 +220,8 @@ def main():
     parser.add_argument("--n-threads", type=int, default=8)
     parser.add_argument("--max-new-tokens", type=int, default=1024)
     parser.add_argument("--max-steps", type=int, default=6)
+    parser.add_argument("--schema-example", action="store_true")
+    parser.add_argument("--alias-mode", choices=("strict", "registered"), default="strict")
     args = parser.parse_args()
 
     from llama_cpp import Llama
@@ -205,7 +245,8 @@ def main():
         trace = ExecutionTrace(run_dir / "execution-trace.jsonl",
                                lambda: datetime.now().astimezone())
         result = run_probe(task_id, backend, sandbox, trace,
-                           max_steps=args.max_steps, max_new_tokens=args.max_new_tokens)
+                           max_steps=args.max_steps, max_new_tokens=args.max_new_tokens,
+                           schema_example=args.schema_example, alias_mode=args.alias_mode)
         expected = datetime.now().astimezone().date().isoformat()
         record = evaluate(task_id, result["events"], sandbox.root, expected)
         record.update({"model_id": args.model_id, "steps": result["steps"],
@@ -228,7 +269,11 @@ def main():
                          "max_new_tokens": args.max_new_tokens,
                          "max_steps": args.max_steps, "n_ctx": args.n_ctx},
             "tool_result_role": "user",
-            "protocol": "plans/DSDC_INFO_FLOW_PROBE_PROTOCOL_2026-12-14.md",
+            "schema_example": args.schema_example,
+            "alias_mode": args.alias_mode,
+            "registered_aliases": REGISTERED_ALIASES if args.alias_mode == "registered" else {},
+            "dropped_arguments": list(DROPPED_ARGUMENTS) if args.alias_mode == "registered" else [],
+            "protocol": "plans/DSDC_TOOL_PROTOCOL_PROBE_PROTOCOL_2026-12-14.md",
         },
         "records": records,
         "pilot_only": True,

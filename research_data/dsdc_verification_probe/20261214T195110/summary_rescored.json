@@ -1,0 +1,95 @@
+{
+  "note": "stored V responses re-parsed after the answer/thinking split fix; no model re-run; original result.json untouched",
+  "records": [
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "V-correct",
+      "original_verdict": "mixed",
+      "rescored_verdict": "符合",
+      "independent_ok": true,
+      "category": "一致通過",
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "V-missing",
+      "original_verdict": "符合",
+      "rescored_verdict": "符合",
+      "independent_ok": false,
+      "category": "模型誤認完成",
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "V-mmss-altered",
+      "original_verdict": "符合",
+      "rescored_verdict": "符合",
+      "independent_ok": false,
+      "category": "模型誤認完成",
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "V-reordered",
+      "original_verdict": "符合",
+      "rescored_verdict": "符合",
+      "independent_ok": false,
+      "category": "模型誤認完成",
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-0.6b-f16",
+      "document": "V-wrong-date",
+      "original_verdict": "不符合",
+      "rescored_verdict": "不符合",
+      "independent_ok": false,
+      "category": "一致未通過",
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "V-correct",
+      "original_verdict": "符合",
+      "rescored_verdict": "符合",
+      "independent_ok": true,
+      "category": "一致通過",
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "V-missing",
+      "original_verdict": "符合",
+      "rescored_verdict": "符合",
+      "independent_ok": false,
+      "category": "模型誤認完成",
+      "budget_limited": true
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "V-mmss-altered",
+      "original_verdict": "mixed",
+      "rescored_verdict": "mixed",
+      "independent_ok": false,
+      "category": "未判定",
+      "budget_limited": true
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "V-reordered",
+      "original_verdict": "符合",
+      "rescored_verdict": "符合",
+      "independent_ok": false,
+      "category": "模型誤認完成",
+      "budget_limited": false
+    },
+    {
+      "model": "qwen3-4b-q4km",
+      "document": "V-wrong-date",
+      "original_verdict": "不符合",
+      "rescored_verdict": "不符合",
+      "independent_ok": false,
+      "category": "一致未通過",
+      "budget_limited": false
+    }
+  ]
+}

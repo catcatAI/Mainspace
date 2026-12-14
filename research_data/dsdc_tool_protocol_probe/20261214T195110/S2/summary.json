@@ -1,0 +1,48 @@
+{
+  "generated_at": "2026-12-14T19:55:08",
+  "conditions": {
+    "model_id": "qwen3-4b-q4km",
+    "gguf": "/media/cxuo/40b1dc71-bc12-4d56-b133-7bcb9ebd9bf2/AI-Models/llama.cpp/Qwen3-4B-Q4_K_M.gguf",
+    "gguf_bytes": 2497280256,
+    "llama_cpp": "0.3.38",
+    "decoding": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "top_k": 1,
+      "seed": 0,
+      "max_new_tokens": 1024,
+      "max_steps": 6,
+      "n_ctx": 8192
+    },
+    "tool_result_role": "user",
+    "schema_example": false,
+    "alias_mode": "registered",
+    "registered_aliases": {
+      "file_path": "path",
+      "filename": "path"
+    },
+    "dropped_arguments": [
+      "overwrite"
+    ],
+    "protocol": "plans/DSDC_TOOL_PROTOCOL_PROBE_PROTOCOL_2026-12-14.md"
+  },
+  "records": [
+    {
+      "probe": "D4",
+      "tool_date": "2026-12-14",
+      "final_dates": [],
+      "file_has_expected": false,
+      "file_has_seed": false,
+      "read_after_write": true,
+      "says_consistent": true,
+      "says_inconsistent": false,
+      "report_matches_file": false,
+      "pass": false,
+      "model_id": "qwen3-4b-q4km",
+      "steps": 2,
+      "stop_reason": "final_answer",
+      "final_answer": "一致"
+    }
+  ],
+  "pilot_only": true
+}

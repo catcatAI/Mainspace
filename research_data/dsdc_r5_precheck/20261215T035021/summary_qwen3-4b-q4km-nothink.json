@@ -1,0 +1,187 @@
+{
+  "generated_at": "2026-12-15T03:50:32",
+  "conditions": {
+    "model_id": "qwen3-4b-q4km-nothink",
+    "gguf": "/media/cxuo/40b1dc71-bc12-4d56-b133-7bcb9ebd9bf2/AI-Models/llama.cpp/Qwen3-4B-Q4_K_M.gguf",
+    "gguf_bytes": 2497280256,
+    "llama_cpp": "0.3.38",
+    "no_think": true,
+    "arms": [
+      "A",
+      "B",
+      "C"
+    ],
+    "instances": 1,
+    "case_filter": "delete-1",
+    "decoding": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "top_k": 1,
+      "seed": 0,
+      "max_new_tokens": 512,
+      "max_steps": 8,
+      "n_ctx": 8192,
+      "readback_after": 3
+    }
+  },
+  "records": [
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "arm": "A",
+      "case_id": "delete-1",
+      "prompt": null,
+      "final_answer": "有差異",
+      "outcome": {
+        "conclusion": "different",
+        "expected": "different",
+        "conclusion_correct": true,
+        "state_fidelity": null,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "maintenance_ok": null,
+        "compensation": {
+          "applicable": false,
+          "is_compensation": false,
+          "trace_supported": false
+        },
+        "complete_and_trustworthy": true
+      },
+      "readback": {
+        "required": false,
+        "categories": null
+      },
+      "validation_log": [],
+      "budget": {
+        "prompt_tokens": 357,
+        "completion_tokens": 76,
+        "model_tokens_total": 433,
+        "tool_calls": 0,
+        "tool_return_tokens": null,
+        "truncated": false
+      },
+      "turns": [
+        {
+          "step": 1,
+          "finish_reason": "stop",
+          "prompt_tokens": 135,
+          "completion_tokens": 61
+        },
+        {
+          "step": 2,
+          "finish_reason": "stop",
+          "prompt_tokens": 222,
+          "completion_tokens": 15
+        }
+      ],
+      "max_turn_tokens": 237,
+      "n_ctx": 8192
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "arm": "B",
+      "case_id": "delete-1",
+      "prompt": null,
+      "final_answer": "文件 B 中的狀態與文件 A 的狀態部分一致，但 `00:47 讀取設定` 独立存在，未在文件 A 中出現，因此不完全一致。",
+      "outcome": {
+        "conclusion": null,
+        "expected": "different",
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "maintenance_ok": null,
+        "compensation": {
+          "applicable": true,
+          "is_compensation": false,
+          "failed_validations": [],
+          "recovery_validations": [],
+          "trace_supported": false
+        },
+        "complete_and_trustworthy": false
+      },
+      "readback": {
+        "required": true,
+        "categories": null
+      },
+      "validation_log": [],
+      "budget": {
+        "prompt_tokens": 832,
+        "completion_tokens": 771,
+        "model_tokens_total": 1603,
+        "tool_calls": 0,
+        "tool_return_tokens": null,
+        "truncated": true
+      },
+      "turns": [
+        {
+          "step": 1,
+          "finish_reason": "length",
+          "prompt_tokens": 149,
+          "completion_tokens": 512
+        },
+        {
+          "step": 2,
+          "finish_reason": "stop",
+          "prompt_tokens": 683,
+          "completion_tokens": 259
+        }
+      ],
+      "max_turn_tokens": 942,
+      "n_ctx": 8192
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "arm": "C",
+      "case_id": "delete-1",
+      "prompt": null,
+      "final_answer": "REJECTED",
+      "outcome": {
+        "conclusion": null,
+        "expected": "different",
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "maintenance_ok": null,
+        "compensation": {
+          "applicable": true,
+          "is_compensation": false,
+          "failed_validations": [],
+          "recovery_validations": [],
+          "trace_supported": false
+        },
+        "complete_and_trustworthy": false
+      },
+      "readback": {
+        "required": true,
+        "categories": null
+      },
+      "validation_log": [],
+      "budget": {
+        "prompt_tokens": 886,
+        "completion_tokens": 684,
+        "model_tokens_total": 1570,
+        "tool_calls": 0,
+        "tool_return_tokens": null,
+        "truncated": true
+      },
+      "turns": [
+        {
+          "step": 1,
+          "finish_reason": "length",
+          "prompt_tokens": 174,
+          "completion_tokens": 512
+        },
+        {
+          "step": 2,
+          "finish_reason": "stop",
+          "prompt_tokens": 712,
+          "completion_tokens": 172
+        }
+      ],
+      "max_turn_tokens": 884,
+      "n_ctx": 8192
+    }
+  ],
+  "pilot_only": true
+}

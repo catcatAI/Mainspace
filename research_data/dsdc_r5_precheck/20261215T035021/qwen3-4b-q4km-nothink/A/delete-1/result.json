@@ -1,0 +1,51 @@
+{
+  "model_id": "qwen3-4b-q4km-nothink",
+  "arm": "A",
+  "case_id": "delete-1",
+  "prompt": null,
+  "final_answer": "有差異",
+  "outcome": {
+    "conclusion": "different",
+    "expected": "different",
+    "conclusion_correct": true,
+    "state_fidelity": null,
+    "binding_consistent": null,
+    "maintenance_categories": [],
+    "maintenance_ok": null,
+    "compensation": {
+      "applicable": false,
+      "is_compensation": false,
+      "trace_supported": false
+    },
+    "complete_and_trustworthy": true
+  },
+  "readback": {
+    "required": false,
+    "categories": null
+  },
+  "validation_log": [],
+  "budget": {
+    "prompt_tokens": 357,
+    "completion_tokens": 76,
+    "model_tokens_total": 433,
+    "tool_calls": 0,
+    "tool_return_tokens": null,
+    "truncated": false
+  },
+  "turns": [
+    {
+      "step": 1,
+      "finish_reason": "stop",
+      "prompt_tokens": 135,
+      "completion_tokens": 61
+    },
+    {
+      "step": 2,
+      "finish_reason": "stop",
+      "prompt_tokens": 222,
+      "completion_tokens": 15
+    }
+  ],
+  "max_turn_tokens": 237,
+  "n_ctx": 8192
+}

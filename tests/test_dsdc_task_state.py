@@ -101,7 +101,7 @@ def test_arm_prompts_share_the_task_section_and_differ_only_in_the_arm_part():
     for arm in ("A", "B", "C"):
         prompt = render_arm_prompt(arm, A, B)
         assert prompt.startswith(task_section)
-        assert prompt[len(task_section):] == ARM_SECTIONS[arm]
+        assert prompt[len(task_section):] == ARM_SECTIONS[arm] + "/no_think"
     assert ARM_SECTIONS["B"] != ARM_SECTIONS["C"]
     with pytest.raises(ValueError):
         render_arm_prompt("D", A, B)

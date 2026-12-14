@@ -44,7 +44,7 @@ def render_arm_prompt(arm: str, original: Sequence[str], document: Sequence[str]
         raise ValueError("arm must be A, B or C")
     return TASK_TEMPLATE.format(
         original="\n".join(original), document="\n".join(document)
-    ) + ARM_SECTIONS[arm]
+    ) + ARM_SECTIONS[arm] + "/no_think"
 
 
 def budget_record(

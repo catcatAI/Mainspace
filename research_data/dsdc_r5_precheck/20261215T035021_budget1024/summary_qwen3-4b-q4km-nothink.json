@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-12-15T03:53:30",
+  "conditions": {
+    "model_id": "qwen3-4b-q4km-nothink",
+    "gguf": "/media/cxuo/40b1dc71-bc12-4d56-b133-7bcb9ebd9bf2/AI-Models/llama.cpp/Qwen3-4B-Q4_K_M.gguf",
+    "gguf_bytes": 2497280256,
+    "llama_cpp": "0.3.38",
+    "no_think": true,
+    "arms": [
+      "B",
+      "C"
+    ],
+    "instances": 1,
+    "case_filter": "delete-1",
+    "decoding": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "top_k": 1,
+      "seed": 0,
+      "max_new_tokens": 1024,
+      "max_steps": 8,
+      "n_ctx": 8192,
+      "readback_after": 3
+    }
+  },
+  "records": [
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "arm": "B",
+      "case_id": "delete-1",
+      "prompt": null,
+      "final_answer": "文件 B 中的狀態與文件 A 中的狀態不完全一致，因為文件 B 中包含了一個文件 A 中沒有 的狀態 \"00:47 讀取設定\"。因此，結論是：不一致。",
+      "outcome": {
+        "conclusion": null,
+        "expected": "different",
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "maintenance_ok": null,
+        "compensation": {
+          "applicable": true,
+          "is_compensation": false,
+          "failed_validations": [],
+          "recovery_validations": [],
+          "trace_supported": false
+        },
+        "complete_and_trustworthy": false
+      },
+      "readback": {
+        "required": true,
+        "categories": null
+      },
+      "validation_log": [],
+      "budget": {
+        "prompt_tokens": 950,
+        "completion_tokens": 690,
+        "model_tokens_total": 1640,
+        "tool_calls": 0,
+        "tool_return_tokens": null,
+        "truncated": false
+      },
+      "turns": [
+        {
+          "step": 1,
+          "finish_reason": "stop",
+          "prompt_tokens": 149,
+          "completion_tokens": 630
+        },
+        {
+          "step": 2,
+          "finish_reason": "stop",
+          "prompt_tokens": 801,
+          "completion_tokens": 60
+        }
+      ],
+      "max_turn_tokens": 861,
+      "n_ctx": 8192
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "arm": "C",
+      "case_id": "delete-1",
+      "prompt": null,
+      "final_answer": "REJECTED",
+      "outcome": {
+        "conclusion": null,
+        "expected": "different",
+        "conclusion_correct": false,
+        "state_fidelity": false,
+        "binding_consistent": null,
+        "maintenance_categories": [],
+        "maintenance_ok": null,
+        "compensation": {
+          "applicable": true,
+          "is_compensation": false,
+          "failed_validations": [],
+          "recovery_validations": [],
+          "trace_supported": false
+        },
+        "complete_and_trustworthy": false
+      },
+      "readback": {
+        "required": true,
+        "categories": null
+      },
+      "validation_log": [],
+      "budget": {
+        "prompt_tokens": 1242,
+        "completion_tokens": 882,
+        "model_tokens_total": 2124,
+        "tool_calls": 0,
+        "tool_return_tokens": null,
+        "truncated": false
+      },
+      "turns": [
+        {
+          "step": 1,
+          "finish_reason": "stop",
+          "prompt_tokens": 174,
+          "completion_tokens": 868
+        },
+        {
+          "step": 2,
+          "finish_reason": "stop",
+          "prompt_tokens": 1068,
+          "completion_tokens": 14
+        }
+      ],
+      "max_turn_tokens": 1082,
+      "n_ctx": 8192
+    }
+  ],
+  "pilot_only": true
+}

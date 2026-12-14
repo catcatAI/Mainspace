@@ -11,7 +11,8 @@
 
 > 規格：`plans/DSDC_R5_STATE_CONTAINER_SPEC_2026-12-15.md`。
 > 本文件只做檢查，不執行 48 次 pilot。
-> 判定：**尚未達到可執行狀態**；狀態層已驗證，runner 整合尚未實作。
+> 判定：**不可執行**；runner、離線測試與上下文容量已通過，但兩個模型在 B/C
+> 都沒有使用任何狀態工具，介入未被執行。
 
 ## 1. 檢查結果
 
@@ -26,8 +27,10 @@
 | 回述前後快照整合進 runner | `R5Run.readback`、`compare_readback`、`test_readback_...` | **通過（離線）** |
 | `compensation` 由完整軌跡判定 | `detect_compensation`、`test_correct_conclusion_with_wrong_state...` | **通過（離線）** |
 | Runner 離線流程（scripted backend） | `tests/test_dsdc_r5_runner.py` | **通過** |
-| 真實模型預算預檢（input＋generation ≤ `n_ctx`） | 尚未以真實模型量測 | **待完成** |
-| 48 次一次性 pilot | 前置未全部合格前不得執行 | **未執行** |
+| 真實模型預算預檢（input＋generation ≤ `n_ctx`） | precheck：最大回合 1082/8192；512 時 4B B/C 截斷，1024 時不截斷 | **容量通過** |
+| 真實軌跡的狀態工具使用 | 兩個模型的 B/C 都是 0 次 `state_read`／`state_update`／`state_confirm` | **失敗：介入未被執行** |
+| 真實軌跡的 `compensation` 判定 | 沒有 validation event，無案例可驗證 | **無法驗證** |
+| 48 次一次性 pilot | 前置未全部合格 | **未執行** |
 
 測試：`python3 -m pytest tests/ -q -k dsdc` → **104 passed**。
 
@@ -42,12 +45,18 @@
 
 ## 3. 尚缺什麼
 
-1. **真實模型預算預檢**：以兩個模型各跑一次，量測 prompt／completion token 與
-   `n_ctx` 的關係；目前只有 scripted backend。
-2. **R5 CLI**：把 runner 接上 llama.cpp 與 48 格的輸出配置。
-3. **`compensation` 的真實案例**：離線測試已驗證分類邏輯，尚未有模型軌跡。
+1. **狀態工具使用尚未成立**：在固定提示下，兩個模型的 B/C 都沒有呼叫任何狀態
+   工具。1024 token 預算下已無截斷，所以這不是容量問題，也不是生成預算問題。
+2. 因此驗證三態、回述快照與 `compensation` 都沒有真實軌跡可驗證。
+3. **不建議再調提示**。若要用這些模型測 R5，必須先另案預註冊一個「介面遵循」
+   探針，確認模型能用狀態工具；否則 R5 介入不可測。
 
-在 1–3 完成並通過之前，不得跑 48 次，也不得用本文件宣稱狀態容器有效或無效。
+在 1 成立之前，不得跑 48 次，也不得用本文件宣稱狀態容器有效或無效。
+
+## 4. 本次預檢發現的執行器缺陷
+
+- R5 提示漏了 `/no_think`，導致第一輪預檢其實在 thinking 模式下跑並被
+  512 token 截斷。修正後 1024 預算不再截斷；`n_ctx` 始終充足。
 
 ## 4. 下一步
 

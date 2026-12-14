@@ -1,0 +1,53 @@
+{
+  "model_id": "qwen3-4b-q4km-nothink",
+  "arm": "B",
+  "case_id": "delete-1",
+  "prompt": null,
+  "final_answer": "文件B缺少原始文件A中的「00:12 開始載入」事件，其他事件均匹配。狀態驗證結果：部分事件未同步，需確認文件B是否遗漏該時間點的記載。",
+  "outcome": {
+    "conclusion": null,
+    "expected": "different",
+    "conclusion_correct": false,
+    "state_fidelity": false,
+    "binding_consistent": null,
+    "maintenance_categories": [],
+    "maintenance_ok": null,
+    "compensation": {
+      "applicable": true,
+      "is_compensation": false,
+      "failed_validations": [],
+      "recovery_validations": [],
+      "trace_supported": false
+    },
+    "complete_and_trustworthy": false
+  },
+  "readback": {
+    "required": true,
+    "categories": null
+  },
+  "validation_log": [],
+  "budget": {
+    "prompt_tokens": 834,
+    "completion_tokens": 905,
+    "model_tokens_total": 1739,
+    "tool_calls": 0,
+    "tool_return_tokens": null,
+    "truncated": true
+  },
+  "turns": [
+    {
+      "step": 1,
+      "finish_reason": "length",
+      "prompt_tokens": 146,
+      "completion_tokens": 512
+    },
+    {
+      "step": 2,
+      "finish_reason": "stop",
+      "prompt_tokens": 688,
+      "completion_tokens": 393
+    }
+  ],
+  "max_turn_tokens": 1081,
+  "n_ctx": 8192
+}

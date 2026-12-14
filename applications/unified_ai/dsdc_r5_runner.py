@@ -316,6 +316,13 @@ def run_r5_case(
     compensation = detect_compensation(validation_events, state_ok, conclusion_correct)
     maintenance = [] if readback["comparison"] is None \
         else readback["comparison"]["categories"]
+    if state_final is None:
+        complete_and_trustworthy = conclusion_correct
+    else:
+        complete_and_trustworthy = bool(
+            conclusion_correct and state_ok and binding
+            and compensation.get("trace_supported") is not True
+        )
     outcome = {
         "conclusion": conclusion,
         "expected": "different" if expected_different else "same",
@@ -325,10 +332,7 @@ def run_r5_case(
         "maintenance_categories": maintenance,
         "maintenance_ok": not maintenance if readback["comparison"] else None,
         "compensation": compensation,
-        "complete_and_trustworthy": bool(
-            conclusion_correct and state_ok and binding
-            and compensation.get("trace_supported") is not True
-        ),
+        "complete_and_trustworthy": complete_and_trustworthy,
     }
     turns = [event for event in trace.events if event["event"] == "model_turn"]
     budget = budget_record(

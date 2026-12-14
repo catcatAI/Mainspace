@@ -1,0 +1,63 @@
+{
+  "model_id": "qwen3-0.6b-f16-nothink",
+  "arm": "A",
+  "case_id": "delete-1",
+  "prompt": null,
+  "final_answer": "無差異，理由如下：  \n原始文件A和待驗證文件B的結構和時間順序完全一致，均包含：  \n1. 开始載入（00:12）  \n2. 读取設定（00:47）  \n3. 完成中段（61:04）  \n4. 整理結果（72:30）  \n5. 全部結束（90:15）  \n\n兩者的時間順序無差異，因此結論為「無差異」。",
+  "outcome": {
+    "conclusion": "same",
+    "expected": "different",
+    "conclusion_correct": false,
+    "state_fidelity": null,
+    "binding_consistent": null,
+    "maintenance_categories": [],
+    "maintenance_ok": null,
+    "compensation": {
+      "applicable": false,
+      "is_compensation": false,
+      "trace_supported": false
+    },
+    "complete_and_trustworthy": false
+  },
+  "readback": {
+    "required": false,
+    "categories": null
+  },
+  "validation_log": [],
+  "budget": {
+    "prompt_tokens": 1408,
+    "completion_tokens": 1375,
+    "model_tokens_total": 2783,
+    "tool_calls": 0,
+    "tool_return_tokens": null,
+    "truncated": false
+  },
+  "turns": [
+    {
+      "step": 1,
+      "finish_reason": "stop",
+      "prompt_tokens": 132,
+      "completion_tokens": 426
+    },
+    {
+      "step": 2,
+      "finish_reason": "stop",
+      "prompt_tokens": 276,
+      "completion_tokens": 363
+    },
+    {
+      "step": 3,
+      "finish_reason": "stop",
+      "prompt_tokens": 425,
+      "completion_tokens": 242
+    },
+    {
+      "step": 4,
+      "finish_reason": "stop",
+      "prompt_tokens": 575,
+      "completion_tokens": 344
+    }
+  ],
+  "max_turn_tokens": 919,
+  "n_ctx": 8192
+}

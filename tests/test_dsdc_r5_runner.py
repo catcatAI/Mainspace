@@ -41,6 +41,16 @@ def run(tmp_path, arm, a_entries, b_entries, responses, readback_after=3):
     )
 
 
+def test_arm_a_completion_does_not_depend_on_a_state(tmp_path):
+    run_result = run(tmp_path, "A", A3, A3, [final("無差異")])
+    outcome = run_result.outcome
+    assert run_result.state_final is None
+    assert outcome["state_fidelity"] is None
+    assert outcome["binding_consistent"] is None
+    assert outcome["conclusion_correct"] is True
+    assert outcome["complete_and_trustworthy"] is True
+
+
 def test_b_arm_builds_a_trustworthy_state(tmp_path):
     run_result = run(tmp_path, "B", A3, ("00:12 開始", "72:30 結束"), [
         call("state_update", position=1, compare=1, status="same"),

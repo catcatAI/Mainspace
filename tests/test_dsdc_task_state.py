@@ -113,8 +113,8 @@ def test_budget_record_keeps_cost_fields_separate():
         tool_return_tokens=5, truncated=False,
     )
     assert record == {
-        "prompt_tokens": 10, "completion_tokens": 20, "tool_calls": 2,
-        "tool_return_tokens": 5, "total_tokens": 35, "truncated": False,
+        "prompt_tokens": 10, "completion_tokens": 20, "model_tokens_total": 30,
+        "tool_calls": 2, "tool_return_tokens": 5, "truncated": False,
     }
     with pytest.raises(ValueError):
         budget_record(prompt_tokens=-1, completion_tokens=0, tool_calls=0,

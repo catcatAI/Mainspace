@@ -141,11 +141,11 @@ B 組的容器只做 schema 檢查，使用同樣的三態回應。
 
 | 指標 | 來源 |
 |---|---|
-| `prompt_tokens` | backend usage |
+| `prompt_tokens` | backend usage（原始計量；已包含先前的工具回傳） |
 | `completion_tokens` | backend usage |
+| `model_tokens_total` | `prompt_tokens + completion_tokens`（唯一可加的總量） |
 | `tool_calls` | 軌跡中的工具呼叫數 |
-| `tool_return_tokens` | 工具回傳內容的 token 數（以模型 tokenizer 計） |
-| `total_tokens` | prompt + completion + tool returns |
+| `tool_return_tokens` | 工具回傳內容的 token 數（僅供參考，**不可**再加進總量） |
 | `truncated` | `finish_reason=length` |
 
 相同 token 預算不代表相同資訊量或計算成本；結果必須同時呈現品質與成本。

@@ -56,13 +56,15 @@ def budget_record(
         raise ValueError("token counts must be non-negative integers or None")
     if isinstance(tool_calls, bool) or tool_calls < 0:
         raise ValueError("tool_calls must be a non-negative integer")
-    total = sum(value or 0 for value in values)
+    total = (prompt_tokens or 0) + (completion_tokens or 0)
     return {
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
+        "model_tokens_total": total,
         "tool_calls": tool_calls,
+        # Informational only: tool returns are already part of later
+        # prompt_tokens, so they must never be added to the total.
         "tool_return_tokens": tool_return_tokens,
-        "total_tokens": total,
         "truncated": bool(truncated),
     }
 

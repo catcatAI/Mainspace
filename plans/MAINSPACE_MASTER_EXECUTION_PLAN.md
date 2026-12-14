@@ -241,7 +241,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
 |---|---|---|---|---|
 | W5.0 | Personal AI Pairing & Context Continuity：一個 UserProfile ↔ 一個穩定 PersonalAI 身分；跨對話／工作／模型切換的 canonical context root | SPECIFIED（design only；未實作） | W5.2 (U1) State Container、W5.3 (U2) lifecycle、W5.6 (U5) model adapters 與代理／多用戶設計都必須遵循；先確立 pair identity、context authority、model/agent identity separation，不允許以 conversation window 作唯一記憶來源；契約 docs/AI_PERSONAL_PAIRING_AND_CONTEXT_CONTINUITY_CONTRACT.md；外部 AI／產品與 Mainspace 交互設計來源統一由 docs/MAINSPACE_REFERENCE_CATALOG.md 導航 | R-GOV-001（必讀）；R-AI-001、R-AI-002、R-AI-003、R-AI-004、R-UX-003（必讀：Personal Pair 與產品基線） |
-| W5.1 | U0 source freeze/module/call/data/lifecycle/resource/security audit | PARTIAL / CURRENT AI NEXT | 逐模組 ledger；未審查項標 UNREVIEWED | R-GOV-001（必讀）；R-AI-001（必讀：U0 source audit；逐項除錯，不直接複製） |
+| W5.1 | U0 source freeze/module/call/data/lifecycle/resource/security audit | PARTIAL / CURRENT AI NEXT（layered-memory source audit in progress） | 逐模組 ledger；未審查項標 UNREVIEWED；雙源雙容器記憶架構（IMC + EMC + DCCC）：plans/UNIFIED_AI_LAYERED_MEMORY_ARCHITECTURE.md §11；模型內記憶需求觸發器研究/計畫：plans/DSDC_INTERNAL_TRIGGER_RESEARCH_AND_PLAN.md（T0/T1/T2；尚未實作/驗證）；L3 能力測試規格：plans/DSDC_L3_CAPABILITY_TEST_SPEC.md（L3-A～L3-D 規格，未實作）；2026-12-14 補充盤點仍為 partial static，不代表 U0 完成 | R-GOV-001（必讀）；R-AI-001（必讀：U0 source audit；逐項除錯，不直接複製） |
 | W5.2 | U1 State Container contracts/initial implementation | IMPLEMENTED（初版） | 補 revision/snapshot/delta/hash/failure tests | R-GOV-001（必讀）；R-AI-001（必讀：stateful runtime/memory 隔離反例） |
 | W5.3 | U2 lifecycle/event/task supervisor | NOT STARTED | 依 U1、Graph Supervisor；可取消/關閉/錯誤隔離 | R-GOV-001（必讀）；R-AI-001、R-AI-002（必讀：agent/task lifecycle 與 IDE orchestration） |
 | W5.4 | U3 minimal neural core (LIF/SNN) | NOT STARTED | 依 U1/U2；step/reset/time semantics reproducible | R-GOV-001（必讀）；R-AI-001（條件式：neural runtime 與 memory/state 分離） |
@@ -455,3 +455,40 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 - User audit found the D6.14 shell was a sketch-only interpretation (left rail, centered start modal, no tray/context dock/handoff, wheel always routed to the nearer axis). D6.15 corrects it against `MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md`: bottom SystemRail with raised Start tab, woven X/Y axis canvas with branch depth semantics and neutral center, lattice-anchored capsules/nodes, Start Folder slot with parallel tab, folder→conversation pending-attachment handoff (drag + keyboard equivalents), fade-masked timeline with semantic entries, separate SystemTray, ContextDock, and overlay focus restoration.
 - Verified by browser E2E (32 steps incl. neutral-center wheel no-op, axis transform on branch wheel, tray focus restore, folder handoff pending chip with source intact, context dock actions) and 182 selected tests. D6.14's sketch-only shell is superseded, not accepted.
 - Evidence: `records/W7_10_D6_15_SPATIAL_CANVAS_MD_REDRAW_ACCEPTANCE_2026-12-09.md`. Sole NEXT remains the blocked comparative/Demo-C remainder.
+
+
+## 2026-12-14 — W5.1 DSDC 觸發缺口研究計畫登錄
+
+- 新增 plans/DSDC_INTERNAL_TRIGGER_RESEARCH_AND_PLAN.md，將「模型推理期間如何提出記憶需求」列為雙容器架構的獨立研究問題。
+- 區分 T0 外部流程觸發、T1 模型介面觸發、T2 模型運算內觸發；不把外部分類器或現有 mem_gate 誤稱為模型內語意觸發。
+- 定義 DCCC admission、可取消交接點、雙容器操作方向、任務/觸發指標、消融、穩定性風險與 T0–T4 階段計畫。
+- 架構主文件新增 §12，W5.1 登錄研究文件。這是研究規格，不是實作或驗收；W5.1 U0 source audit 仍為 PARTIAL / CURRENT AI NEXT。
+- 未修改 Unified-AI-Project、RMT 程式碼或 P5-F 預註冊；未執行 P5-F；未 commit/push。
+
+## 2026-12-14 — W5.1 DSDC L3 能力測試規格登錄
+
+- 新增 plans/DSDC_L3_CAPABILITY_TEST_SPEC.md：五類記憶需求（參數／狀態／經歷／承諾／決策）、「記憶需求 ≠ 外部搜尋需求」正交維度、案例 schema 與條件（stable／absent／conflicting／corrupted／distractor／irrelevant）。
+- 定義五項分開計分的能力（需求辨識、需求分類、來源選擇、信心校準、操作判斷）＋整體完成率，以及必要指標（不必要請求率、漏觸發率、IMC／EMC 選擇、錯誤記憶辨識、成本）。
+- 定義四臂對照（無記憶／單容器／雙容器無協調／完整 DSDC）與固定條件（同一記憶內容、同一 token 預算）。
+- 定義自動評估與誤報檢查（程式判定優先、AI 互驗只做語義、六類誤報檢查）。
+- 這是研究規格，不是實作或驗收；未訓練模型、未接入真實記憶容器；T1 介面原型尚未開始；INKER 全文缺口保留。
+
+
+## 2026-12-14 — W5.1 DSDC L3-A 題庫初版與 L3-C 模擬器
+
+- L3-A：新增確定性題庫生成器與 300 筆 JSONL（5 類 × 6 條件 × 10 變體）；全部標記 `review.status=pending`，人工審查與 gold 驗證未完成。
+- L3-A schema 補充：外部 `SEARCH` 與記憶操作分離；N=10 的 gold 答對率與答案一致率分開記錄，避免穩定錯答被當作掌握。
+- L3-C：新增 model-free A/B/C/D 模擬容器與 DCCC admission runner；tokenizer 由實驗注入，僅固定 token 上限，不把實際消耗量強制視為相同。
+- 驗證：`py_compile` 通過；`tests/test_dsdc_simulation.py`、`tests/test_unified_ai_trigger_contracts.py`、`tests/test_unified_ai_contracts.py` 共 40 passed；`git diff --check` 通過。flake8 未安裝，未宣稱 lint 通過。
+- 限制：模擬器未接真實記憶、未接模型、未測 tokenizer/模型行為；題庫未人工檢查；T1 未開始；P5-F 未執行；未 commit/push。
+
+
+## 2026-12-14 — W5.1 DSDC L3-A 模板審查與題庫修訂
+
+- 對 46 組模板／460 筆資料進行 AI 靜態審查，發現並修正 PARAM 記憶標籤混用、外部搜尋與記憶操作共欄、變體只替換主體名稱、must_not 過度泛化、衝突版本檢查不足等問題。
+- PARAM 改用 prompt_conditions.labels；記憶案例保留 conditions.labels。外部世界搜尋獨立於 IMC/EMC 記憶操作，並以 gold.external_operation、external_search_query、合成證據與 gold.external_answer 表達。
+- 四個正交格均有案例；absent 與 memory_empty 分開，含空容器與有其他無關記憶兩種 absent 情境。
+- 十個變體改為不同事實／證據；must_not 依實際條件產生；同 key 衝突要求不同版本與不同值。
+- 新增 plans/DSDC_L3_TEMPLATE_REVIEW_2026-12-14.md 與 scripts/dsdc/apply_l3_review_record.py。460 筆標記 ai_status=pass、usability=pilot_only；review.status=pending，不冒稱人類簽核。
+- 驗證：460 筆／46 組，每組 10 筆；所有序列化案例通過 validate_case()；L3 cases、metrics、simulation、trigger contracts、Unified AI contracts 相關測試 67 passed；全套測試 2802 passed、1 failed（L5 namespace uid/gid map setup failed，與本輪無關）；git diff --check 通過。
+- 限制：外部證據是合成 fixture；同組案例共享任務結構，不可視為 460 個獨立任務家族；沒有模型訓練、真實記憶容器、T1 或 L3-D 執行；未 commit/push。

@@ -84,6 +84,19 @@ C 組的驗證器只回傳三態：
 `EVIDENCE_MISSING`），但**不得**提供正確內容、正確位置或正確差異。
 B 組的容器只做 schema 檢查，使用同樣的三態回應。
 
+### 4.2 驗證互動軌跡（凍結）
+
+每次驗證回應都記錄：
+
+- `validation_id`、`state_version_before`、`response`、`error_code`；
+- 模型收到回應後的**下一個狀態操作**（`state_read`、`state_update`、
+  `state_list_pending`、`state_confirm`、`final_conclusion`）；
+- 分類：`retried`、`kept`、`ignored`、`proceeded`；
+- 最終狀態是否與驗證結果一致。
+
+這是 C 組的執行軌跡，不新增研究組別。實作：
+`ValidationLog`（`applications/unified_ai/dsdc_task_state.py`）。
+
 ## 5. 測量層與指標
 
 ### 5.1 狀態建立

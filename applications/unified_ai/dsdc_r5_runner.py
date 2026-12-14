@@ -183,7 +183,7 @@ def parse_conclusion(text: str) -> str | None:
 def run_r5_case(
     *, arm: str, case_id: str, a_entries: Sequence[str], b_entries: Sequence[str],
     backend, trace, max_steps: int = 8, max_new_tokens: int = 512,
-    readback_after: int = 3,
+    readback_after: int = 3, prompt: str | None = None,
 ) -> R5Run:
     if arm not in ("A", "B", "C"):
         raise ValueError("arm must be A, B or C")
@@ -192,7 +192,8 @@ def run_r5_case(
     )
     log = ValidationLog()
     messages: list[dict[str, str]] = [
-        {"role": "user", "content": render_arm_prompt(arm, a_entries, b_entries)}
+        {"role": "user", "content": prompt if prompt is not None
+         else render_arm_prompt(arm, a_entries, b_entries)}
     ]
     trace.append("run_start", arm=arm, case_id=case_id,
                  state_mode=None if state is None else state.mode,

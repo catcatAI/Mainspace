@@ -75,6 +75,11 @@ P2 重測（`plans/DSDC_STATE_INTERFACE_P2_RESULTS_2026-12-15.md`）：補齊參
 後 4 格中 3 格完整通過；唯一失敗是 0.6B 的 `evidence` 簡繁混寫。因此明確指令下的
 `state_update` 基本可用；**開放式自主操作仍未測**，R5 仍維持鎖定。
 
+開放式操作探針（`plans/DSDC_OPEN_ENDED_STATE_PROBE_RESULTS_2026-12-15.md`）：
+4 格全部 `partial`，沒有 `complete`。4B 在相同題完成了狀態且 `state_confirm`
+成功，卻沒有輸出結論；刪除題則是 40 次更新、8 次接受、確認全被拒、狀態不完整。
+自主流程尚未成立，R5 仍鎖定。
+
 ## 4. 下一步
 
 先實作 R5 runner 與其離線（scripted backend）測試，再重做本檢查。若檢查全部通過，

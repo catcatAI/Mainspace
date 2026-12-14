@@ -269,3 +269,7 @@ D1–D5 診斷已跑：`plans/DSDC_INFO_FLOW_PROBE_RESULTS_2026-12-14.md`。
   token），`/no_think` 可在 59 token 完成；V4 因此兩模型都固定 `/no_think`，
   不與 V3 合併。15 份文件 × G／X：沒有觀察到明確程序改善；0.6B 從未完整說明
   差異；4B 的 3 次 `explained` 全部伴隨幽靈區塊。
+- **證據有效性 V5-A**（`plans/DSDC_EVIDENCE_VALIDITY_V5A_RESULTS_2026-12-15.md`）：
+  3 筆極短文件、單項差異、`/no_think`。通過需同時滿足差異宣告、位置有效、
+  證據一致、差異真實、無虛構。0.6B 1/5、4B 2/5；兩者只穩定通過「文件相同」。
+  4B 會宣告差異但 `expected`／`actual` 常錯；0.6B 多為未宣告。V5-B 依協定未執行。

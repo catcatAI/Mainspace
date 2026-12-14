@@ -215,8 +215,24 @@ def parse_model_output(text: str) -> ParsedOutput:
 
 
 class ModelBackend(Protocol):
-    def generate(self, messages: Sequence[Mapping[str, str]], max_new_tokens: int) -> str:
+    def generate(self, messages: Sequence[Mapping[str, str]], max_new_tokens: int) -> str | "Generation":
         ...
+
+
+@dataclass(frozen=True)
+class Generation:
+    """Model output plus the backend's stop reason (if it reports one)."""
+
+    text: str
+    finish_reason: str | None = None
+
+
+def _as_generation(value: str | Generation) -> Generation:
+    if isinstance(value, Generation):
+        return value
+    if isinstance(value, str):
+        return Generation(value)
+    raise TypeError("a backend must return str or Generation")
 
 
 @dataclass(frozen=True)
@@ -355,11 +371,18 @@ def run_arm(
     steps = 0
     for step in range(1, max_steps + 1):
         steps = step
-        text = backend.generate(tuple(dict(message) for message in messages), max_new_tokens)
+        generation = _as_generation(
+            backend.generate(tuple(dict(message) for message in messages), max_new_tokens)
+        )
+        text = generation.text
         last_text = text
         parsed = parse_model_output(text)
+        trace.append("model_turn", step=step, finish_reason=generation.finish_reason)
         if full_trace:
-            trace.append("model_message", step=step, content=text, parsed=parsed.kind)
+            trace.append(
+                "model_message", step=step, content=text,
+                parsed=parsed.kind, finish_reason=generation.finish_reason,
+            )
         messages.append({"role": "assistant", "content": text})
         if parsed.kind == "final":
             final_answer = parsed.text
@@ -367,6 +390,7 @@ def run_arm(
             stop_reason = "final_answer"
             break
         if parsed.kind == "tool_calls":
+            feedback: list[str] = []
             for call in parsed.tool_calls:
                 arguments = dict(call.arguments)
                 if arm == "A":
@@ -374,10 +398,7 @@ def run_arm(
                         "tool_rejected", step=step, tool=call.name,
                         arguments=arguments, reason="arm A has no tools",
                     )
-                    messages.append({
-                        "role": "user",
-                        "content": "本次沒有提供工具，請不要呼叫工具。若無法完成，請說明缺少的能力並給出最終答案。",
-                    })
+                    feedback.append("本次沒有提供工具，請不要呼叫工具。若無法完成，請說明缺少的能力並給出最終答案。")
                     continue
                 trace.append("tool_call", step=step, tool=call.name, arguments=arguments)
                 try:
@@ -387,7 +408,7 @@ def run_arm(
                         "tool_error", step=step, tool=call.name,
                         arguments=arguments, error=str(exc),
                     )
-                    messages.append({"role": "user", "content": f"工具錯誤：{exc}"})
+                    feedback.append(f"工具錯誤：{exc}")
                     continue
                 document = None
                 if full_trace and call.name in FILE_TOOLS and "sha256" in result:
@@ -408,10 +429,11 @@ def run_arm(
                     }
                 else:
                     payload = result
-                messages.append({
-                    "role": "user",
-                    "content": "工具結果：" + json.dumps(payload, ensure_ascii=False),
-                })
+                feedback.append("工具結果：" + json.dumps(payload, ensure_ascii=False))
+            # One user message per assistant turn keeps strict-alternation
+            # templates (e.g. Gemma) valid when several calls share a turn.
+            if feedback:
+                messages.append({"role": "user", "content": "\n".join(feedback)})
             continue
         messages.append({
             "role": "user",

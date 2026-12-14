@@ -19,6 +19,12 @@ with smaller limits and older checker revisions.
 The smoke runs are kept as development evidence, not as results; their
 `result.json` values come from earlier checker revisions.
 
+Context note: the Qwen3-4B C-distractor conversation is 4624 tokens, above the
+`n_ctx=4096` used for that pilot, so that run (and the 8-step B run it mirrors)
+is context-limited and must not be read as a clean capability observation.
+The Qwen basic runs that show the acquisition-adoption gap are 2-3 steps and
+well below the limit.
+
 For the 0.6B pilot, `summary.json` is the original output and
 `summary_rescored.json` is the same stored traces re-scored with the corrected
 `overclaim` rule. The model was not re-run and the original summary was not

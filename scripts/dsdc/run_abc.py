@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts" / "dsdc"))
 
 from applications.unified_ai.dsdc_abc_executor import (  # noqa: E402
-    ARMS, LEVEL_NAMES, execute_task, make_dated_log_tasks,
+    ARMS, LEVEL_NAMES, Generation, execute_task, make_dated_log_tasks,
 )
 
 DEFAULT_GGUF = "/tmp/opencode/qwen3-0.6b-f16.gguf"
@@ -43,7 +43,11 @@ class LlamaCppBackend:
             top_k=1,
             seed=0,
         )
-        return output["choices"][0]["message"].get("content") or ""
+        choice = output["choices"][0]
+        return Generation(
+            choice["message"].get("content") or "",
+            finish_reason=choice.get("finish_reason"),
+        )
 
 
 def result_record(task, task_run):

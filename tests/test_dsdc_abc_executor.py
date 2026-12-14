@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from applications.unified_ai.dsdc_abc_executor import (
-    ARTIFACT_NAME, TRACE_NAME, DatedLogTask, Sandbox, ToolError,
+    ARTIFACT_NAME, TRACE_NAME, DatedLogTask, Generation, Sandbox, ToolError,
     check_run, execute_task, make_dated_log_tasks, parse_model_output,
     run_arm, ExecutionTrace,
 )
@@ -270,10 +270,30 @@ def test_multiple_tool_calls_in_one_message_run_in_order(tmp_path):
         tool_call("write_text_file", path=ARTIFACT_NAME, content=correct_content(task)),
         tool_call("read_text_file", path=ARTIFACT_NAME),
     ])
-    result, _ = run(tmp_path, task, [combined, final()])
+    result, backend = run(tmp_path, task, [combined, final()])
     tools = [event["tool"] for event in result.run.events if event["event"] == "tool_result"]
     assert tools == ["get_current_date", "write_text_file", "read_text_file"]
     assert result.verdict.first_failure_level is None
+    # Strict-alternation templates (Gemma) need one user message per turn.
+    second_turn = backend.calls[1]
+    assert [message["role"] for message in second_turn] == ["user", "assistant", "user"]
+    assert second_turn[-1]["content"].count("工具結果：") == 3
+
+
+def test_generation_finish_reason_is_recorded(tmp_path):
+    class LengthBackend:
+        def generate(self, messages, max_new_tokens):
+            return Generation("partial", finish_reason="length")
+
+    task = basic_task()
+    trace = ExecutionTrace(tmp_path / TRACE_NAME, clock)
+    run_arm(
+        arm="B", task=task, backend=LengthBackend(),
+        sandbox=Sandbox(tmp_path / "workspace", clock), trace=trace,
+        max_steps=1,
+    )
+    turns = [event for event in trace.events if event["event"] == "model_turn"]
+    assert turns[0]["finish_reason"] == "length"
 
 
 def test_task_rejects_entries_without_elapsed_time():

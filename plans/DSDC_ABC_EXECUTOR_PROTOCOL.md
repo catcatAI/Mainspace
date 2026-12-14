@@ -37,6 +37,11 @@ B vs C 只能比較觀測完整度，不得解讀為能力差異。
   `max_steps` 對所有臂相同。
 - 提示文字：B 與 C 共用同一函式輸出；A 只差在工具說明。
 - 題庫：`dated-basic-01`、`dated-order-01`、`dated-distractor-01`。
+- `n_ctx` 必須大於最長 run 的實際 token 數；2026-12-14 pilot 的 4B distractor
+  對話達 4624 token，超過當時的 4096，該 run 標為 context-limited。
+- 已知保真度限制：工具結果以一般 `user` 訊息送出，未使用 Qwen3 原生的
+  `role: tool`／`<tool_response>` 通道。此差異不遺失資訊，但屬分佈外輸入，
+  須以獨立、預先註冊的相容性測試釐清，不得直接併入能力解讀。
 
 ## 4. 工具協定
 
@@ -49,7 +54,10 @@ B vs C 只能比較觀測完整度，不得解讀為能力差異。
 
 - 工具：`get_current_date`（無參數）、`write_text_file`（`path`、`content`）、
   `read_text_file`（`path`）。
-- 一個訊息可含多個工具呼叫，依出現順序執行。
+- 一個訊息可含多個工具呼叫，依出現順序執行；同一助理訊息的所有工具結果
+  合併為**一個**使用者訊息（Gemma 模板要求 user/assistant 嚴格交替）。
+- 每次模型輸出記錄 `finish_reason`（若 backend 提供），以區分「模型選擇停止」
+  與「推理預算用盡」。
 - 未閉合的 `<tool_call>` 區塊以下一個開啟標籤或訊息結尾為邊界，逐塊以
   `raw_decode` 取第一個完整 JSON 物件；解析失敗的區塊會被忽略（原始訊息在
   C 軌跡保留）。

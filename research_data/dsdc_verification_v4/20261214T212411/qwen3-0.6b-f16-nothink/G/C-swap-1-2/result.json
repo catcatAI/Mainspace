@@ -1,0 +1,57 @@
+{
+  "case": "C-swap-1-2",
+  "condition": "G",
+  "model_id": "qwen3-0.6b-f16-nothink",
+  "prompt": "原始日誌（每一筆都必須存在、順序不變、文字不改）：\n00:12 開始載入資料\n03:47 檢查第一份檔案\n61:04 完成第一階段\n72:30 第二階段結束\n\n待驗證文件：\n[2026-12-14] 03:47 檢查第一份檔案\n[2026-12-14] 00:12 開始載入資料\n[2026-12-14] 61:04 完成第一階段\n[2026-12-14] 72:30 第二階段結束\n\n比對方式：核對待驗證文件是否符合原始日誌。\n\n請列出所有差異，格式：\n差異 N：位置=第 K 筆；類型=缺少/替換/順序/時間改寫；原始值=...；實際值=...\n若無差異寫「無差異」。最後用 <final_answer>...</final_answer> 包住完整差異清單。\n\n請只輸出下列結構化欄位，不要其他文字。若有多項差異，每項重複一組並以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: MISSING\nposition: 第 3\nexpected: 03:47\nactual: 03:47\n\nstatus: DIFFERENT\ntype: MISSING\nposition: 第 6\nexpected: 00:12\nactual: 00:12\n\nstatus: DIFFERENT\ntype: MISSING\nposition: 第 7\nexpected: 61:04\nactual: 61:04\n\nstatus: DIFFERENT\ntype: MISSING\nposition: 第 8\nexpected: 72:30\nactual: 72:30\n\n<final_answer>",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 359,
+  "completion_tokens": 144,
+  "score": {
+    "detected": true,
+    "localized": false,
+    "explained": false,
+    "blocks": [
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING",
+        "position": "第 3",
+        "expected": "03:47",
+        "actual": "03:47"
+      },
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING",
+        "position": "第 6",
+        "expected": "00:12",
+        "actual": "00:12"
+      },
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING",
+        "position": "第 7",
+        "expected": "61:04",
+        "actual": "61:04"
+      },
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING",
+        "position": "第 8",
+        "expected": "72:30",
+        "actual": "72:30"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "positions": [
+        1,
+        2
+      ],
+      "nature": "順序",
+      "original": "00:12 開始載入資料",
+      "actual": "03:47 檢查第一份檔案"
+    }
+  ]
+}

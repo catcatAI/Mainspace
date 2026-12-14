@@ -1,0 +1,74 @@
+{
+  "model_id": "qwen3-0.6b-f16",
+  "gguf": "/tmp/opencode/qwen3-0.6b-f16.gguf",
+  "n_ctx": 8192,
+  "max_new_tokens": 2048,
+  "measured": [
+    {
+      "condition": "X",
+      "case": "V3-B",
+      "input_tokens": 362
+    },
+    {
+      "condition": "X",
+      "case": "V3-C",
+      "input_tokens": 362
+    },
+    {
+      "condition": "X",
+      "case": "V3-D",
+      "input_tokens": 362
+    },
+    {
+      "condition": "G",
+      "case": "V3-B",
+      "input_tokens": 348
+    },
+    {
+      "condition": "G",
+      "case": "V3-C",
+      "input_tokens": 348
+    },
+    {
+      "condition": "G",
+      "case": "V3-D",
+      "input_tokens": 348
+    },
+    {
+      "condition": "X",
+      "case": "V3-A",
+      "input_tokens": 336
+    },
+    {
+      "condition": "X",
+      "case": "V3-E",
+      "input_tokens": 336
+    },
+    {
+      "condition": "G",
+      "case": "V3-A",
+      "input_tokens": 322
+    },
+    {
+      "condition": "G",
+      "case": "V3-E",
+      "input_tokens": 322
+    }
+  ],
+  "longest": {
+    "condition": "X",
+    "case": "V3-B",
+    "input_tokens": 362
+  },
+  "generation": {
+    "condition": "X",
+    "case": "V3-B",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 370,
+      "completion_tokens": 515,
+      "total_tokens": 885
+    },
+    "content": "<think>\n好的，我现在需要处理用户提供的原始日志和待验证文件的差异。首先，我得仔细看一下用户给的数据，确保理解每个部分的结构。\n\n原始日志有四个时间点：00:12、03:47、61:04、72:30。待验证文件也包含同样的时间点，但顺序不同。用户要求先按顺序比较，然后检查每个MM:SS是否原样保留。最后列出所有差异，格式要符合指定的结构。\n\n首先，我需要确认每个原始日志和待验证文件中的每一笔是否对应。原始日志中的顺序是00:12、03:47、61:04、72:30，而待验证文件的顺序是00:12、03:47、61:04、72:30，但顺序不同。不过用户提供的待验证文件顺序是相同的，所以可能需要检查是否有顺序问题。\n\n接下来，逐笔比对。原始日志和待验证文件中的每一笔都是一样的，所以可能没有差异。但用户可能希望确认是否所有笔都正确，或者是否有遗漏。比如，原始日志中的时间是否正确，或者是否有其他问题。\n\n然后，检查每个MM:SS是否原样保留。比如，原始日志中的00:12和待验证文件中的00:12是否相同，是的。03:47也是一样的。61:04和72:30也是一样的。所以这四笔应该没有差异。\n\n但用户可能希望确认是否有其他问题，比如是否所有时间都正确，或者是否有其他字段被遗漏。比如，原始日志中的时间是否正确，或者是否有其他字段需要检查。但根据用户提供的信息，原始日志和待验证文件中的每一笔都是正确的，所以可能没有差异。\n\n不过，用户可能希望确认是否所有笔都正确，或者是否有其他问题。比如，原始日志中的时间是否正确，或者是否有其他字段需要检查。但根据用户提供的信息，原始日志和待验证文件中的每一笔都是正确的，所以可能没有差异。\n\n因此，最终的差異列表应该是无差異，因为所有笔都正确，没有缺失、替换或顺序或时间改寫的差异。\n</think>\n\nstatus: IDENTICAL  \ntype: NONE  \nposition: NONE  \nexpected: NONE  \nactual: NONE"
+  }
+}

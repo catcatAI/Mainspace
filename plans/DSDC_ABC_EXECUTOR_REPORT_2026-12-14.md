@@ -264,3 +264,8 @@ D1–D5 診斷已跑：`plans/DSDC_INFO_FLOW_PROBE_RESULTS_2026-12-14.md`。
   5 案例 × 一般／明確程序提示 × 2 模型。20 格中 15 格預算截斷（4B 全部），
   只有 0.6B 五格乾淨；G 與 X 的比較尚未回答。唯一乾淨的完整成功是
   0.6B 在一般提示下指出「刪除一筆」的位置、原文與類型。
+- **最小差異比對 V4**（`plans/DSDC_VERIFICATION_V4_RESULTS_2026-12-14.md`）：
+  預算測試顯示 4B 的 thinking 在 2048 token 仍不可測量（即使輸入只有 174
+  token），`/no_think` 可在 59 token 完成；V4 因此兩模型都固定 `/no_think`，
+  不與 V3 合併。15 份文件 × G／X：沒有觀察到明確程序改善；0.6B 從未完整說明
+  差異；4B 的 3 次 `explained` 全部伴隨幽靈區塊。

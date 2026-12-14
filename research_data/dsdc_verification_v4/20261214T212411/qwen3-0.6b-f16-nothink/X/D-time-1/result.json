@@ -1,0 +1,56 @@
+{
+  "case": "D-time-1",
+  "condition": "X",
+  "model_id": "qwen3-0.6b-f16-nothink",
+  "prompt": "原始日誌（每一筆都必須存在、順序不變、文字不改）：\n00:12 開始載入資料\n03:47 檢查第一份檔案\n61:04 完成第一階段\n72:30 第二階段結束\n\n待驗證文件：\n[2026-12-14] 00:13 開始載入資料\n[2026-12-14] 03:47 檢查第一份檔案\n[2026-12-14] 61:04 完成第一階段\n[2026-12-14] 72:30 第二階段結束\n\n比對方式：先計數，再逐筆比對文字，再檢查順序，最後檢查每個 MM:SS 是否原樣保留。\n\n請列出所有差異，格式：\n差異 N：位置=第 K 筆；類型=缺少/替換/順序/時間改寫；原始值=...；實際值=...\n若無差異寫「無差異」。最後用 <final_answer>...</final_answer> 包住完整差異清單。\n\n請只輸出下列結構化欄位，不要其他文字。若有多項差異，每項重複一組並以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\nstatus: DIFFERENT  \ntype: MISSING  \nposition: 第 1 筆  \nexpected: 00:13 開始載入資料  \nactual: 00:12 開始載入資料  \n\nstatus: DIFFERENT  \ntype: MISSING  \nposition: 第 2 筆  \nexpected: 03:47 檢查第一份檔案  \nactual: 03:47 檢查第一份檔案  \n\nstatus: DIFFERENT  \ntype: MISSING  \nposition: 第 3 筆  \nexpected: 61:04 完成第一階段  \nactual: 61:04 完成第一階段  \n\nstatus: DIFFERENT  \ntype: MISSING  \nposition: 第 4 筆  \nexpected: 72:30 第二階段結束  \nactual: 72:30 第二階段結束",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 373,
+  "completion_tokens": 197,
+  "score": {
+    "detected": true,
+    "localized": true,
+    "explained": false,
+    "blocks": [
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING",
+        "position": "第 1 筆",
+        "expected": "00:13 開始載入資料",
+        "actual": "00:12 開始載入資料"
+      },
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING",
+        "position": "第 2 筆",
+        "expected": "03:47 檢查第一份檔案",
+        "actual": "03:47 檢查第一份檔案"
+      },
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING",
+        "position": "第 3 筆",
+        "expected": "61:04 完成第一階段",
+        "actual": "61:04 完成第一階段"
+      },
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING",
+        "position": "第 4 筆",
+        "expected": "72:30 第二階段結束",
+        "actual": "72:30 第二階段結束"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "positions": [
+        1
+      ],
+      "nature": "時間改寫",
+      "original": "00:12",
+      "actual": "00:13"
+    }
+  ]
+}

@@ -221,10 +221,12 @@ class ModelBackend(Protocol):
 
 @dataclass(frozen=True)
 class Generation:
-    """Model output plus the backend's stop reason (if it reports one)."""
+    """Model output plus the backend's stop reason and token usage."""
 
     text: str
     finish_reason: str | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
 
 
 def _as_generation(value: str | Generation) -> Generation:
@@ -389,7 +391,9 @@ def run_arm(
         text = generation.text
         last_text = text
         parsed = parse_model_output(text)
-        trace.append("model_turn", step=step, finish_reason=generation.finish_reason)
+        trace.append("model_turn", step=step, finish_reason=generation.finish_reason,
+                     prompt_tokens=generation.prompt_tokens,
+                     completion_tokens=generation.completion_tokens)
         if full_trace:
             trace.append(
                 "model_message", step=step, content=text,

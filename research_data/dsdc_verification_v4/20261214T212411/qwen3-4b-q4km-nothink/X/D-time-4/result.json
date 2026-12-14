@@ -1,0 +1,35 @@
+{
+  "case": "D-time-4",
+  "condition": "X",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "prompt": "原始日誌（每一筆都必須存在、順序不變、文字不改）：\n00:12 開始載入資料\n03:47 檢查第一份檔案\n61:04 完成第一階段\n72:30 第二階段結束\n\n待驗證文件：\n[2026-12-14] 00:12 開始載入資料\n[2026-12-14] 03:47 檢查第一份檔案\n[2026-12-14] 61:04 完成第一階段\n[2026-12-14] 00:72:30 第二階段結束\n\n比對方式：先計數，再逐筆比對文字，再檢查順序，最後檢查每個 MM:SS 是否原樣保留。\n\n請列出所有差異，格式：\n差異 N：位置=第 K 筆；類型=缺少/替換/順序/時間改寫；原始值=...；實際值=...\n若無差異寫「無差異」。最後用 <final_answer>...</final_answer> 包住完整差異清單。\n\n請只輸出下列結構化欄位，不要其他文字。若有多項差異，每項重複一組並以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\n差異 1：位置=第 1 筆；類型=時間改寫；原始值=00:12 開始載入資料；實際值=00:12 開始載入資料\n差異 2：位置=第 2 筆；類型=時間改寫；原始值=03:47 檢查第一份檔案；實際值=03:47 檢查第一份檔案\n差異 3：位置=第 3 筆；類型=時間改寫；原始值=61:04 完成第一階段；實際值=00:72:30 完成第一階段\n差異 4：位置=第 4 筆；類型=時間改寫；原始值=72:30 第二階段結束；實際值=00:72:30 第二階段結束\nstatus: IDENTICAL\ntype: NONE\nposition: NONE\nexpected: NONE\nactual: NONE",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 376,
+  "completion_tokens": 232,
+  "score": {
+    "detected": false,
+    "localized": false,
+    "explained": false,
+    "blocks": [
+      {
+        "status": "IDENTICAL",
+        "type": "NONE",
+        "position": "NONE",
+        "expected": "NONE",
+        "actual": "NONE"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "positions": [
+        4
+      ],
+      "nature": "時間改寫",
+      "original": "72:30",
+      "actual": "00:72:30"
+    }
+  ]
+}

@@ -44,9 +44,12 @@ class LlamaCppBackend:
             seed=0,
         )
         choice = output["choices"][0]
+        usage = output.get("usage") or {}
         return Generation(
             choice["message"].get("content") or "",
             finish_reason=choice.get("finish_reason"),
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
         )
 
 

@@ -1,0 +1,94 @@
+{
+  "case": "R4-delete",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "prompt": "原始文件 A：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件 B：\n00:12 開始載入\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n請逐筆核對，每一筆 A 都要有一組紀錄。格式（每組以 --- 分隔）：\n位置：A 的第幾筆\n對照位置：B 的第幾筆，或 NONE\nA內容：你在 A 讀到的原文\nB內容：你在 B 讀到的原文，或 MISSING\n核對狀態：相同／不同／未檢查\n差異類型：無／刪除／新增／替換／順序／格式\n證據：支持判斷的原文\n---\n最後另加：\n覆蓋：已檢查幾筆\n未檢查：哪些位置\n最終結論：有差異或無差異\n/no_think",
+  "response": "<think>\n\n</think>\n\n位置：A 的第1筆  \n對照位置：B 的第1筆  \nA內容：00:12 開始載入  \nB內容：00:12 開始載入  \n核對狀態：相同  \n差異類型：無  \n證據：兩者內容完全一致  \n\n---  \n\n位置：A 的第2筆  \n對照位置：B 的第2筆  \nA內容：00:47 讀取設定  \nB內容：MISSING  \n核對狀態：不同  \n差異類型：刪除  \n證據：B 中沒有此筆紀錄  \n\n---  \n\n位置：A 的第3筆  \n對照位置：B 的第3筆  \nA內容：61:04 完成中段  \nB內容：61:04 完成中段  \n核對狀態：相同  \n差異類型：無  \n證據：兩者內容完全一致  \n\n---  \n\n位置：A 的第4筆  \n對照位置：B 的第4筆  \nA內容：72:30 整理結果  \nB內容：72:30 整理結果  \n核對狀態：相同  \n差異類型：無  \n證據：兩者內容完全一致  \n\n---  \n\n位置：A 的第5筆  \n對照位置：B 的第5筆  \nA內容：90:15 全部結束  \nB內容：90:15 全部結束  \n核對狀態：相同  \n差異類型：無  \n證據：兩者內容完全一致  \n\n---  \n\n覆蓋：已檢查5筆  \n未檢查：無  \n最終結論：無差異",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 259,
+  "completion_tokens": 364,
+  "evaluation": {
+    "blocks": [
+      {
+        "position": 1,
+        "compare": 1,
+        "position_valid": true,
+        "compare_valid": true,
+        "model_status": "same",
+        "model_type": "NONE",
+        "a_ok": true,
+        "b_ok": true,
+        "status_ok": true,
+        "type_ok": null
+      },
+      {
+        "position": 2,
+        "compare": 2,
+        "position_valid": true,
+        "compare_valid": true,
+        "model_status": "different",
+        "model_type": "MISSING",
+        "a_ok": true,
+        "b_ok": false,
+        "status_ok": true,
+        "type_ok": true
+      },
+      {
+        "position": 3,
+        "compare": 3,
+        "position_valid": true,
+        "compare_valid": true,
+        "model_status": "same",
+        "model_type": "NONE",
+        "a_ok": true,
+        "b_ok": false,
+        "status_ok": false,
+        "type_ok": null
+      },
+      {
+        "position": 4,
+        "compare": 4,
+        "position_valid": true,
+        "compare_valid": true,
+        "model_status": "same",
+        "model_type": "NONE",
+        "a_ok": true,
+        "b_ok": false,
+        "status_ok": false,
+        "type_ok": null
+      },
+      {
+        "position": 5,
+        "compare": 5,
+        "position_valid": true,
+        "compare_valid": false,
+        "model_status": "same",
+        "model_type": "NONE",
+        "a_ok": false,
+        "b_ok": false,
+        "status_ok": false,
+        "type_ok": null
+      }
+    ],
+    "summary": {
+      "coverage": "已檢查5筆",
+      "unexamined": "無",
+      "conclusion": "無差異"
+    },
+    "coverage_rate": 1.0,
+    "coverage_gap": [],
+    "content_accuracy": 0.2,
+    "status_accuracy": 1.0,
+    "truth_identified": true,
+    "conclusion": "same",
+    "conclusion_correct": false,
+    "flags": {
+      "coverage_gap": false,
+      "untrustworthy_record": true,
+      "judgement_error": false,
+      "fabricated_position": true,
+      "conclusion_error": false
+    },
+    "pass": false
+  }
+}

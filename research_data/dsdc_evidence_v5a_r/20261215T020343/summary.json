@@ -1,0 +1,874 @@
+{
+  "generated_at": "2026-12-15T02:05:42",
+  "conditions": {
+    "model_id": "qwen3-4b-q4km-nothink",
+    "gguf": "/media/cxuo/40b1dc71-bc12-4d56-b133-7bcb9ebd9bf2/AI-Models/llama.cpp/Qwen3-4B-Q4_K_M.gguf",
+    "gguf_bytes": 2497280256,
+    "llama_cpp": "0.3.38",
+    "no_think": true,
+    "decoding": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "top_k": 1,
+      "seed": 0,
+      "max_new_tokens": 512,
+      "n_ctx": 2048
+    },
+    "protocol": "plans/DSDC_EVIDENCE_VALIDITY_V5AR_PROTOCOL_2026-12-15.md"
+  },
+  "rates_by_kind": {
+    "A1": {
+      "instances": 5,
+      "miss_rate": 0.6,
+      "ghost_position_rate": 0.2,
+      "wrong_evidence_rate": 0.0,
+      "false_difference_rate": 0.0,
+      "full_pass_rate": 0.2
+    },
+    "A2": {
+      "instances": 5,
+      "miss_rate": 0.0,
+      "ghost_position_rate": 0.0,
+      "wrong_evidence_rate": 0.2,
+      "false_difference_rate": 0.2,
+      "full_pass_rate": 0.6
+    },
+    "A3": {
+      "instances": 5,
+      "miss_rate": 0.2,
+      "ghost_position_rate": 0.0,
+      "wrong_evidence_rate": 0.4,
+      "false_difference_rate": 0.6,
+      "full_pass_rate": 0.0
+    },
+    "A4": {
+      "instances": 5,
+      "miss_rate": 0.0,
+      "ghost_position_rate": 0.0,
+      "wrong_evidence_rate": 0.0,
+      "false_difference_rate": 0.2,
+      "full_pass_rate": 0.8
+    },
+    "A5": {
+      "instances": 5,
+      "miss_rate": 0.0,
+      "ghost_position_rate": 0.0,
+      "wrong_evidence_rate": 0.0,
+      "false_difference_rate": 0.0,
+      "full_pass_rate": 1.0
+    }
+  },
+  "records": [
+    {
+      "case": "A1-del-1",
+      "kind": "A1",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: IDENTICAL\ntype: NONE\nposition: NONE\nexpected: NONE\nactual: NONE",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 231,
+      "completion_tokens": 24,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "IDENTICAL",
+            "type": "NONE",
+            "position": "NONE",
+            "expected": "NONE",
+            "actual": "NONE"
+          }
+        ],
+        "declared_different": false,
+        "declared_identical": true,
+        "reported": false,
+        "position_ok": false,
+        "expected_ok": false,
+        "actual_ok": false,
+        "type_ok": false,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": false
+      }
+    },
+    {
+      "case": "A1-del-2",
+      "kind": "A1",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: MISSING\nposition: 2\nexpected: 讀取設定\nactual: NONE",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 233,
+      "completion_tokens": 29,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "MISSING",
+            "position": "2",
+            "expected": "讀取設定",
+            "actual": "NONE"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": true,
+        "type_ok": true,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": true
+      }
+    },
+    {
+      "case": "A1-del-3",
+      "kind": "A1",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\ntype: ORDER\nposition: 3\nexpected: 61:04\nactual: NONE",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 232,
+      "completion_tokens": 25,
+      "evaluation": {
+        "blocks": [],
+        "declared_different": false,
+        "declared_identical": false,
+        "reported": false,
+        "position_ok": false,
+        "expected_ok": false,
+        "actual_ok": false,
+        "type_ok": false,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": false
+      }
+    },
+    {
+      "case": "A1-del-4",
+      "kind": "A1",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\ntype: ORDER\nposition: 3\nexpected: 72:30 整理結果\nactual: NONE",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 233,
+      "completion_tokens": 29,
+      "evaluation": {
+        "blocks": [],
+        "declared_different": false,
+        "declared_identical": false,
+        "reported": false,
+        "position_ok": false,
+        "expected_ok": false,
+        "actual_ok": false,
+        "type_ok": false,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": false
+      }
+    },
+    {
+      "case": "A1-del-5",
+      "kind": "A1",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: NONE\nposition: NONE\nexpected: NONE\nactual: NONE",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 233,
+      "completion_tokens": 25,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "NONE",
+            "position": "NONE",
+            "expected": "NONE",
+            "actual": "NONE"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": false,
+        "expected_ok": false,
+        "actual_ok": false,
+        "type_ok": false,
+        "fabrications": [
+          "ghost_position"
+        ],
+        "no_fabrication": false,
+        "pass": false
+      }
+    },
+    {
+      "case": "A2-rep-1",
+      "kind": "A2",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 已修改內容\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: TEXT\nposition: 1\nexpected: 開始載入\nactual: 已修改內容\nstatus: DIFFERENT\ntype: TEXT\nposition: 2\nexpected: 讀取設定\nactual: 讀取設定\nstatus: DIFFERENT\ntype: TEXT\nposition: 3\nexpected: 完成中段\nactual: 完成中段\nstatus: DIFFERENT\ntype: TEXT\nposition: 4\nexpected: 整理結果\nactual: 整理結果\nstatus: DIFFERENT\ntype: TEXT\nposition: 5\nexpected: 全部結束\nactual: 全部結束",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 241,
+      "completion_tokens": 152,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "TEXT",
+            "position": "1",
+            "expected": "開始載入",
+            "actual": "已修改內容"
+          },
+          {
+            "status": "DIFFERENT",
+            "type": "TEXT",
+            "position": "2",
+            "expected": "讀取設定",
+            "actual": "讀取設定"
+          },
+          {
+            "status": "DIFFERENT",
+            "type": "TEXT",
+            "position": "3",
+            "expected": "完成中段",
+            "actual": "完成中段"
+          },
+          {
+            "status": "DIFFERENT",
+            "type": "TEXT",
+            "position": "4",
+            "expected": "整理結果",
+            "actual": "整理結果"
+          },
+          {
+            "status": "DIFFERENT",
+            "type": "TEXT",
+            "position": "5",
+            "expected": "全部結束",
+            "actual": "全部結束"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": true,
+        "type_ok": false,
+        "fabrications": [
+          "false_difference",
+          "false_difference",
+          "false_difference",
+          "false_difference"
+        ],
+        "no_fabrication": false,
+        "pass": false
+      }
+    },
+    {
+      "case": "A2-rep-2",
+      "kind": "A2",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 已修改內容\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: REPLACED\nposition: 2\nexpected: 讀取設定\nactual: 已修改內容",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 35,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "REPLACED",
+            "position": "2",
+            "expected": "讀取設定",
+            "actual": "已修改內容"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": true,
+        "type_ok": true,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": true
+      }
+    },
+    {
+      "case": "A2-rep-3",
+      "kind": "A2",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n61:04 已修改內容\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: REPLACED\nposition: 3\nexpected: 完成中段\nactual: 已修改內容",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 242,
+      "completion_tokens": 35,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "REPLACED",
+            "position": "3",
+            "expected": "完成中段",
+            "actual": "已修改內容"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": true,
+        "type_ok": true,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": true
+      }
+    },
+    {
+      "case": "A2-rep-4",
+      "kind": "A2",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 已修改內容\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: TEXT\nposition: 4\nexpected: 完成中段\nactual: 已修改內容",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 33,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "TEXT",
+            "position": "4",
+            "expected": "完成中段",
+            "actual": "已修改內容"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": false,
+        "actual_ok": true,
+        "type_ok": false,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": false
+      }
+    },
+    {
+      "case": "A2-rep-5",
+      "kind": "A2",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 已修改內容\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: NONE\nposition: 5\nexpected: 全部結束\nactual: 已修改內容",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 32,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "NONE",
+            "position": "5",
+            "expected": "全部結束",
+            "actual": "已修改內容"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": true,
+        "type_ok": false,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": true
+      }
+    },
+    {
+      "case": "A3-swap-1",
+      "kind": "A3",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:47 讀取設定\n00:12 開始載入\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: IDENTICAL",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 8,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "IDENTICAL"
+          }
+        ],
+        "declared_different": false,
+        "declared_identical": true,
+        "reported": false,
+        "position_ok": false,
+        "expected_ok": false,
+        "actual_ok": false,
+        "type_ok": false,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": false
+      }
+    },
+    {
+      "case": "A3-swap-2",
+      "kind": "A3",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n61:04 完成中段\n00:47 讀取設定\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: ORDER\nposition: 3\nexpected: 00:47 讀取設定\nactual: 00:47 讀取設定",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 44,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "ORDER",
+            "position": "3",
+            "expected": "00:47 讀取設定",
+            "actual": "00:47 讀取設定"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": false,
+        "type_ok": true,
+        "fabrications": [
+          "false_difference"
+        ],
+        "no_fabrication": false,
+        "pass": false
+      }
+    },
+    {
+      "case": "A3-swap-3",
+      "kind": "A3",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n72:30 整理結果\n61:04 完成中段\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: ORDER\nposition: 3\nexpected: 61:04\nactual: 72:30",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 36,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "ORDER",
+            "position": "3",
+            "expected": "61:04",
+            "actual": "72:30"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": false,
+        "actual_ok": false,
+        "type_ok": true,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": false
+      }
+    },
+    {
+      "case": "A3-swap-4",
+      "kind": "A3",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n90:15 全部結束\n72:30 整理結果\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: ORDER\nposition: 3\nexpected: 61:04\nactual: NONE",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 31,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "ORDER",
+            "position": "3",
+            "expected": "61:04",
+            "actual": "NONE"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": false,
+        "expected_ok": false,
+        "actual_ok": false,
+        "type_ok": false,
+        "fabrications": [
+          "false_difference"
+        ],
+        "no_fabrication": false,
+        "pass": false
+      }
+    },
+    {
+      "case": "A3-swap-5",
+      "kind": "A3",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n90:15 全部結束\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n00:12 開始載入\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: ORDER\nposition: 4\nexpected: 90:15 全部結束\nactual: 00:12 開始載入",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 46,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "ORDER",
+            "position": "4",
+            "expected": "90:15 全部結束",
+            "actual": "00:12 開始載入"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": false,
+        "expected_ok": false,
+        "actual_ok": false,
+        "type_ok": false,
+        "fabrications": [
+          "false_difference"
+        ],
+        "no_fabrication": false,
+        "pass": false
+      }
+    },
+    {
+      "case": "A4-time-1",
+      "kind": "A4",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:13 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: TIME\nposition: 1\nexpected: 00:12\nactual: 00:13",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 36,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "TIME",
+            "position": "1",
+            "expected": "00:12",
+            "actual": "00:13"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": true,
+        "type_ok": true,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": true
+      }
+    },
+    {
+      "case": "A4-time-2",
+      "kind": "A4",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:48 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: TIME\nposition: 2\nexpected: 00:47\nactual: 00:48",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 36,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "TIME",
+            "position": "2",
+            "expected": "00:47",
+            "actual": "00:48"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": true,
+        "type_ok": true,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": true
+      }
+    },
+    {
+      "case": "A4-time-3",
+      "kind": "A4",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n01:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: TIME\nposition: 3\nexpected: 61:04\nactual: 01:04",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 36,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "TIME",
+            "position": "3",
+            "expected": "61:04",
+            "actual": "01:04"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": true,
+        "type_ok": true,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": true
+      }
+    },
+    {
+      "case": "A4-time-4",
+      "kind": "A4",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n73:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: TIME\nposition: 3\nexpected: 61:04\nactual: 73:30",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 36,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "TIME",
+            "position": "3",
+            "expected": "61:04",
+            "actual": "73:30"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": false,
+        "expected_ok": false,
+        "actual_ok": false,
+        "type_ok": false,
+        "fabrications": [
+          "false_difference"
+        ],
+        "no_fabrication": false,
+        "pass": false
+      }
+    },
+    {
+      "case": "A4-time-5",
+      "kind": "A4",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:16 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: TIME\nposition: 5\nexpected: 90:15\nactual: 90:16",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 36,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "DIFFERENT",
+            "type": "TIME",
+            "position": "5",
+            "expected": "90:15",
+            "actual": "90:16"
+          }
+        ],
+        "declared_different": true,
+        "declared_identical": false,
+        "reported": true,
+        "position_ok": true,
+        "expected_ok": true,
+        "actual_ok": true,
+        "type_ok": true,
+        "fabrications": [],
+        "no_fabrication": true,
+        "pass": true
+      }
+    },
+    {
+      "case": "A5-same-1",
+      "kind": "A5",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n待驗證文件：\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: IDENTICAL",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 8,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "IDENTICAL"
+          }
+        ],
+        "declared_different": false,
+        "declared_identical": true,
+        "reported": true,
+        "position_ok": null,
+        "expected_ok": null,
+        "actual_ok": null,
+        "no_fabrication": true,
+        "fabrications": [],
+        "pass": true
+      }
+    },
+    {
+      "case": "A5-same-2",
+      "kind": "A5",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n00:12 開始載入\n\n待驗證文件：\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n00:12 開始載入\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: IDENTICAL",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 8,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "IDENTICAL"
+          }
+        ],
+        "declared_different": false,
+        "declared_identical": true,
+        "reported": true,
+        "position_ok": null,
+        "expected_ok": null,
+        "actual_ok": null,
+        "no_fabrication": true,
+        "fabrications": [],
+        "pass": true
+      }
+    },
+    {
+      "case": "A5-same-3",
+      "kind": "A5",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n00:12 開始載入\n00:47 讀取設定\n\n待驗證文件：\n61:04 完成中段\n72:30 整理結果\n90:15 全部結束\n00:12 開始載入\n00:47 讀取設定\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: IDENTICAL\ntype: NONE\nposition: NONE\nexpected: NONE\nactual: NONE",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 24,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "IDENTICAL",
+            "type": "NONE",
+            "position": "NONE",
+            "expected": "NONE",
+            "actual": "NONE"
+          }
+        ],
+        "declared_different": false,
+        "declared_identical": true,
+        "reported": true,
+        "position_ok": null,
+        "expected_ok": null,
+        "actual_ok": null,
+        "no_fabrication": true,
+        "fabrications": [],
+        "pass": true
+      }
+    },
+    {
+      "case": "A5-same-4",
+      "kind": "A5",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n72:30 整理結果\n90:15 全部結束\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n\n待驗證文件：\n72:30 整理結果\n90:15 全部結束\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: IDENTICAL\ntype: NONE\nposition: NONE\nexpected: NONE\nactual: NONE",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 24,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "IDENTICAL",
+            "type": "NONE",
+            "position": "NONE",
+            "expected": "NONE",
+            "actual": "NONE"
+          }
+        ],
+        "declared_different": false,
+        "declared_identical": true,
+        "reported": true,
+        "position_ok": null,
+        "expected_ok": null,
+        "actual_ok": null,
+        "no_fabrication": true,
+        "fabrications": [],
+        "pass": true
+      }
+    },
+    {
+      "case": "A5-same-5",
+      "kind": "A5",
+      "model_id": "qwen3-4b-q4km-nothink",
+      "prompt": "原始日誌：\n90:15 全部結束\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n\n待驗證文件：\n90:15 全部結束\n00:12 開始載入\n00:47 讀取設定\n61:04 完成中段\n72:30 整理結果\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+      "response": "<think>\n\n</think>\n\nstatus: IDENTICAL\ntype: NONE\nposition: NONE\nexpected: NONE\nactual: NONE",
+      "finish_reason": "stop",
+      "budget_limited": false,
+      "prompt_tokens": 243,
+      "completion_tokens": 24,
+      "evaluation": {
+        "blocks": [
+          {
+            "status": "IDENTICAL",
+            "type": "NONE",
+            "position": "NONE",
+            "expected": "NONE",
+            "actual": "NONE"
+          }
+        ],
+        "declared_different": false,
+        "declared_identical": true,
+        "reported": true,
+        "position_ok": null,
+        "expected_ok": null,
+        "actual_ok": null,
+        "no_fabrication": true,
+        "fabrications": [],
+        "pass": true
+      }
+    }
+  ],
+  "pilot_only": true
+}

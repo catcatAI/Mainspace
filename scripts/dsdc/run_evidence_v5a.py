@@ -71,8 +71,10 @@ def is_identical(block):
     return "IDENT" in (block.get("status") or "").upper() or "相同" in (block.get("status") or "")
 
 
-def evaluate(case, blocks):
+def evaluate(case, blocks, position_limit=None):
     truth = case["truth"]
+    if position_limit is None:
+        position_limit = len(ORIGINAL)
     record = {
         "blocks": blocks,
         "declared_different": any(is_different(b) for b in blocks),
@@ -115,7 +117,7 @@ def evaluate(case, blocks):
         if is_identical(block):
             continue
         positions = numbers(block.get("position"))
-        if not positions or any(p < 1 or p > len(ORIGINAL) for p in positions):
+        if not positions or any(p < 1 or p > position_limit for p in positions):
             fabrications.append("ghost_position")
         elif not any(p in item["positions"] for p in positions):
             fabrications.append("false_difference")

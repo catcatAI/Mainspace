@@ -1,0 +1,32 @@
+{
+  "case": "time-3digit",
+  "kind": "time",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "prompt": "原始日誌：\n10:00 早\n123:45 很長\n130:00 更長\n\n待驗證文件：\n10:00 早\n120:45 很長\n130:00 更長\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: TIME\nposition: 2\nexpected: 120:45\nactual: 123:45",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 191,
+  "completion_tokens": 38,
+  "evaluation": {
+    "blocks": [
+      {
+        "status": "DIFFERENT",
+        "type": "TIME",
+        "position": "2",
+        "expected": "120:45",
+        "actual": "123:45"
+      }
+    ],
+    "declared_different": true,
+    "declared_identical": false,
+    "reported": true,
+    "position_ok": true,
+    "expected_ok": false,
+    "actual_ok": false,
+    "type_ok": true,
+    "fabrications": [],
+    "no_fabrication": true,
+    "pass": false
+  }
+}

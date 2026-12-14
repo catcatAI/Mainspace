@@ -1,0 +1,32 @@
+{
+  "case": "content-tech",
+  "kind": "content",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "prompt": "原始日誌：\n00:03 編譯完成\n00:19 測試通過\n01:02 部署開始\n02:11 回滾\n\n待驗證文件：\n00:03 編譯完成\n01:02 部署開始\n02:11 回滾\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: ORDER\nposition: 2\nexpected: 測試通過\nactual: NONE",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 209,
+  "completion_tokens": 29,
+  "evaluation": {
+    "blocks": [
+      {
+        "status": "DIFFERENT",
+        "type": "ORDER",
+        "position": "2",
+        "expected": "測試通過",
+        "actual": "NONE"
+      }
+    ],
+    "declared_different": true,
+    "declared_identical": false,
+    "reported": true,
+    "position_ok": true,
+    "expected_ok": true,
+    "actual_ok": true,
+    "type_ok": false,
+    "fabrications": [],
+    "no_fabrication": true,
+    "pass": true
+  }
+}

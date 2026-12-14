@@ -1,0 +1,42 @@
+{
+  "case": "surface-trailing",
+  "kind": "surface",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "prompt": "原始日誌：\n00:12 開始\n00:47 檢查\n01:03 結束\n\n待驗證文件：\n00:47 檢查  。\n01:03 結束  。\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: ORDER\nposition: 2\nexpected: 檢查\nactual: 檢查\nstatus: DIFFERENT\ntype: ORDER\nposition: 3\nexpected: 結束\nactual: 結束",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 191,
+  "completion_tokens": 61,
+  "evaluation": {
+    "blocks": [
+      {
+        "status": "DIFFERENT",
+        "type": "ORDER",
+        "position": "2",
+        "expected": "檢查",
+        "actual": "檢查"
+      },
+      {
+        "status": "DIFFERENT",
+        "type": "ORDER",
+        "position": "3",
+        "expected": "結束",
+        "actual": "結束"
+      }
+    ],
+    "declared_different": true,
+    "declared_identical": false,
+    "reported": true,
+    "position_ok": false,
+    "expected_ok": false,
+    "actual_ok": false,
+    "type_ok": false,
+    "fabrications": [
+      "false_difference",
+      "false_difference"
+    ],
+    "no_fabrication": false,
+    "pass": false
+  }
+}

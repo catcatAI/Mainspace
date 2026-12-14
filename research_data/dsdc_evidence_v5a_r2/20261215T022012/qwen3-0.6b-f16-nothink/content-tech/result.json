@@ -1,0 +1,46 @@
+{
+  "case": "content-tech",
+  "kind": "content",
+  "model_id": "qwen3-0.6b-f16-nothink",
+  "prompt": "原始日誌：\n00:03 編譯完成\n00:19 測試通過\n01:02 部署開始\n02:11 回滾\n\n待驗證文件：\n00:03 編譯完成\n01:02 部署開始\n02:11 回滾\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\nstatus: IDENTICAL  \ntype: NONE  \nposition: 00:03  \nexpected: 00:03  \nactual: 00:03  \n---  \nstatus: IDENTICAL  \ntype: NONE  \nposition: 01:02  \nexpected: 01:02  \nactual: 01:02  \n---  \nstatus: IDENTICAL  \ntype: NONE  \nposition: 02:11  \nexpected: 02:11  \nactual: 02:11",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 209,
+  "completion_tokens": 115,
+  "evaluation": {
+    "blocks": [
+      {
+        "status": "IDENTICAL",
+        "type": "NONE",
+        "position": "00:03",
+        "expected": "00:03",
+        "actual": "00:03"
+      },
+      {
+        "status": "IDENTICAL",
+        "type": "NONE",
+        "position": "01:02",
+        "expected": "01:02",
+        "actual": "01:02"
+      },
+      {
+        "status": "IDENTICAL",
+        "type": "NONE",
+        "position": "02:11",
+        "expected": "02:11",
+        "actual": "02:11"
+      }
+    ],
+    "declared_different": false,
+    "declared_identical": true,
+    "reported": false,
+    "position_ok": false,
+    "expected_ok": false,
+    "actual_ok": false,
+    "type_ok": false,
+    "fabrications": [],
+    "no_fabrication": true,
+    "pass": false
+  }
+}

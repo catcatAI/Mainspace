@@ -1,0 +1,32 @@
+{
+  "case": "length-8",
+  "kind": "length",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "prompt": "原始日誌：\n00:01 項目1\n00:02 項目2\n00:03 項目3\n00:04 項目4\n00:05 項目5\n00:06 項目6\n00:07 項目7\n00:08 項目8\n\n待驗證文件：\n00:01 項目1\n00:02 項目2\n00:03 項目3\n00:04 項目4\n00:05 項目5\n00:07 項目7\n00:08 項目8\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\nstatus: DIFFERENT\ntype: MISSING\nposition: 6\nexpected: 項目6\nactual: NONE",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 302,
+  "completion_tokens": 30,
+  "evaluation": {
+    "blocks": [
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING",
+        "position": "6",
+        "expected": "項目6",
+        "actual": "NONE"
+      }
+    ],
+    "declared_different": true,
+    "declared_identical": false,
+    "reported": true,
+    "position_ok": true,
+    "expected_ok": true,
+    "actual_ok": true,
+    "type_ok": true,
+    "fabrications": [],
+    "no_fabrication": true,
+    "pass": true
+  }
+}

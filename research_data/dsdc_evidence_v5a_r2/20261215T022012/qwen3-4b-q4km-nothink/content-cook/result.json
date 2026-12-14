@@ -1,0 +1,24 @@
+{
+  "case": "content-cook",
+  "kind": "content",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "prompt": "原始日誌：\n00:05 預熱烤箱\n00:20 放入麵團\n00:45 取出\n01:30 冷卻\n\n待驗證文件：\n00:05 預熱烤箱\n00:45 取出\n01:30 冷卻\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\ntype: ORDER\nposition: 2\nexpected: 放入麵團\nactual: MISSING",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 208,
+  "completion_tokens": 24,
+  "evaluation": {
+    "blocks": [],
+    "declared_different": false,
+    "declared_identical": false,
+    "reported": false,
+    "position_ok": false,
+    "expected_ok": false,
+    "actual_ok": false,
+    "type_ok": false,
+    "fabrications": [],
+    "no_fabrication": true,
+    "pass": false
+  }
+}

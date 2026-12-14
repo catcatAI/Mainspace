@@ -1,0 +1,50 @@
+{
+  "case": "time-3digit",
+  "kind": "time",
+  "model_id": "qwen3-0.6b-f16-nothink",
+  "prompt": "原始日誌：\n10:00 早\n123:45 很長\n130:00 更長\n\n待驗證文件：\n10:00 早\n120:45 很長\n130:00 更長\n\n比對規則：每一筆都必須存在、順序不變、文字不改；MM:SS 必須原樣保留。\n若完全相同，只輸出 status: IDENTICAL。\n請只輸出下列欄位，不要其他文字；多項差異以 --- 分隔：\nstatus: DIFFERENT 或 IDENTICAL\ntype: MISSING/REPLACED/ORDER/TIME/NONE\nposition: 第幾筆或 NONE\nexpected: 原始值或 NONE\nactual: 實際值或 MISSING/NONE\n/no_think",
+  "response": "<think>\n\n</think>\n\nstatus: DIFFERENT  \ntype: MISSING/REPLACED/ORDER/TIME/NONE  \nposition: 10  \nexpected: 10:00  \nactual: 10:00  \n\nstatus: DIFFERENT  \ntype: MISSING/REPLACED/ORDER/TIME/NONE  \nposition: 120  \nexpected: 120:45  \nactual: 120:45  \n\nstatus: DIFFERENT  \ntype: MISSING/REPLACED/ORDER/TIME/NONE  \nposition: 130  \nexpected: 130:00  \nactual: 130:00",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 191,
+  "completion_tokens": 144,
+  "evaluation": {
+    "blocks": [
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING/REPLACED/ORDER/TIME/NONE",
+        "position": "10",
+        "expected": "10:00",
+        "actual": "10:00"
+      },
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING/REPLACED/ORDER/TIME/NONE",
+        "position": "120",
+        "expected": "120:45",
+        "actual": "120:45"
+      },
+      {
+        "status": "DIFFERENT",
+        "type": "MISSING/REPLACED/ORDER/TIME/NONE",
+        "position": "130",
+        "expected": "130:00",
+        "actual": "130:00"
+      }
+    ],
+    "declared_different": true,
+    "declared_identical": false,
+    "reported": true,
+    "position_ok": false,
+    "expected_ok": false,
+    "actual_ok": false,
+    "type_ok": false,
+    "fabrications": [
+      "ghost_position",
+      "ghost_position",
+      "ghost_position"
+    ],
+    "no_fabrication": false,
+    "pass": false
+  }
+}

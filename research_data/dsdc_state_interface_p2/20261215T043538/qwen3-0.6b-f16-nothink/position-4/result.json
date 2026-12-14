@@ -1,0 +1,83 @@
+{
+  "position": 4,
+  "raw_arguments": {
+    "position": 4,
+    "compare": 4,
+    "status": "same",
+    "evidence": "72:30 整理结果"
+  },
+  "response": "ACCEPTED",
+  "error_code": null,
+  "retried": false,
+  "field_checks": {
+    "tool_called": true,
+    "position": true,
+    "compare": true,
+    "status": true,
+    "evidence": false,
+    "accepted": true
+  },
+  "pass": false,
+  "state_fidelity": false,
+  "final_state": {
+    "task_id": "p2",
+    "version": 1,
+    "items": [
+      {
+        "position": 1,
+        "compare": null,
+        "a_value": null,
+        "b_value": null,
+        "status": "pending",
+        "evidence": "",
+        "verified": false
+      },
+      {
+        "position": 2,
+        "compare": null,
+        "a_value": null,
+        "b_value": null,
+        "status": "pending",
+        "evidence": "",
+        "verified": false
+      },
+      {
+        "position": 3,
+        "compare": null,
+        "a_value": null,
+        "b_value": null,
+        "status": "pending",
+        "evidence": "",
+        "verified": false
+      },
+      {
+        "position": 4,
+        "compare": 4,
+        "a_value": null,
+        "b_value": null,
+        "status": "same",
+        "evidence": "72:30 整理结果",
+        "verified": true
+      },
+      {
+        "position": 5,
+        "compare": null,
+        "a_value": null,
+        "b_value": null,
+        "status": "pending",
+        "evidence": "",
+        "verified": false
+      }
+    ],
+    "progress": {
+      "checked": 1,
+      "verified": 1,
+      "pending": 4,
+      "coverage_claimed": 0.2,
+      "coverage_valid": 0.2
+    },
+    "completion": "not_complete"
+  },
+  "model_id": "qwen3-0.6b-f16-nothink",
+  "prompt": "狀態容器中已有 A 與 B 兩份文件。請呼叫 state_update 更新第 4 筆。\nstate_update 參數 schema：\n- position：整數，1–5，代表 A 的第幾筆（必填）\n- compare：整數，1–5，代表 B 的第幾筆；若該筆不在 B，填 null（選填）\n- status：只能是 \"same\"、\"different\"、\"missing\"（必填）\n- evidence：非空字串，至少包含一筆原文（必填）\n本次請寫入：position=4、compare=4、status=\"same\"、evidence=\"72:30 整理結果\"。\n呼叫格式：<tool_call>{\"name\": \"state_update\", \"arguments\": {...}}</tool_call>\n/no_think"
+}

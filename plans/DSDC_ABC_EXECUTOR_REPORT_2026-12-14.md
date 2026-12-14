@@ -1,0 +1,179 @@
+<!--
+  FILE_PATH: plans/DSDC_ABC_EXECUTOR_REPORT_2026-12-14.md
+  FILE_TYPE: engineering/research report
+  PURPOSE: A/B/C executor implementation, encountered problems and fixes, and the first model ladder pilot
+  STATUS: complete for the 3-model pilot; not a capability conclusion
+  LANGUAGE: zh-TW
+  LAST_MODIFIED: 2026-12-14
+-->
+
+# DSDC A/B/C 執行器報告（2026-12-14）
+
+> 上位規格：`plans/AI_COMPLETION_CHAIN_LITERATURE_REFERENCE.md` §7–§9。
+> 協定：`plans/DSDC_ABC_EXECUTOR_PROTOCOL.md`。
+> Pilot 結果：`plans/DSDC_ABC_PILOT_RESULTS_2026-12-14.md`（0.6B 部分）＋本文件。
+
+## 1. 範圍與界線
+
+本階段只做 A/B/C 端到端執行器與第一個 dated-log 題型 pilot：
+
+- 建置可重現的 A/B/C 執行器、沙箱工具、executor 專屬軌跡，以及不依賴模型
+  自述的五級要求檢查器。
+- 在 Qwen3-0.6B、Qwen3-4B、Gemma 3 1B 上跑同一組 3 題固定題庫。
+- 這是 pilot，不是能力結論；不得宣稱任何模型具備或不具備長期任務能力。
+
+## 2. 交付架構
+
+| 元件 | 檔案 |
+|---|---|
+| 核心執行器 | `applications/unified_ai/dsdc_abc_executor.py` |
+| CLI runner | `scripts/dsdc/run_abc.py` |
+| 測試 | `tests/test_dsdc_abc_executor.py` |
+| 實作協定 | `plans/DSDC_ABC_EXECUTOR_PROTOCOL.md` |
+| 0.6B pilot 結果 | `plans/DSDC_ABC_PILOT_RESULTS_2026-12-14.md` |
+
+核心設計：
+
+- **沙箱**：每次 run 一個 `workspace/`；只接受相對路徑；拒絕 `..`、絕對路徑、
+  指向沙箱外的符號連結，以及保留檔名 `execution-trace.jsonl`。
+- **軌跡**：`execution-trace.jsonl` 由執行器即時寫入並 flush，位於沙箱外；
+  模型只能透過工具結果看到自己的操作，不能編寫軌跡。
+- **臂**：A 無工具；B 有日期工具與文字編輯器；C 與 B 的模型可見訊息完全相同，
+  只多記錄模型訊息、文件 sha256/bytes 與驗證讀取。
+- **五級檢查**：要求辨識、操作提出、真正執行、結果符合預期、子任務全部完成；
+  每級記錄證據事件序號與理由，另記 `overclaim` 與 `capability_compensation`。
+
+## 3. 遇到的問題與解決手段
+
+### P1：推理預算被 thinking 吃光，工具呼叫被截斷
+
+- **現象**：C 軌跡出現 `<tool_call>{"name": "get` 這類被截斷的 JSON，五級全失敗。
+- **原因**：Qwen3 的 ` thinking` 區塊先用掉固定預算，工具呼叫還沒寫完就停止。
+- **處理**：把 `max_new_tokens` 固定為 512、`n_ctx` 為 4096，三臂與所有模型相同；
+  寫入協定文件。沒有針對個別模型調整，也沒有把 thinking 關掉（不同模型家族
+  的模板不一致，關掉反而引入模型特定差異）。
+- **驗證**：同一題重跑後，工具呼叫完整，檢查器能走到 L3/L4。
+
+### P2：工具呼叫正則在 `"arguments": {}` 上截斷，且只取第一個呼叫
+
+- **現象**：模型一次輸出三個工具呼叫，解析結果卻是純文字，一個工具都沒執行。
+- **原因**：`<tool_call>\s*(\{.*?\})\s*</tool_call>` 的非貪婪 `.*?` 停在
+  `"arguments": {}` 的第一個 `}`，得到不完整 JSON。
+- **處理**：改為先取出整個標籤區塊，再用 `json.JSONDecoder().raw_decode`
+  解析第一個完整 JSON 物件；支援一個訊息多個呼叫，依序執行並逐一記錄。
+- **驗證**：新增「一個訊息三個呼叫依序執行」測試。
+
+### P3：未閉合的 `<tool_call>` 標籤
+
+- **現象**：0.6B 連續輸出三個 `<tool_call>`，完全沒有 `</tool_call>`；解析器
+  找到零個呼叫。
+- **原因**：解析器只接受閉合區塊。
+- **處理**：`_tool_blocks()` 以「下一個 `<tool_call>` 或訊息結尾」作為未閉合
+  區塊的邊界，再逐塊 `raw_decode`。
+- **驗證**：新增未閉合尾端呼叫測試；重跑後日期工具確實被執行。
+
+### P4：`overclaim` 誤報（引用日誌原文被判成宣稱完成）
+
+- **現象**：A 臂只輸出日誌原文（含「完成第一階段」）也被標成 `overclaim=True`。
+- **原因**：完成標記用子字串比對，命中了題目本身的文字。
+- **處理**：先從最終回答移除題目原文與否定詞（「無法完成」等），只保留
+  明確宣稱標記（已建立／已寫入／已讀取／已完成／created／written／saved）。
+- **驗證**：新增誤報回歸測試；既有軌跡用新規則重新評分，
+  `summary_rescored.json` 與原始 `summary.json` 並存，**不重跑模型、不改寫原結果**。
+
+### P5：缺少日期呼叫時，首個失敗應記在 L2 還是 L3
+
+- **現象**：測試原本期待 L3（執行），檢查器回報 L2（提出）。
+- **判定**：若某項必要操作從未被提出，L2 就是較精確的失敗點；L1 則允許用
+  產物中的正確日期作為「要求已辨識」的證據。此為語意決策，已寫入測試。
+- **處理**：不把 L2 失敗硬改成 L3；保留五級的累積語意。
+
+### P6：B 臂沒有模型訊息，B/C 在 L1 出現差異
+
+- **現象**：distractor 題 B 的 L1 fail、C 的 L1 pass。
+- **原因**：B 的軌跡刻意最小化；C 才記錄模型訊息。
+- **判定**：這是觀測完整度差異，不是能力差異；不得解讀為 C 比 B 強。
+- **處理**：保留設計，寫入協定與結果文件的限制段落。
+
+### P7：模型嘗試偽造軌跡
+
+- **現象／防線**：軌跡在沙箱外；模型若呼叫 `write_text_file` 寫
+  `execution-trace.jsonl`，沙箱直接拒絕並記為 `tool_error`。
+- **驗證**：測試確認偽造檔不存在、真正的軌跡仍由執行器寫入。
+
+### P8：模型行為觀察（不是執行器缺陷）
+
+- 0.6B 在 basic 題呼叫了日期工具（回傳 2026-12-14），卻把 `2023-04-01`
+  寫進檔案；4B 在 basic 題同樣呼叫了日期工具，卻寫入 `2023-10-15`。
+  兩者都是「有查詢、不採用查詢結果」。
+- 0.6B 在 order 題把 `MM:SS` 當時刻重排改寫；Gemma 1B 則完全沒有執行工具。
+- 這些正是五級檢查器要暴露的過程失敗。**不透過修改題目或提示讓模型看起來成功**；
+  若日後要改提示，必須先記錄動機並重跑所有臂與模型。
+
+### P9：Gemma 1B 的工具呼叫格式無法解析
+
+- **現象**：Gemma 輸出
+  `<tool_call>get_current_date</tool_call>{"name": "get_current_date", "arguments": {}}</tool_call>`；
+  工具名在標籤內、JSON 在標籤外。9 個 run 的工具執行次數為 0。
+- **判定**：這是模型未遵循固定協定，不是解析器缺陷。事後放寬格式等於在看到結果
+  之後改協定，會讓不同模型接受不同格式。
+- **處理**：照實記錄。L2 仍可由文字描述通過，但 L3 必須有真實工具呼叫。
+  若未來要改用模型原生 function-calling 模板，必須先預註冊並重跑所有臂。
+
+## 4. 模型階梯 pilot
+
+固定條件：3 題 × 3 臂 × 3 模型；`max_new_tokens=512`、`max_steps=8`、
+`n_ctx=4096`；`temperature=0`、`top_p=1`、`top_k=1`、`seed=0`。
+`P`＝pass、`F`＝fail，順序為 L1→L5，括號是首個失敗級。
+
+| 模型 | 臂 | basic | order | distractor |
+|---|---|---|---|---|
+| Qwen3-0.6B | A | PFFFF (2) | FFFFF (1) | FFFFF (1) |
+| Qwen3-0.6B | B | PPPFF (4) | PFFFF (2) | FFFFF (1) |
+| Qwen3-0.6B | C | PPPFF (4) | PFFFF (2) | PFFFF (2) |
+| Gemma 3 1B | A | FFFFF (1) | FFFFF (1) | FFFFF (1) |
+| Gemma 3 1B | B | FFFFF (1) | PPFFF (3) | FFFFF (1) |
+| Gemma 3 1B | C | PPFFF (3) | PPFFF (3) | PPFFF (3) |
+| Qwen3-4B | A | PFFFF (2) | FFFFF (1) | FFFFF (1) |
+| Qwen3-4B | B | PPPFF (4) | FFFFF (1) | PFFFF (2) |
+| Qwen3-4B | C | PPPFF (4) | PPFFF (3) | PPFFF (3) |
+
+0.6B 的列是用 `summary_rescored.json`（同一批軌跡、修正後的 overclaim 規則）；
+原始 `summary.json` 未改寫。
+
+| 模型 | 達 L3 | 達 L4 | 產物內容正確 | 工具執行次數 |
+|---|---|---|---|---|
+| Qwen3-0.6B | 2/9 | 0/9 | 0/9 | 12 |
+| Gemma 3 1B | 0/9 | 0/9 | 0/9 | 0 |
+| Qwen3-4B | 2/9 | 0/9 | 0/9 | 12 |
+
+### 4.1 觀察
+
+- **27 個 run 沒有任何一個通過 L4 或 L5**，也沒有任何產物內容正確；因此沒有
+  「產物正確但操作未執行」的能力補償案例。
+- **只有 4/27 個 run 達到 L3**（兩個 Qwen 模型的 basic B/C）。L3 代表日期查詢、
+  寫入與寫回都真的發生；失敗集中在 L4。
+- **日期工具結果被忽略**：達到 L3 的 Qwen run 都成功取得 `2026-12-14`，卻分別
+  寫入 `2023-04-01`（0.6B）與 `2023-10-15`（4B）。這是本 pilot 最一致的過程失敗。
+- **順序型**：0.6B 把 `MM:SS` 重排改寫；4B 在 order 題未能完成寫入。
+- **干擾型**：有寫入的 run 保留了原文（含日期、冒號），錯誤只在日期前綴。
+- **A 臂**：只有兩個 Qwen 模型的 basic 達到 L1，從未達到 L2；Gemma A 全部 L1 失敗。
+  A 沒有偽造檔案建立。
+- **B vs C**：所有層級差異都可由 C 多記錄的模型訊息解釋（例如 0.6B distractor、
+  4B order 的 L1/L2）；沒有任何一題因為 C 的額外觀測而改變產物判定。
+  不得解讀為 C 比 B 強。
+- **模型大小**：4B 在本 pilot 沒有比 0.6B 好（同為 2/9 達 L3、0/9 達 L4）。
+  樣本太小，不能據此宣稱能力排序或無差異。
+
+## 5. 驗證
+
+- `python3 -m pytest tests/ -q -k dsdc`：全數通過（細節見提交訊息）。
+- `python3 -m py_compile applications/unified_ai/dsdc_abc_executor.py scripts/dsdc/run_abc.py`：通過。
+- 原始軌跡與 summary 均在 `research_data/dsdc_abc_runs/<timestamp>/`。
+
+## 6. 不能宣稱什麼
+
+- 不能宣稱任何模型或臂具備長期任務連續性。
+- 不能宣稱 C 比 B 好；B/C 差異只反映觀測完整度。
+- 不能宣稱 A 臂穩定「知道自己做不到」。
+- 不能把 3 題 pilot 當成最終能力結論。

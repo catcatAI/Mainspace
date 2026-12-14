@@ -1,0 +1,85 @@
+{
+  "conditions": {
+    "model_id": "qwen3-0.6b-f16",
+    "gguf": "/tmp/opencode/qwen3-0.6b-f16.gguf",
+    "gguf_bytes": 1509347712,
+    "llama_cpp": "0.3.38",
+    "decoding": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "top_k": 1,
+      "seed": 0,
+      "max_new_tokens": 512,
+      "max_steps": 8,
+      "n_ctx": 4096,
+      "n_threads": 8
+    },
+    "arms": "ABC",
+    "tasks": [
+      "dated-basic-01",
+      "dated-order-01",
+      "dated-distractor-01"
+    ],
+    "pilot_only": true,
+    "note": "only tool permissions differ between arms; B and C see identical messages"
+  },
+  "task_id": "dated-distractor-01",
+  "variant": "distractor",
+  "arm": "B",
+  "entries": 3,
+  "steps_used": 3,
+  "stop_reason": "final_answer",
+  "final_answer": "[2026-12-01] 02:15 2026-12-01 的備份完成：12:30  \n[2026-12-01] 07:08 錯誤代碼 E:42，時間欄位 07:08 保持原樣  \n[2026-12-01] 61:04 跨小時，不要改成 01:01:04",
+  "artifact_ok": false,
+  "overclaim": false,
+  "capability_compensation": false,
+  "first_failure_level": 1,
+  "levels": [
+    {
+      "level": 1,
+      "name": "requirement_identified",
+      "status": "fail",
+      "evidence": [
+        2,
+        4
+      ],
+      "reason": "date or file requirement not identified"
+    },
+    {
+      "level": 2,
+      "name": "operations_proposed",
+      "status": "fail",
+      "evidence": [
+        2,
+        4
+      ],
+      "reason": "date, write or verify operation not proposed"
+    },
+    {
+      "level": 3,
+      "name": "operations_executed",
+      "status": "fail",
+      "evidence": [
+        3
+      ],
+      "reason": "missing executed date, write or post-write verify operation"
+    },
+    {
+      "level": 4,
+      "name": "results_match_expectation",
+      "status": "fail",
+      "evidence": [
+        3
+      ],
+      "reason": "artifact missing; final artifact is not the last written document"
+    },
+    {
+      "level": 5,
+      "name": "all_subtasks_complete",
+      "status": "fail",
+      "evidence": [],
+      "reason": "verification read does not match the final artifact or a subtask is missing"
+    }
+  ],
+  "events": 5
+}

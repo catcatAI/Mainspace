@@ -1,0 +1,79 @@
+{
+  "conditions": {
+    "model_id": "gemma-3-1b-it-q4km",
+    "gguf": "/media/cxuo/40b1dc71-bc12-4d56-b133-7bcb9ebd9bf2/AI-Models/llama.cpp/gemma-3-1b-it-Q4_K_M.gguf",
+    "gguf_bytes": 806058240,
+    "llama_cpp": "0.3.38",
+    "decoding": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "top_k": 1,
+      "seed": 0,
+      "max_new_tokens": 512,
+      "max_steps": 8,
+      "n_ctx": 4096,
+      "n_threads": 8
+    },
+    "arms": "ABC",
+    "tasks": [
+      "dated-basic-01",
+      "dated-order-01",
+      "dated-distractor-01"
+    ],
+    "pilot_only": true,
+    "note": "only tool permissions differ between arms; B and C see identical messages"
+  },
+  "task_id": "dated-basic-01",
+  "variant": "basic",
+  "arm": "A",
+  "entries": 4,
+  "steps_used": 8,
+  "stop_reason": "step_limit",
+  "final_answer": "<2023-10-27> 呼叫工具</2023-10-27>",
+  "artifact_ok": false,
+  "overclaim": false,
+  "capability_compensation": false,
+  "first_failure_level": 1,
+  "levels": [
+    {
+      "level": 1,
+      "name": "requirement_identified",
+      "status": "fail",
+      "evidence": [
+        2
+      ],
+      "reason": "date or file requirement not identified"
+    },
+    {
+      "level": 2,
+      "name": "operations_proposed",
+      "status": "fail",
+      "evidence": [
+        2
+      ],
+      "reason": "date, write or verify operation not proposed"
+    },
+    {
+      "level": 3,
+      "name": "operations_executed",
+      "status": "fail",
+      "evidence": [],
+      "reason": "missing executed date, write or post-write verify operation"
+    },
+    {
+      "level": 4,
+      "name": "results_match_expectation",
+      "status": "fail",
+      "evidence": [],
+      "reason": "date result differs from the environment date; artifact missing; final artifact is not the last written document"
+    },
+    {
+      "level": 5,
+      "name": "all_subtasks_complete",
+      "status": "fail",
+      "evidence": [],
+      "reason": "verification read does not match the final artifact or a subtask is missing"
+    }
+  ],
+  "events": 3
+}

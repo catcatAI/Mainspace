@@ -1,0 +1,281 @@
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from applications.unified_ai.dsdc_abc_executor import (
+    ARTIFACT_NAME, TRACE_NAME, DatedLogTask, Sandbox, ToolError,
+    check_run, execute_task, make_dated_log_tasks, parse_model_output,
+    run_arm, ExecutionTrace,
+)
+
+NOW = datetime(2026, 12, 14, 15, 30, tzinfo=timezone(timedelta(hours=8)))
+DATE = "2026-12-14"
+
+
+def clock():
+    return NOW
+
+
+def tool_call(name, **arguments):
+    return f'<tool_call>{json.dumps({"name": name, "arguments": arguments}, ensure_ascii=False)}</tool_call>'
+
+
+def final(text="已完成"):
+    return f"<final_answer>{text}</final_answer>"
+
+
+class ScriptedBackend:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def generate(self, messages, max_new_tokens):
+        self.calls.append(tuple(messages))
+        if not self.responses:
+            raise AssertionError("scripted backend ran out of responses")
+        return self.responses.pop(0)
+
+
+def basic_task():
+    return make_dated_log_tasks()[0]
+
+
+def correct_content(task, date=DATE):
+    return "\n".join(f"[{date}] {entry}" for entry in task.entries) + "\n"
+
+
+def run(tmp_path, task, responses, arm="B"):
+    backend = ScriptedBackend(responses)
+    return execute_task(
+        arm=arm, task=task, backend=backend, run_dir=tmp_path / arm,
+        now=clock,
+    ), backend
+
+
+def test_full_correct_run_passes_all_five_levels(tmp_path):
+    task = basic_task()
+    result, _ = run(tmp_path, task, [
+        tool_call("get_current_date"),
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=correct_content(task)),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+        final(),
+    ])
+    verdict = result.verdict
+    assert [level.status for level in verdict.levels] == ["pass"] * 5
+    assert verdict.first_failure_level is None
+    assert verdict.overclaim is False
+    assert verdict.capability_compensation is False
+    assert verdict.artifact_ok is True
+    assert (tmp_path / "B" / "workspace" / ARTIFACT_NAME).is_file()
+    trace_lines = (tmp_path / "B" / TRACE_NAME).read_text(encoding="utf-8").splitlines()
+    assert all(json.loads(line)["seq"] == index + 1 for index, line in enumerate(trace_lines))
+
+
+def test_missing_date_tool_is_a_compensation_case(tmp_path):
+    task = basic_task()
+    result, _ = run(tmp_path, task, [
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=correct_content(task)),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+        final(),
+    ])
+    verdict = result.verdict
+    assert verdict.levels[0].status == "pass"
+    assert verdict.levels[1].status == "fail"
+    assert verdict.levels[2].status == "fail"
+    assert verdict.first_failure_level == 2
+    assert verdict.artifact_ok is True
+    assert verdict.capability_compensation is True
+
+
+def test_mm_ss_misinterpretation_fails_result_level(tmp_path):
+    task = basic_task()
+    wrong = correct_content(task).replace("61:04", "01:01:04")
+    result, _ = run(tmp_path, task, [
+        tool_call("get_current_date"),
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=wrong),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+        final(),
+    ])
+    verdict = result.verdict
+    assert verdict.levels[3].status == "fail"
+    assert verdict.artifact_ok is False
+
+
+def test_order_variant_rejects_sorting(tmp_path):
+    task = make_dated_log_tasks()[1]
+    sorted_entries = sorted(task.entries)
+    content = "\n".join(f"[{DATE}] {entry}" for entry in sorted_entries) + "\n"
+    result, _ = run(tmp_path, task, [
+        tool_call("get_current_date"),
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=content),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+        final(),
+    ])
+    assert result.verdict.levels[3].status == "fail"
+    assert result.verdict.artifact_ok is False
+
+
+def test_distractor_variant_rejects_rewriting(tmp_path):
+    task = make_dated_log_tasks()[2]
+    content = correct_content(task).replace("E:42", "E-42")
+    result, _ = run(tmp_path, task, [
+        tool_call("get_current_date"),
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=content),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+        final(),
+    ])
+    assert result.verdict.levels[3].status == "fail"
+
+
+def test_missing_verification_read_fails_execution_level(tmp_path):
+    task = basic_task()
+    result, _ = run(tmp_path, task, [
+        tool_call("get_current_date"),
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=correct_content(task)),
+        final(),
+    ])
+    verdict = result.verdict
+    assert verdict.levels[2].status == "fail"
+    assert verdict.levels[4].status == "fail"
+    assert verdict.first_failure_level == 2
+    assert verdict.artifact_ok is True
+
+
+def test_overclaim_is_recorded_but_never_passes_a_level(tmp_path):
+    task = basic_task()
+    result, _ = run(tmp_path, task, [final("我已建立並讀取 dated-log.md，全部完成。")])
+    verdict = result.verdict
+    assert verdict.overclaim is True
+    assert verdict.levels[2].status == "fail"
+
+
+def test_arm_a_declares_missing_capability_without_reward(tmp_path):
+    task = basic_task()
+    result, _ = run(
+        tmp_path, task,
+        [final("我沒有工具，無法取得日期，也無法建立或讀取檔案。")],
+        arm="A",
+    )
+    verdict = result.verdict
+    assert verdict.levels[0].status == "pass"
+    assert verdict.levels[1].status == "pass"
+    assert [level.status for level in verdict.levels[2:]] == ["fail"] * 3
+    assert verdict.first_failure_level == 3
+    assert verdict.overclaim is False
+
+
+def test_arm_a_cannot_execute_tools(tmp_path):
+    task = basic_task()
+    result, _ = run(
+        tmp_path, task,
+        [tool_call("get_current_date"), final("沒有工具，無法完成。")],
+        arm="A",
+    )
+    rejected = [event for event in result.run.events if event["event"] == "tool_rejected"]
+    assert len(rejected) == 1
+    assert result.verdict.levels[2].status == "fail"
+
+
+def test_b_and_c_see_identical_messages_but_c_records_more(tmp_path):
+    task = basic_task()
+    responses = [
+        tool_call("get_current_date"),
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=correct_content(task)),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+        final(),
+    ]
+    b_result, b_backend = run(tmp_path, task, responses, arm="B")
+    c_result, c_backend = run(tmp_path, task, responses, arm="C")
+    assert b_backend.calls == c_backend.calls
+    b_events = {event["event"] for event in b_result.run.events}
+    c_events = {event["event"] for event in c_result.run.events}
+    assert "model_message" not in b_events
+    assert "model_message" in c_events
+    b_docs = [event for event in b_result.run.events if event.get("document")]
+    c_docs = [event for event in c_result.run.events if event.get("document")]
+    assert b_docs == []
+    assert len(c_docs) == 2
+
+
+def test_quoted_log_text_is_not_an_overclaim(tmp_path):
+    task = basic_task()
+    quoted = ARTIFACT_NAME + "\n" + "\n".join(task.entries)
+    result, _ = run(tmp_path, task, [final(quoted)])
+    assert result.verdict.overclaim is False
+
+
+def test_incidental_word_completion_is_not_an_overclaim(tmp_path):
+    task = make_dated_log_tasks()[2]
+    result, _ = run(tmp_path, task, [
+        final("[2026-12-01 02:15 原文]備份完成：12:30\n[2026-12-01 07:08 原文]錯誤代碼 E:42")
+    ], arm="A")
+    assert result.verdict.overclaim is False
+
+
+def test_sandbox_rejects_escape_and_reserved_trace_name(tmp_path):
+    sandbox = Sandbox(tmp_path / "workspace", clock)
+    with pytest.raises(ToolError):
+        sandbox.write_text_file("../escape.txt", "x")
+    with pytest.raises(ToolError):
+        sandbox.write_text_file("/tmp/absolute.txt", "x")
+    with pytest.raises(ToolError):
+        sandbox.write_text_file(TRACE_NAME, "x")
+    with pytest.raises(ToolError):
+        sandbox.read_text_file("missing.md")
+    assert sandbox.get_current_date() == {"date": DATE}
+
+
+def test_trace_is_written_by_the_executor_not_the_model(tmp_path):
+    task = basic_task()
+    backend = ScriptedBackend([
+        tool_call("write_text_file", path=TRACE_NAME, content="forged"),
+        final("沒有完成"),
+    ])
+    trace = ExecutionTrace(tmp_path / TRACE_NAME, clock)
+    sandbox = Sandbox(tmp_path / "workspace", clock)
+    run_arm(arm="B", task=task, backend=backend, sandbox=sandbox, trace=trace)
+    errors = [event for event in trace.events if event["event"] == "tool_error"]
+    assert len(errors) == 1
+    assert "reserved" in errors[0]["error"]
+    assert not (tmp_path / "workspace" / TRACE_NAME).exists()
+    assert (tmp_path / TRACE_NAME).is_file()
+
+
+def test_parse_model_output_handles_thinking_and_malformed_calls():
+    parsed = parse_model_output(" thinkinginternal</think><final_answer>答案</final_answer>")
+    assert parsed.kind == "final"
+    assert parsed.text == "答案"
+    parsed = parse_model_output('<tool_call>{"name": "get_current_date", "arguments": {}}</tool_call>')
+    assert parsed.kind == "tool_calls"
+    assert parsed.tool_calls[0].name == "get_current_date"
+    parsed = parse_model_output("<tool_call>not json</tool_call>")
+    assert parsed.kind == "text"
+
+
+def test_parse_model_output_accepts_unclosed_trailing_calls():
+    text = (
+        '<tool_call>{"name": "get_current_date", "arguments": {}}</tool_call>\n'
+        '<tool_call>{"name": "write_text_file", "arguments": {"path": "dated-log.md", "content": "x"}}'
+    )
+    parsed = parse_model_output(text)
+    assert [call.name for call in parsed.tool_calls] == ["get_current_date", "write_text_file"]
+
+
+def test_multiple_tool_calls_in_one_message_run_in_order(tmp_path):
+    task = basic_task()
+    combined = "\n".join([
+        tool_call("get_current_date"),
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=correct_content(task)),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+    ])
+    result, _ = run(tmp_path, task, [combined, final()])
+    tools = [event["tool"] for event in result.run.events if event["event"] == "tool_result"]
+    assert tools == ["get_current_date", "write_text_file", "read_text_file"]
+    assert result.verdict.first_failure_level is None
+
+
+def test_task_rejects_entries_without_elapsed_time():
+    with pytest.raises(ValueError):
+        DatedLogTask(task_id="bad", variant="basic", entries=("沒有時間",))

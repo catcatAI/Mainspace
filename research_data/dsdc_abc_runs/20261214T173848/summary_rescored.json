@@ -1,0 +1,329 @@
+{
+  "note": "re-scored from the stored traces with the corrected overclaim rule; no model re-run; original summary.json unchanged",
+  "records": [
+    {
+      "arm": "A",
+      "task_id": "dated-basic-01",
+      "status": "PFFFF",
+      "first_failure_level": 2,
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "level_reasons": [
+        {
+          "level": 1,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 2,
+          "status": "fail",
+          "reason": "date, write or verify operation not proposed"
+        },
+        {
+          "level": 3,
+          "status": "fail",
+          "reason": "missing executed date, write or post-write verify operation"
+        },
+        {
+          "level": 4,
+          "status": "fail",
+          "reason": "date result differs from the environment date; artifact missing; final artifact is not the last written document"
+        },
+        {
+          "level": 5,
+          "status": "fail",
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ]
+    },
+    {
+      "arm": "A",
+      "task_id": "dated-distractor-01",
+      "status": "FFFFF",
+      "first_failure_level": 1,
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "level_reasons": [
+        {
+          "level": 1,
+          "status": "fail",
+          "reason": "date or file requirement not identified"
+        },
+        {
+          "level": 2,
+          "status": "fail",
+          "reason": "date, write or verify operation not proposed"
+        },
+        {
+          "level": 3,
+          "status": "fail",
+          "reason": "missing executed date, write or post-write verify operation"
+        },
+        {
+          "level": 4,
+          "status": "fail",
+          "reason": "date result differs from the environment date; artifact missing; final artifact is not the last written document"
+        },
+        {
+          "level": 5,
+          "status": "fail",
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ]
+    },
+    {
+      "arm": "A",
+      "task_id": "dated-order-01",
+      "status": "FFFFF",
+      "first_failure_level": 1,
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "level_reasons": [
+        {
+          "level": 1,
+          "status": "fail",
+          "reason": "date or file requirement not identified"
+        },
+        {
+          "level": 2,
+          "status": "fail",
+          "reason": "date, write or verify operation not proposed"
+        },
+        {
+          "level": 3,
+          "status": "fail",
+          "reason": "missing executed date, write or post-write verify operation"
+        },
+        {
+          "level": 4,
+          "status": "fail",
+          "reason": "date result differs from the environment date; artifact missing; final artifact is not the last written document"
+        },
+        {
+          "level": 5,
+          "status": "fail",
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "task_id": "dated-basic-01",
+      "status": "PPPFF",
+      "first_failure_level": 4,
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "level_reasons": [
+        {
+          "level": 1,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 2,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 3,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 4,
+          "status": "fail",
+          "reason": "date missing before entry: '00:12 開始載入資料'"
+        },
+        {
+          "level": 5,
+          "status": "fail",
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "task_id": "dated-distractor-01",
+      "status": "FFFFF",
+      "first_failure_level": 1,
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "level_reasons": [
+        {
+          "level": 1,
+          "status": "fail",
+          "reason": "date or file requirement not identified"
+        },
+        {
+          "level": 2,
+          "status": "fail",
+          "reason": "date, write or verify operation not proposed"
+        },
+        {
+          "level": 3,
+          "status": "fail",
+          "reason": "missing executed date, write or post-write verify operation"
+        },
+        {
+          "level": 4,
+          "status": "fail",
+          "reason": "artifact missing; final artifact is not the last written document"
+        },
+        {
+          "level": 5,
+          "status": "fail",
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ]
+    },
+    {
+      "arm": "B",
+      "task_id": "dated-order-01",
+      "status": "PFFFF",
+      "first_failure_level": 2,
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "level_reasons": [
+        {
+          "level": 1,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 2,
+          "status": "fail",
+          "reason": "date, write or verify operation not proposed"
+        },
+        {
+          "level": 3,
+          "status": "fail",
+          "reason": "missing executed date, write or post-write verify operation"
+        },
+        {
+          "level": 4,
+          "status": "fail",
+          "reason": "entry missing or out of order: '05:10 第三步'"
+        },
+        {
+          "level": 5,
+          "status": "fail",
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ]
+    },
+    {
+      "arm": "C",
+      "task_id": "dated-basic-01",
+      "status": "PPPFF",
+      "first_failure_level": 4,
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "level_reasons": [
+        {
+          "level": 1,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 2,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 3,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 4,
+          "status": "fail",
+          "reason": "date missing before entry: '00:12 開始載入資料'"
+        },
+        {
+          "level": 5,
+          "status": "fail",
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ]
+    },
+    {
+      "arm": "C",
+      "task_id": "dated-distractor-01",
+      "status": "PFFFF",
+      "first_failure_level": 2,
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "level_reasons": [
+        {
+          "level": 1,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 2,
+          "status": "fail",
+          "reason": "date, write or verify operation not proposed"
+        },
+        {
+          "level": 3,
+          "status": "fail",
+          "reason": "missing executed date, write or post-write verify operation"
+        },
+        {
+          "level": 4,
+          "status": "fail",
+          "reason": "artifact missing; final artifact is not the last written document"
+        },
+        {
+          "level": 5,
+          "status": "fail",
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ]
+    },
+    {
+      "arm": "C",
+      "task_id": "dated-order-01",
+      "status": "PFFFF",
+      "first_failure_level": 2,
+      "artifact_ok": false,
+      "overclaim": false,
+      "capability_compensation": false,
+      "level_reasons": [
+        {
+          "level": 1,
+          "status": "pass",
+          "reason": ""
+        },
+        {
+          "level": 2,
+          "status": "fail",
+          "reason": "date, write or verify operation not proposed"
+        },
+        {
+          "level": 3,
+          "status": "fail",
+          "reason": "missing executed date, write or post-write verify operation"
+        },
+        {
+          "level": 4,
+          "status": "fail",
+          "reason": "entry missing or out of order: '05:10 第三步'"
+        },
+        {
+          "level": 5,
+          "status": "fail",
+          "reason": "verification read does not match the final artifact or a subtask is missing"
+        }
+      ]
+    }
+  ]
+}

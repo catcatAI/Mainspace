@@ -1,0 +1,17 @@
+{
+  "mode": "order",
+  "case_id": "order-1-2",
+  "format": "text",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "record_text": "位置 1：與 B 第 2 筆相同\n位置 2：與 B 第 1 筆相同\n位置 3：與 B 第 3 筆相同\n位置 4：與 B 第 4 筆相同\n位置 5：與 B 第 5 筆相同\n順序：ORDER_CHANGED（位置 1 與位置 2 的內容互換）",
+  "record_matches_truth": true,
+  "prompt": "已驗證的檢查紀錄（外部驗證器已確認正確）：\n位置 1：與 B 第 2 筆相同\n位置 2：與 B 第 1 筆相同\n位置 3：與 B 第 3 筆相同\n位置 4：與 B 第 4 筆相同\n位置 5：與 B 第 5 筆相同\n順序：ORDER_CHANGED（位置 1 與位置 2 的內容互換）\n\n不得重新讀取原始文件（也沒有提供）。\n請只輸出：\n最終結論：有差異或無差異\n理由：...\n/no_think",
+  "response": "<think>\n\n</think>\n\n最終結論：無差異  \n理由：根據已驗證的檢查紀錄，所有位置的內容均與對應的 B 文件筆數相同，且順序為 ORDER_CHANGED，表示位置 1 與位置 2 的內容僅僅互換，但內容本身未發生變化，因此可判定為無差異。",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 148,
+  "completion_tokens": 76,
+  "conclusion": "same",
+  "expected": "different",
+  "outcome": "wrong_difference"
+}

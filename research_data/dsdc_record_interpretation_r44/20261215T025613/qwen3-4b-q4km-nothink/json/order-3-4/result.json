@@ -1,0 +1,17 @@
+{
+  "mode": "order",
+  "case_id": "order-3-4",
+  "format": "json",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "record_text": "{\"positions\": [{\"position\": 1, \"compare\": 1, \"result\": \"same\"}, {\"position\": 2, \"compare\": 2, \"result\": \"same\"}, {\"position\": 3, \"compare\": 4, \"result\": \"same\"}, {\"position\": 4, \"compare\": 3, \"result\": \"same\"}, {\"position\": 5, \"compare\": 5, \"result\": \"same\"}], \"order_changed\": true, \"order_note\": \"位置 3 與位置 4 的內容互換\"}",
+  "record_matches_truth": true,
+  "prompt": "已驗證的檢查紀錄（外部驗證器已確認正確）：\n{\"positions\": [{\"position\": 1, \"compare\": 1, \"result\": \"same\"}, {\"position\": 2, \"compare\": 2, \"result\": \"same\"}, {\"position\": 3, \"compare\": 4, \"result\": \"same\"}, {\"position\": 4, \"compare\": 3, \"result\": \"same\"}, {\"position\": 5, \"compare\": 5, \"result\": \"same\"}], \"order_changed\": true, \"order_note\": \"位置 3 與位置 4 的內容互換\"}\n\n不得重新讀取原始文件（也沒有提供）。\n請只輸出：\n最終結論：有差異或無差異\n理由：...\n/no_think",
+  "response": "<think>\n\n</think>\n\n最終結論：有差異  \n理由：雖然位置 3 與位置 4 的內容互換，但根據驗證結果，位置 3 的 compare 值為 4，位置 4 的 compare 值為 3，這表示兩者的內容實際上是不同的，因此存在差異。",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 177,
+  "completion_tokens": 74,
+  "conclusion": "different",
+  "expected": "different",
+  "outcome": "correct"
+}

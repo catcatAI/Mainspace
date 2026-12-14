@@ -31,7 +31,7 @@ PROMPT = (
 )
 
 
-def text_record(mode, truths):
+def text_record(mode, truths, order_note="位置 1 與位置 3 的內容互換"):
     lines = []
     for truth in truths:
         if truth["compare"] is None:
@@ -41,17 +41,17 @@ def text_record(mode, truths):
         else:
             lines.append(f"位置 {truth['position']}：與 B 第 {truth['compare']} 筆相同")
     if mode == "order":
-        lines.append("順序：ORDER_CHANGED（位置 1 與位置 3 的內容互換）")
+        lines.append(f"順序：ORDER_CHANGED（{order_note}）")
     else:
         lines.append("順序：未變更")
     return "\n".join(lines)
 
 
-def json_record(mode, truths):
+def json_record(mode, truths, order_note="位置 1 與位置 3 的內容互換"):
     return json.dumps({
         "positions": truths,
         "order_changed": mode == "order",
-        "order_note": "位置 1 與位置 3 的內容互換" if mode == "order" else None,
+        "order_note": order_note if mode == "order" else None,
     }, ensure_ascii=False)
 
 

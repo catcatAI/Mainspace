@@ -1,0 +1,17 @@
+{
+  "mode": "delete",
+  "case_id": "delete-4",
+  "format": "json",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "record_text": "{\"positions\": [{\"position\": 1, \"compare\": 1, \"result\": \"same\"}, {\"position\": 2, \"compare\": 2, \"result\": \"same\"}, {\"position\": 3, \"compare\": 3, \"result\": \"same\"}, {\"position\": 4, \"compare\": null, \"result\": \"missing\"}, {\"position\": 5, \"compare\": 4, \"result\": \"same\"}], \"order_changed\": false, \"order_note\": null}",
+  "record_matches_truth": true,
+  "prompt": "已驗證的檢查紀錄（外部驗證器已確認正確）：\n{\"positions\": [{\"position\": 1, \"compare\": 1, \"result\": \"same\"}, {\"position\": 2, \"compare\": 2, \"result\": \"same\"}, {\"position\": 3, \"compare\": 3, \"result\": \"same\"}, {\"position\": 4, \"compare\": null, \"result\": \"missing\"}, {\"position\": 5, \"compare\": 4, \"result\": \"same\"}], \"order_changed\": false, \"order_note\": null}\n\n不得重新讀取原始文件（也沒有提供）。\n請只輸出：\n最終結論：有差異或無差異\n理由：...\n/no_think",
+  "response": "<think>\n\n</think>\n\n最終結論：有差異  \n理由：在位置 4，原始文件中沒有對應的內容（missing），而比較文件中卻有值 4，因此存在差異。",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 163,
+  "completion_tokens": 45,
+  "conclusion": "different",
+  "expected": "different",
+  "outcome": "correct"
+}

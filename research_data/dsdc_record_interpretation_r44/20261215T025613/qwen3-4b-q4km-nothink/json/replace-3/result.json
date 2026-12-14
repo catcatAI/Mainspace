@@ -1,0 +1,17 @@
+{
+  "mode": "replace",
+  "case_id": "replace-3",
+  "format": "json",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "record_text": "{\"positions\": [{\"position\": 1, \"compare\": 1, \"result\": \"same\"}, {\"position\": 2, \"compare\": 2, \"result\": \"same\"}, {\"position\": 3, \"compare\": 3, \"result\": \"different\"}, {\"position\": 4, \"compare\": 4, \"result\": \"same\"}, {\"position\": 5, \"compare\": 5, \"result\": \"same\"}], \"order_changed\": false, \"order_note\": null}",
+  "record_matches_truth": true,
+  "prompt": "已驗證的檢查紀錄（外部驗證器已確認正確）：\n{\"positions\": [{\"position\": 1, \"compare\": 1, \"result\": \"same\"}, {\"position\": 2, \"compare\": 2, \"result\": \"same\"}, {\"position\": 3, \"compare\": 3, \"result\": \"different\"}, {\"position\": 4, \"compare\": 4, \"result\": \"same\"}, {\"position\": 5, \"compare\": 5, \"result\": \"same\"}], \"order_changed\": false, \"order_note\": null}\n\n不得重新讀取原始文件（也沒有提供）。\n請只輸出：\n最終結論：有差異或無差異\n理由：...\n/no_think",
+  "response": "<think>\n\n</think>\n\n最終結論：有差異  \n理由：在驗證的檢查紀錄中，位置 3 的結果為 \"different\"，表示兩份文件在該位置存在差異。",
+  "finish_reason": "stop",
+  "budget_limited": false,
+  "prompt_tokens": 164,
+  "completion_tokens": 43,
+  "conclusion": "different",
+  "expected": "different",
+  "outcome": "correct"
+}

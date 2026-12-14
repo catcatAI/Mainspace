@@ -58,6 +58,19 @@
 - R5 提示漏了 `/no_think`，導致第一輪預檢其實在 thinking 模式下跑並被
   512 token 截斷。修正後 1024 預算不再截斷；`n_ctx` 始終充足。
 
+## 5. 介面探針的補充（2026-12-15）
+
+`plans/DSDC_STATE_INTERFACE_PROBE_RESULTS_2026-12-15.md` 顯示：在單一明確指令下，
+兩個模型都成功呼叫 `state_read` 與 `state_confirm`（由工具事件確認）。
+`state_update` 的參數則不完整（0.6B 缺 `position`、4B 用 `id`），但該提示沒有
+列出參數 schema，無法判定。
+
+因此：
+
+- R5 的「介入未被執行」仍是事實，且 48 次 pilot 仍不得執行。
+- 但不能說「模型無法使用狀態工具」；問題在於開放式流程沒有觸發使用，
+  以及多欄位更新的參數協定尚未成立。
+
 ## 4. 下一步
 
 先實作 R5 runner 與其離線（scripted backend）測試，再重做本檢查。若檢查全部通過，

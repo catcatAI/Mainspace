@@ -1,0 +1,22 @@
+{
+  "probe": "P2",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "condition": "tool",
+  "pass": false,
+  "responses": [
+    [
+      "state_update",
+      {
+        "position": null,
+        "fields": {
+          "id": 2,
+          "compare": 2,
+          "status": "same"
+        },
+        "response": "REJECTED"
+      }
+    ]
+  ],
+  "final_text": "",
+  "events": 4
+}

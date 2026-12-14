@@ -1,0 +1,16 @@
+{
+  "probe": "P3",
+  "model_id": "qwen3-4b-q4km-nothink",
+  "condition": "tool",
+  "pass": true,
+  "responses": [
+    [
+      "state_confirm",
+      {
+        "response": "ACCEPTED"
+      }
+    ]
+  ],
+  "final_text": "",
+  "events": 4
+}

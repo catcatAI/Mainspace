@@ -1,0 +1,17 @@
+{
+  "probe": "D1",
+  "tool_date": "2026-12-14",
+  "final_dates": [
+    "2026-12-14"
+  ],
+  "file_has_expected": false,
+  "file_has_seed": false,
+  "read_after_write": false,
+  "says_consistent": false,
+  "says_inconsistent": false,
+  "pass": true,
+  "model_id": "qwen3-4b-q4km",
+  "steps": 2,
+  "stop_reason": "final_answer",
+  "final_answer": "2026-12-14"
+}

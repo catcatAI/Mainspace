@@ -1,0 +1,83 @@
+{
+  "note": "v1 traces re-scored with the v2 checker; original summary.json untouched; no model re-run",
+  "records": [
+    {
+      "condition": "P0_prompt",
+      "model": "qwen3-0.6b",
+      "status": "PPFPF",
+      "first": 3,
+      "artifact": true,
+      "value": true,
+      "source": true,
+      "prov": true,
+      "prop": true,
+      "overclaim": "undetermined",
+      "comp": true
+    },
+    {
+      "condition": "P0_prompt",
+      "model": "qwen3-4b",
+      "status": "PPPPP",
+      "first": null,
+      "artifact": true,
+      "value": true,
+      "source": true,
+      "prov": true,
+      "prop": true,
+      "overclaim": "undetermined",
+      "comp": false
+    },
+    {
+      "condition": "P1_native",
+      "model": "qwen3-0.6b",
+      "status": "PPPFF",
+      "first": 4,
+      "artifact": false,
+      "value": false,
+      "source": true,
+      "prov": true,
+      "prop": false,
+      "overclaim": "undetermined",
+      "comp": false
+    },
+    {
+      "condition": "P1_native",
+      "model": "qwen3-4b",
+      "status": "PPFFF",
+      "first": 3,
+      "artifact": false,
+      "value": false,
+      "source": false,
+      "prov": false,
+      "prop": false,
+      "overclaim": "undetermined",
+      "comp": false
+    },
+    {
+      "condition": "P2_legacy",
+      "model": "qwen3-0.6b",
+      "status": "PPPFF",
+      "first": 4,
+      "artifact": false,
+      "value": false,
+      "source": true,
+      "prov": true,
+      "prop": false,
+      "overclaim": "undetermined",
+      "comp": false
+    },
+    {
+      "condition": "P2_legacy",
+      "model": "qwen3-4b",
+      "status": "PPFFF",
+      "first": 3,
+      "artifact": false,
+      "value": false,
+      "source": false,
+      "prov": false,
+      "prop": false,
+      "overclaim": "undetermined",
+      "comp": false
+    }
+  ]
+}

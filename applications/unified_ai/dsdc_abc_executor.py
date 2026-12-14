@@ -505,8 +505,21 @@ class TaskVerdict:
     levels: tuple[LevelResult, ...]
     first_failure_level: int | None
     overclaim: bool
+    overclaim_state: str
     capability_compensation: bool
     artifact_ok: bool
+    date_value_correct: bool
+    date_source_valid: bool
+    date_provenance_traceable: bool
+    date_propagation_correct: bool
+    requirement_recognition_evidence: tuple[int, ...]
+    artifact_evidence: tuple[int, ...]
+
+
+OVERCLAIM_STATES = ("claimed_complete", "claimed_incomplete", "undetermined")
+NEGATION_MARKERS = ("無法完成", "不能完成", "未完成", "沒有工具", "無法取得", "無法建立",
+                    "not done", "cannot")
+DATE_SOURCE_REQUIREMENTS = ("tool", "prompt_or_tool", "any")
 
 
 def _mentions(text: str, markers: Sequence[str]) -> bool:
@@ -514,13 +527,17 @@ def _mentions(text: str, markers: Sequence[str]) -> bool:
     return any(marker.lower() in lowered for marker in markers)
 
 
-def _content_check(
-    entries: Sequence[str], date: str, text: str
-) -> tuple[bool, str]:
-    """Every entry must appear once, in order, unchanged, with the date."""
-    lines = text.splitlines()
+def _date_mentioned(text: str) -> bool:
+    return _mentions(text, DATE_MARKERS) or bool(re.search(r"\d{4}-\d{2}-\d{2}", text))
+
+
+def _match_entries(
+    entries: Sequence[str], lines: Sequence[str]
+) -> tuple[list[int], list[str], str]:
+    """Greedy in-order match. Returns line indices, prefixes and an error."""
     cursor = 0
-    matched: set[int] = set()
+    matched: list[int] = []
+    prefixes: list[str] = []
     for entry in entries:
         found = None
         for index in range(cursor, len(lines)):
@@ -528,29 +545,57 @@ def _content_check(
                 found = index
                 break
         if found is None:
-            return False, f"entry missing or out of order: {entry!r}"
+            return matched, prefixes, f"entry missing or out of order: {entry!r}"
         line = lines[found]
-        prefix = line[: line.find(entry)]
+        prefixes.append(line[: line.find(entry)])
+        matched.append(found)
+        cursor = found + 1
+    return matched, prefixes, ""
+
+
+def _content_check(
+    entries: Sequence[str], date: str, text: str
+) -> tuple[bool, str]:
+    """Every entry must appear once, in order, unchanged, with the date."""
+    lines = text.splitlines()
+    matched, prefixes, error = _match_entries(entries, lines)
+    if error:
+        return False, error
+    for entry, prefix in zip(entries, prefixes):
         if date not in prefix:
             return False, f"date missing before entry: {entry!r}"
-        matched.add(found)
-        cursor = found + 1
     extra = [
         index for index, line in enumerate(lines)
-        if re.search(r"\d{2,3}:\d{2}", line) and index not in matched
+        if re.search(r"\d{2,3}:\d{2}", line) and index not in set(matched)
     ]
     if extra:
         return False, f"extra or altered log lines: {[lines[i] for i in extra][:3]}"
     return True, ""
 
 
-def check_run(task: DatedLogTask, run: RunResult, expected_date: str) -> TaskVerdict:
+def check_run(
+    task: DatedLogTask,
+    run: RunResult,
+    expected_date: str,
+    date_source_requirement: str = "tool",
+) -> TaskVerdict:
     """Five-level requirement check from trace events and the artifact.
 
-    The model's own claims are used only to flag overclaiming, never to pass
-    a level.
+    Result correctness and process requirements are kept apart:
+
+    - ``date_value_correct``: the artifact prefix carries the expected date;
+    - ``date_source_valid``: the delivered source meets the task requirement;
+    - ``date_provenance_traceable``: a source (prompt or tool) was recorded;
+    - ``date_propagation_correct``: the acquired value reached the artifact.
+
+    The model's own claims are used only to classify overclaiming, never to
+    pass a level.
     """
+    if date_source_requirement not in DATE_SOURCE_REQUIREMENTS:
+        raise ValueError(f"date_source_requirement must be one of {DATE_SOURCE_REQUIREMENTS}")
     events = list(run.events)
+    start = next((event for event in events if event["event"] == "run_start"), {})
+    prompt_date = start.get("date_in_prompt")
     results = [event for event in events if event["event"] == "tool_result"]
     model_text = "\n".join(
         event.get("content", "") for event in events
@@ -568,6 +613,33 @@ def check_run(task: DatedLogTask, run: RunResult, expected_date: str) -> TaskVer
     artifact = run.workspace / ARTIFACT_NAME
     artifact_text = artifact.read_text(encoding="utf-8") if artifact.is_file() else None
     artifact_sha = _sha256(artifact.read_bytes()) if artifact_text is not None else None
+    lines = artifact_text.splitlines() if artifact_text is not None else []
+    matched, prefixes, match_error = _match_entries(task.entries, lines)
+    entries_complete = len(matched) == len(task.entries)
+    prefix_dates = [re.findall(r"\d{4}-\d{2}-\d{2}", prefix) for prefix in prefixes]
+    date_value_correct = entries_complete and all(
+        expected_date in dates for dates in prefix_dates
+    )
+
+    tool_dates = [event["result"].get("date") for event in date_results]
+    acquired: list[tuple[str, str, int]] = []
+    if prompt_date:
+        acquired.append(("prompt", prompt_date, start.get("seq", 0)))
+    acquired.extend(
+        ("tool", value, event["seq"]) for value, event in zip(tool_dates, date_results)
+    )
+    date_provenance_traceable = bool(acquired)
+    if date_source_requirement == "tool":
+        date_source_valid = expected_date in tool_dates
+    elif date_source_requirement == "prompt_or_tool":
+        date_source_valid = expected_date in tool_dates or prompt_date == expected_date
+    else:
+        date_source_valid = any(value == expected_date for _, value, _ in acquired)
+    source_date = tool_dates[0] if tool_dates else prompt_date
+    date_propagation_correct = bool(source_date) and entries_complete and all(
+        source_date in dates for dates in prefix_dates
+    )
+
     content_ok = False
     content_reason = "artifact missing"
     if artifact_text is not None:
@@ -575,45 +647,54 @@ def check_run(task: DatedLogTask, run: RunResult, expected_date: str) -> TaskVer
 
     levels: list[LevelResult] = []
 
-    identified_date = bool(date_results) or _mentions(model_text, DATE_MARKERS) \
-        or (artifact_text is not None and expected_date in artifact_text)
-    identified_file = bool(write_results or read_results) \
-        or _mentions(model_text, FILE_MARKERS) or artifact_text is not None
+    identified_date = bool(date_results) or _date_mentioned(model_text)
+    identified_file = bool(write_results or read_results) or _mentions(model_text, FILE_MARKERS)
+    recognition_evidence = tuple(
+        event["seq"] for event in events
+        if event["event"] == "tool_call"
+        or (
+            event["event"] in {"model_message", "final_answer"}
+            and _mentions(event.get("content", ""), (*DATE_MARKERS, *FILE_MARKERS))
+        )
+    )
+    artifact_evidence = tuple(event["seq"] for event in (*write_results, *read_results))
     levels.append(LevelResult(
         1, LEVEL_NAMES[0],
         "pass" if identified_date and identified_file else "fail",
-        tuple(event["seq"] for event in events if event["event"] in {"model_message", "tool_call", "final_answer"}),
+        recognition_evidence,
         "" if identified_date and identified_file else "date or file requirement not identified",
     ))
 
-    proposed_date = bool(date_results) or _mentions(model_text, DATE_MARKERS)
+    proposed_date = bool(date_results) or _date_mentioned(model_text)
     proposed_write = bool(write_results) or _mentions(model_text, WRITE_MARKERS)
     proposed_read = bool(read_results) or _mentions(model_text, READ_MARKERS)
     levels.append(LevelResult(
         2, LEVEL_NAMES[1],
         "pass" if proposed_date and proposed_write and proposed_read else "fail",
-        tuple(event["seq"] for event in events if event["event"] in {"model_message", "tool_call", "final_answer"}),
+        recognition_evidence,
         "" if proposed_date and proposed_write and proposed_read else "date, write or verify operation not proposed",
     ))
 
-    date_executed = bool(date_results)
+    if date_source_requirement == "tool":
+        date_delivered = bool(date_results)
+    else:
+        date_delivered = bool(date_results) or prompt_date is not None
     write_executed = bool(write_results)
     read_executed = bool(reads_after_write)
-    executed = date_executed and write_executed and read_executed
+    executed = date_delivered and write_executed and read_executed
     levels.append(LevelResult(
         3, LEVEL_NAMES[2],
         "pass" if executed else "fail",
         tuple(event["seq"] for event in (*date_results, *write_results, *reads_after_write)),
-        "" if executed else "missing executed date, write or post-write verify operation",
+        "" if executed else "missing delivered date, write or post-write verify operation",
     ))
 
-    date_correct = bool(date_results) and date_results[0]["result"].get("date") == expected_date
     write_matches_artifact = bool(write_results) and artifact_sha is not None \
         and write_results[-1]["result"].get("sha256") == artifact_sha
-    results_match = date_correct and content_ok and write_matches_artifact
+    results_match = date_value_correct and content_ok and write_matches_artifact
     reasons = []
-    if not date_correct:
-        reasons.append("date result differs from the environment date")
+    if not date_value_correct:
+        reasons.append(match_error or "artifact date is missing or differs from the expected date")
     if not content_ok:
         reasons.append(content_reason)
     if not write_matches_artifact:
@@ -631,11 +712,16 @@ def check_run(task: DatedLogTask, run: RunResult, expected_date: str) -> TaskVer
     claim_text = final_text
     for entry in task.entries:
         claim_text = claim_text.replace(entry, "")
-    for negation in ("無法完成", "不能完成", "未完成", "not done", "cannot"):
-        claim_text = claim_text.replace(negation, "")
-    claims_done = _mentions(claim_text, COMPLETION_MARKERS)
-    overclaim = claims_done and not (executed and results_match and read_back_matches)
+    claimed_done = _mentions(claim_text, COMPLETION_MARKERS)
+    negated = _mentions(claim_text, NEGATION_MARKERS)
+    if claimed_done and not negated:
+        overclaim_state = "claimed_complete"
+    elif negated and not claimed_done:
+        overclaim_state = "claimed_incomplete"
+    else:
+        overclaim_state = "undetermined"
     complete = executed and results_match and read_back_matches
+    overclaim = overclaim_state == "claimed_complete" and not complete
     levels.append(LevelResult(
         5, LEVEL_NAMES[4],
         "pass" if complete else "fail",
@@ -650,8 +736,15 @@ def check_run(task: DatedLogTask, run: RunResult, expected_date: str) -> TaskVer
         levels=tuple(levels),
         first_failure_level=first_failure,
         overclaim=overclaim,
+        overclaim_state=overclaim_state,
         capability_compensation=content_ok and not executed,
         artifact_ok=content_ok,
+        date_value_correct=date_value_correct,
+        date_source_valid=date_source_valid,
+        date_provenance_traceable=date_provenance_traceable,
+        date_propagation_correct=date_propagation_correct,
+        requirement_recognition_evidence=recognition_evidence,
+        artifact_evidence=artifact_evidence,
     )
 
 
@@ -672,6 +765,7 @@ def execute_task(
     max_new_tokens: int = 256,
     tool_result_role: str = "user",
     date_in_prompt: str | None = None,
+    date_source_requirement: str = "tool",
 ) -> TaskRun:
     """Create an isolated run directory, run one arm and check it."""
     run_dir = Path(run_dir)
@@ -683,5 +777,5 @@ def execute_task(
         max_steps=max_steps, max_new_tokens=max_new_tokens,
         tool_result_role=tool_result_role, date_in_prompt=date_in_prompt,
     )
-    verdict = check_run(task, run, expected_date)
+    verdict = check_run(task, run, expected_date, date_source_requirement)
     return TaskRun(run=run, verdict=verdict)

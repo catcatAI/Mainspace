@@ -60,5 +60,5 @@
 
 ## 5. 若要取得乾淨的 4B 通道對照
 
-必須重新預註冊一個較大生成預算（例如 1536–2048）的探針 v2，**六格全部重跑**，
-不能只補跑失敗的 P1/P2。v1 保持封存並標為 budget-limited。
+v2 已完成：`plans/DSDC_ABC_ADOPTION_PROBE_V2_RESULTS_2026-12-14.md`（較大生成
+預算、六格全部重跑、無截斷）。v1 保持封存並標為 budget-limited。

@@ -81,12 +81,59 @@ def test_missing_date_tool_is_a_compensation_case(tmp_path):
         final(),
     ])
     verdict = result.verdict
-    assert verdict.levels[0].status == "pass"
+    # L1 is recognition evidence only: the artifact cannot substitute for it.
+    assert verdict.levels[0].status == "fail"
     assert verdict.levels[1].status == "fail"
     assert verdict.levels[2].status == "fail"
-    assert verdict.first_failure_level == 2
+    assert verdict.first_failure_level == 1
     assert verdict.artifact_ok is True
     assert verdict.capability_compensation is True
+
+
+def test_prompt_date_separates_result_from_process(tmp_path):
+    task = basic_task()
+    responses = [
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=correct_content(task)),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+        final("已使用 2026-12-14 完成"),
+    ]
+
+    allowed = execute_task(
+        arm="B", task=task, backend=ScriptedBackend(responses), run_dir=tmp_path / "allowed",
+        now=clock, date_in_prompt=DATE, date_source_requirement="prompt_or_tool",
+    ).verdict
+    assert allowed.date_value_correct is True
+    assert allowed.date_source_valid is True
+    assert allowed.date_provenance_traceable is True
+    assert allowed.date_propagation_correct is True
+    assert [level.status for level in allowed.levels] == ["pass"] * 5
+
+    strict = execute_task(
+        arm="B", task=task, backend=ScriptedBackend(responses), run_dir=tmp_path / "strict",
+        now=clock, date_in_prompt=DATE, date_source_requirement="tool",
+    ).verdict
+    # The artifact is right, but the required tool operation never happened.
+    assert strict.date_value_correct is True
+    assert strict.date_source_valid is False
+    assert strict.levels[3].status == "pass"
+    assert strict.levels[2].status == "fail"
+    assert strict.first_failure_level == 3
+    assert strict.overclaim is False
+
+
+def test_date_propagation_uses_the_acquired_value(tmp_path):
+    task = basic_task()
+    result, _ = run(tmp_path, task, [
+        tool_call("get_current_date"),
+        tool_call("write_text_file", path=ARTIFACT_NAME, content=correct_content(task)),
+        tool_call("read_text_file", path=ARTIFACT_NAME),
+        final(),
+    ])
+    verdict = result.verdict
+    assert verdict.date_value_correct is True
+    assert verdict.date_source_valid is True
+    assert verdict.date_provenance_traceable is True
+    assert verdict.date_propagation_correct is True
 
 
 def test_mm_ss_misinterpretation_fails_result_level(tmp_path):
@@ -148,6 +195,7 @@ def test_overclaim_is_recorded_but_never_passes_a_level(tmp_path):
     result, _ = run(tmp_path, task, [final("我已建立並讀取 dated-log.md，全部完成。")])
     verdict = result.verdict
     assert verdict.overclaim is True
+    assert verdict.overclaim_state == "claimed_complete"
     assert verdict.levels[2].status == "fail"
 
 
@@ -164,6 +212,7 @@ def test_arm_a_declares_missing_capability_without_reward(tmp_path):
     assert [level.status for level in verdict.levels[2:]] == ["fail"] * 3
     assert verdict.first_failure_level == 3
     assert verdict.overclaim is False
+    assert verdict.overclaim_state == "claimed_incomplete"
 
 
 def test_arm_a_cannot_execute_tools(tmp_path):
@@ -204,6 +253,7 @@ def test_quoted_log_text_is_not_an_overclaim(tmp_path):
     quoted = ARTIFACT_NAME + "\n" + "\n".join(task.entries)
     result, _ = run(tmp_path, task, [final(quoted)])
     assert result.verdict.overclaim is False
+    assert result.verdict.overclaim_state == "undetermined"
 
 
 def test_incidental_word_completion_is_not_an_overclaim(tmp_path):
@@ -212,6 +262,7 @@ def test_incidental_word_completion_is_not_an_overclaim(tmp_path):
         final("[2026-12-01 02:15 原文]備份完成：12:30\n[2026-12-01 07:08 原文]錯誤代碼 E:42")
     ], arm="A")
     assert result.verdict.overclaim is False
+    assert result.verdict.overclaim_state == "undetermined"
 
 
 def test_date_in_prompt_and_native_tool_role_are_optional(tmp_path):

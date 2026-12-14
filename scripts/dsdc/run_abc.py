@@ -62,7 +62,14 @@ def result_record(task, task_run):
         "final_answer": task_run.run.final_answer,
         "artifact_ok": verdict.artifact_ok,
         "overclaim": verdict.overclaim,
+        "overclaim_state": verdict.overclaim_state,
         "capability_compensation": verdict.capability_compensation,
+        "date_value_correct": verdict.date_value_correct,
+        "date_source_valid": verdict.date_source_valid,
+        "date_provenance_traceable": verdict.date_provenance_traceable,
+        "date_propagation_correct": verdict.date_propagation_correct,
+        "requirement_recognition_evidence": list(verdict.requirement_recognition_evidence),
+        "artifact_evidence": list(verdict.artifact_evidence),
         "first_failure_level": verdict.first_failure_level,
         "levels": [
             {
@@ -144,6 +151,7 @@ def main():
                 max_steps=args.max_steps, max_new_tokens=args.max_new_tokens,
                 tool_result_role="tool" if args.date_delivery == "native" else "user",
                 date_in_prompt=today if args.date_delivery == "prompt" else None,
+                date_source_requirement="prompt_or_tool" if args.date_delivery == "prompt" else "tool",
             )
             record = result_record(task, task_run)
             records.append(record)

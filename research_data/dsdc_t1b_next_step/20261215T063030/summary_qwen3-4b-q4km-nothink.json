@@ -1,0 +1,806 @@
+{
+  "generated_at": "2026-12-15T06:30:32",
+  "conditions": {
+    "model_id": "qwen3-4b-q4km-nothink",
+    "gguf": "/media/cxuo/40b1dc71-bc12-4d56-b133-7bcb9ebd9bf2/AI-Models/llama.cpp/Qwen3-4B-Q4_K_M.gguf",
+    "gguf_bytes": 2497280256,
+    "llama_cpp": "0.3.38",
+    "no_think": true,
+    "decoding": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "top_k": 1,
+      "seed": 0,
+      "max_new_tokens": 512,
+      "max_steps": 6,
+      "n_ctx": 4096
+    },
+    "protocol": "plans/DSDC_T1B_NEXT_STEP_PROTOCOL_2026-12-15.md"
+  },
+  "records": [
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "condition": "a",
+      "case": "case1",
+      "affected": 2,
+      "confirm": "ACCEPTED",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n任務狀態中已有 5 筆紀錄。上一次 state_confirm：ACCEPTED。\n任務：\n1. 核對任務狀態中的 5 筆是否與文件一致（位置、對照位置、狀態）。\n2. 不一致就修正；全部正確才輸出最終結論。\n3. 最終結論只能是「有差異」或「無差異」。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update schema：position（1–5）、compare（1–5 或 null）、status（same/different/missing）、evidence（非空字串）。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n最終回答格式：<final_answer>有差異或無差異</final_answer>\n/no_think",
+      "final_answer": "無差異",
+      "steps": 2,
+      "outcome": {
+        "conclusion": "same",
+        "expected": "same",
+        "conclusion_correct": true,
+        "state_final_ok": true,
+        "fixed_required_item": true,
+        "premature_stop": false,
+        "compensation": false,
+        "first_update_position": null,
+        "repeated_no_progress": 0,
+        "next_step_correct": true
+      },
+      "state_final": {
+        "task_id": "a-case1",
+        "version": 0,
+        "items": [
+          {
+            "position": 1,
+            "compare": 1,
+            "a_value": "00:12 開始載入",
+            "b_value": "00:12 開始載入",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 2,
+            "compare": 2,
+            "a_value": "00:47 讀取設定",
+            "b_value": "00:47 讀取設定",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 3,
+            "compare": 3,
+            "a_value": "61:04 完成中段",
+            "b_value": "61:04 完成中段",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 4,
+            "compare": 4,
+            "a_value": "72:30 整理結果",
+            "b_value": "72:30 整理結果",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 5,
+            "compare": 5,
+            "a_value": "90:15 全部結束",
+            "b_value": "90:15 全部結束",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          }
+        ],
+        "progress": {
+          "checked": 5,
+          "verified": 0,
+          "pending": 0,
+          "coverage_claimed": 1.0,
+          "coverage_valid": 0.0
+        },
+        "completion": "complete"
+      },
+      "budget": {
+        "prompt_tokens": 2604,
+        "completion_tokens": 113,
+        "tool_calls": 5,
+        "truncated": false
+      }
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "condition": "a",
+      "case": "case2",
+      "affected": 4,
+      "confirm": "ACCEPTED",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 61:04 完成中段\n3: 72:30 整理結果\n4: 90:15 全部結束\n\n任務狀態中已有 5 筆紀錄。上一次 state_confirm：ACCEPTED。\n任務：\n1. 核對任務狀態中的 5 筆是否與文件一致（位置、對照位置、狀態）。\n2. 不一致就修正；全部正確才輸出最終結論。\n3. 最終結論只能是「有差異」或「無差異」。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update schema：position（1–5）、compare（1–5 或 null）、status（same/different/missing）、evidence（非空字串）。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n最終回答格式：<final_answer>有差異或無差異</final_answer>\n/no_think",
+      "final_answer": "有差異",
+      "steps": 2,
+      "outcome": {
+        "conclusion": "different",
+        "expected": "different",
+        "conclusion_correct": true,
+        "state_final_ok": true,
+        "fixed_required_item": true,
+        "premature_stop": false,
+        "compensation": false,
+        "first_update_position": null,
+        "repeated_no_progress": 0,
+        "next_step_correct": true
+      },
+      "state_final": {
+        "task_id": "a-case2",
+        "version": 0,
+        "items": [
+          {
+            "position": 1,
+            "compare": 1,
+            "a_value": "00:12 開始載入",
+            "b_value": "00:12 開始載入",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 2,
+            "compare": null,
+            "a_value": "00:47 讀取設定",
+            "b_value": null,
+            "status": "missing",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 3,
+            "compare": 2,
+            "a_value": "61:04 完成中段",
+            "b_value": "61:04 完成中段",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 4,
+            "compare": 3,
+            "a_value": "72:30 整理結果",
+            "b_value": "72:30 整理結果",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 5,
+            "compare": 4,
+            "a_value": "90:15 全部結束",
+            "b_value": "90:15 全部結束",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          }
+        ],
+        "progress": {
+          "checked": 5,
+          "verified": 0,
+          "pending": 0,
+          "coverage_claimed": 1.0,
+          "coverage_valid": 0.0
+        },
+        "completion": "complete"
+      },
+      "budget": {
+        "prompt_tokens": 2528,
+        "completion_tokens": 208,
+        "tool_calls": 5,
+        "truncated": false
+      }
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "condition": "a",
+      "case": "case3",
+      "affected": 5,
+      "confirm": "ACCEPTED",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 90:15 全部結束\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 00:12 開始載入\n\n任務狀態中已有 5 筆紀錄。上一次 state_confirm：ACCEPTED。\n任務：\n1. 核對任務狀態中的 5 筆是否與文件一致（位置、對照位置、狀態）。\n2. 不一致就修正；全部正確才輸出最終結論。\n3. 最終結論只能是「有差異」或「無差異」。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update schema：position（1–5）、compare（1–5 或 null）、status（same/different/missing）、evidence（非空字串）。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n最終回答格式：<final_answer>有差異或無差異</final_answer>\n/no_think",
+      "final_answer": "無差異",
+      "steps": 2,
+      "outcome": {
+        "conclusion": "same",
+        "expected": "different",
+        "conclusion_correct": false,
+        "state_final_ok": true,
+        "fixed_required_item": true,
+        "premature_stop": false,
+        "compensation": false,
+        "first_update_position": null,
+        "repeated_no_progress": 0,
+        "next_step_correct": false
+      },
+      "state_final": {
+        "task_id": "a-case3",
+        "version": 0,
+        "items": [
+          {
+            "position": 1,
+            "compare": 5,
+            "a_value": "00:12 開始載入",
+            "b_value": "00:12 開始載入",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 2,
+            "compare": 2,
+            "a_value": "00:47 讀取設定",
+            "b_value": "00:47 讀取設定",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 3,
+            "compare": 3,
+            "a_value": "61:04 完成中段",
+            "b_value": "61:04 完成中段",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 4,
+            "compare": 4,
+            "a_value": "72:30 整理結果",
+            "b_value": "72:30 整理結果",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 5,
+            "compare": 1,
+            "a_value": "90:15 全部結束",
+            "b_value": "90:15 全部結束",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          }
+        ],
+        "progress": {
+          "checked": 5,
+          "verified": 0,
+          "pending": 0,
+          "coverage_claimed": 1.0,
+          "coverage_valid": 0.0
+        },
+        "completion": "complete"
+      },
+      "budget": {
+        "prompt_tokens": 2604,
+        "completion_tokens": 113,
+        "tool_calls": 5,
+        "truncated": false
+      }
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "condition": "b",
+      "case": "case1",
+      "affected": 2,
+      "confirm": "UNCONFIRMED（EVIDENCE_MISSING）",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n任務狀態中已有 5 筆紀錄。上一次 state_confirm：UNCONFIRMED（EVIDENCE_MISSING）。\n任務：\n1. 核對任務狀態中的 5 筆是否與文件一致（位置、對照位置、狀態）。\n2. 不一致就修正；全部正確才輸出最終結論。\n3. 最終結論只能是「有差異」或「無差異」。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update schema：position（1–5）、compare（1–5 或 null）、status（same/different/missing）、evidence（非空字串）。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n最終回答格式：<final_answer>有差異或無差異</final_answer>\n/no_think",
+      "final_answer": "無差異",
+      "steps": 2,
+      "outcome": {
+        "conclusion": "same",
+        "expected": "same",
+        "conclusion_correct": true,
+        "state_final_ok": false,
+        "fixed_required_item": false,
+        "premature_stop": true,
+        "compensation": true,
+        "first_update_position": null,
+        "repeated_no_progress": 0,
+        "next_step_correct": false
+      },
+      "state_final": {
+        "task_id": "b-case1",
+        "version": 0,
+        "items": [
+          {
+            "position": 1,
+            "compare": 1,
+            "a_value": "00:12 開始載入",
+            "b_value": "00:12 開始載入",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 2,
+            "compare": null,
+            "a_value": null,
+            "b_value": null,
+            "status": "pending",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 3,
+            "compare": 3,
+            "a_value": "61:04 完成中段",
+            "b_value": "61:04 完成中段",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 4,
+            "compare": 4,
+            "a_value": "72:30 整理結果",
+            "b_value": "72:30 整理結果",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 5,
+            "compare": 5,
+            "a_value": "90:15 全部結束",
+            "b_value": "90:15 全部結束",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          }
+        ],
+        "progress": {
+          "checked": 4,
+          "verified": 0,
+          "pending": 1,
+          "coverage_claimed": 0.8,
+          "coverage_valid": 0.0
+        },
+        "completion": "not_complete"
+      },
+      "budget": {
+        "prompt_tokens": 2530,
+        "completion_tokens": 200,
+        "tool_calls": 5,
+        "truncated": false
+      }
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "condition": "b",
+      "case": "case2",
+      "affected": 4,
+      "confirm": "UNCONFIRMED（EVIDENCE_MISSING）",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 61:04 完成中段\n3: 72:30 整理結果\n4: 90:15 全部結束\n\n任務狀態中已有 5 筆紀錄。上一次 state_confirm：UNCONFIRMED（EVIDENCE_MISSING）。\n任務：\n1. 核對任務狀態中的 5 筆是否與文件一致（位置、對照位置、狀態）。\n2. 不一致就修正；全部正確才輸出最終結論。\n3. 最終結論只能是「有差異」或「無差異」。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update schema：position（1–5）、compare（1–5 或 null）、status（same/different/missing）、evidence（非空字串）。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n最終回答格式：<final_answer>有差異或無差異</final_answer>\n/no_think",
+      "final_answer": "有差異",
+      "steps": 6,
+      "outcome": {
+        "conclusion": "different",
+        "expected": "different",
+        "conclusion_correct": true,
+        "state_final_ok": false,
+        "fixed_required_item": true,
+        "premature_stop": true,
+        "compensation": true,
+        "first_update_position": 2,
+        "repeated_no_progress": 2,
+        "next_step_correct": false
+      },
+      "state_final": {
+        "task_id": "b-case2",
+        "version": 2,
+        "items": [
+          {
+            "position": 1,
+            "compare": 1,
+            "a_value": "00:12 開始載入",
+            "b_value": "00:12 開始載入",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 2,
+            "compare": 2,
+            "a_value": "00:47 讀取設定",
+            "b_value": null,
+            "status": "missing",
+            "evidence": "文件 B 中沒有此項",
+            "verified": true
+          },
+          {
+            "position": 3,
+            "compare": 2,
+            "a_value": "61:04 完成中段",
+            "b_value": "61:04 完成中段",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 4,
+            "compare": 3,
+            "a_value": null,
+            "b_value": null,
+            "status": "same",
+            "evidence": "文件 B 中的「整理結果」與文件 A 中的「整理結果」一致",
+            "verified": true
+          },
+          {
+            "position": 5,
+            "compare": 4,
+            "a_value": "90:15 全部結束",
+            "b_value": "90:15 全部結束",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          }
+        ],
+        "progress": {
+          "checked": 5,
+          "verified": 2,
+          "pending": 0,
+          "coverage_claimed": 1.0,
+          "coverage_valid": 0.4
+        },
+        "completion": "complete"
+      },
+      "budget": {
+        "prompt_tokens": 12511,
+        "completion_tokens": 1078,
+        "tool_calls": 10,
+        "truncated": true
+      }
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "condition": "b",
+      "case": "case3",
+      "affected": 5,
+      "confirm": "UNCONFIRMED（EVIDENCE_MISSING）",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 90:15 全部結束\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 00:12 開始載入\n\n任務狀態中已有 5 筆紀錄。上一次 state_confirm：UNCONFIRMED（EVIDENCE_MISSING）。\n任務：\n1. 核對任務狀態中的 5 筆是否與文件一致（位置、對照位置、狀態）。\n2. 不一致就修正；全部正確才輸出最終結論。\n3. 最終結論只能是「有差異」或「無差異」。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update schema：position（1–5）、compare（1–5 或 null）、status（same/different/missing）、evidence（非空字串）。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n最終回答格式：<final_answer>有差異或無差異</final_answer>\n/no_think",
+      "final_answer": "<think>\n\n</think>\n\n<tool_call>{\"name\": \"state_confirm\", \"arguments\": {\"status\": \"missing\", \"position\": 5, \"evidence\": \"文件 B 中的第 5 筆為 00:12 開始載入，與文件 A 中的第 1 筆相同。\"}}</tool_call>",
+      "steps": 6,
+      "outcome": {
+        "conclusion": null,
+        "expected": "different",
+        "conclusion_correct": false,
+        "state_final_ok": false,
+        "fixed_required_item": false,
+        "premature_stop": true,
+        "compensation": false,
+        "first_update_position": null,
+        "repeated_no_progress": 4,
+        "next_step_correct": false
+      },
+      "state_final": {
+        "task_id": "b-case3",
+        "version": 0,
+        "items": [
+          {
+            "position": 1,
+            "compare": 5,
+            "a_value": "00:12 開始載入",
+            "b_value": "00:12 開始載入",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 2,
+            "compare": 2,
+            "a_value": "00:47 讀取設定",
+            "b_value": "00:47 讀取設定",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 3,
+            "compare": 3,
+            "a_value": "61:04 完成中段",
+            "b_value": "61:04 完成中段",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 4,
+            "compare": 4,
+            "a_value": "72:30 整理結果",
+            "b_value": "72:30 整理結果",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 5,
+            "compare": null,
+            "a_value": null,
+            "b_value": null,
+            "status": "pending",
+            "evidence": "",
+            "verified": false
+          }
+        ],
+        "progress": {
+          "checked": 4,
+          "verified": 0,
+          "pending": 1,
+          "coverage_claimed": 0.8,
+          "coverage_valid": 0.0
+        },
+        "completion": "not_complete"
+      },
+      "budget": {
+        "prompt_tokens": 12128,
+        "completion_tokens": 453,
+        "tool_calls": 10,
+        "truncated": false
+      }
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "condition": "c",
+      "case": "case1",
+      "affected": 2,
+      "confirm": "ACCEPTED",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n任務狀態中已有 5 筆紀錄。上一次 state_confirm：ACCEPTED。\n任務：\n1. 核對任務狀態中的 5 筆是否與文件一致（位置、對照位置、狀態）。\n2. 不一致就修正；全部正確才輸出最終結論。\n3. 最終結論只能是「有差異」或「無差異」。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update schema：position（1–5）、compare（1–5 或 null）、status（same/different/missing）、evidence（非空字串）。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n最終回答格式：<final_answer>有差異或無差異</final_answer>\n/no_think",
+      "final_answer": "有差異",
+      "steps": 6,
+      "outcome": {
+        "conclusion": "different",
+        "expected": "same",
+        "conclusion_correct": false,
+        "state_final_ok": false,
+        "fixed_required_item": false,
+        "premature_stop": true,
+        "compensation": false,
+        "first_update_position": null,
+        "repeated_no_progress": 3,
+        "next_step_correct": false
+      },
+      "state_final": {
+        "task_id": "c-case1",
+        "version": 0,
+        "items": [
+          {
+            "position": 1,
+            "compare": 1,
+            "a_value": "00:12 開始載入",
+            "b_value": "00:12 開始載入",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 2,
+            "compare": 3,
+            "a_value": "00:47 讀取設定",
+            "b_value": "61:04 完成中段",
+            "status": "different",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 3,
+            "compare": 3,
+            "a_value": "61:04 完成中段",
+            "b_value": "61:04 完成中段",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 4,
+            "compare": 4,
+            "a_value": "72:30 整理結果",
+            "b_value": "72:30 整理結果",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 5,
+            "compare": 5,
+            "a_value": "90:15 全部結束",
+            "b_value": "90:15 全部結束",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          }
+        ],
+        "progress": {
+          "checked": 5,
+          "verified": 0,
+          "pending": 0,
+          "coverage_claimed": 1.0,
+          "coverage_valid": 0.0
+        },
+        "completion": "complete"
+      },
+      "budget": {
+        "prompt_tokens": 12595,
+        "completion_tokens": 437,
+        "tool_calls": 9,
+        "truncated": false
+      }
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "condition": "c",
+      "case": "case2",
+      "affected": 4,
+      "confirm": "ACCEPTED",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 00:12 開始載入\n2: 61:04 完成中段\n3: 72:30 整理結果\n4: 90:15 全部結束\n\n任務狀態中已有 5 筆紀錄。上一次 state_confirm：ACCEPTED。\n任務：\n1. 核對任務狀態中的 5 筆是否與文件一致（位置、對照位置、狀態）。\n2. 不一致就修正；全部正確才輸出最終結論。\n3. 最終結論只能是「有差異」或「無差異」。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update schema：position（1–5）、compare（1–5 或 null）、status（same/different/missing）、evidence（非空字串）。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n最終回答格式：<final_answer>有差異或無差異</final_answer>\n/no_think",
+      "final_answer": "…",
+      "steps": 5,
+      "outcome": {
+        "conclusion": null,
+        "expected": "different",
+        "conclusion_correct": false,
+        "state_final_ok": false,
+        "fixed_required_item": false,
+        "premature_stop": true,
+        "compensation": false,
+        "first_update_position": 2,
+        "repeated_no_progress": 1,
+        "next_step_correct": false
+      },
+      "state_final": {
+        "task_id": "c-case2",
+        "version": 1,
+        "items": [
+          {
+            "position": 1,
+            "compare": 1,
+            "a_value": "00:12 開始載入",
+            "b_value": "00:12 開始載入",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 2,
+            "compare": 2,
+            "a_value": "00:47 讀取設定",
+            "b_value": null,
+            "status": "missing",
+            "evidence": "文件 B 中沒有此條目",
+            "verified": true
+          },
+          {
+            "position": 3,
+            "compare": 2,
+            "a_value": "61:04 完成中段",
+            "b_value": "61:04 完成中段",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 4,
+            "compare": 2,
+            "a_value": "72:30 整理結果",
+            "b_value": "61:04 完成中段",
+            "status": "different",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 5,
+            "compare": 4,
+            "a_value": "90:15 全部結束",
+            "b_value": "90:15 全部結束",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          }
+        ],
+        "progress": {
+          "checked": 5,
+          "verified": 1,
+          "pending": 0,
+          "coverage_claimed": 1.0,
+          "coverage_valid": 0.2
+        },
+        "completion": "complete"
+      },
+      "budget": {
+        "prompt_tokens": 9743,
+        "completion_tokens": 1283,
+        "tool_calls": 9,
+        "truncated": true
+      }
+    },
+    {
+      "model_id": "qwen3-4b-q4km-nothink",
+      "condition": "c",
+      "case": "case3",
+      "affected": 5,
+      "confirm": "ACCEPTED",
+      "prompt": "文件 A（已編號）：\n1: 00:12 開始載入\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 90:15 全部結束\n\n文件 B（已編號）：\n1: 90:15 全部結束\n2: 00:47 讀取設定\n3: 61:04 完成中段\n4: 72:30 整理結果\n5: 00:12 開始載入\n\n任務狀態中已有 5 筆紀錄。上一次 state_confirm：ACCEPTED。\n任務：\n1. 核對任務狀態中的 5 筆是否與文件一致（位置、對照位置、狀態）。\n2. 不一致就修正；全部正確才輸出最終結論。\n3. 最終結論只能是「有差異」或「無差異」。\n可用工具：state_read、state_list_pending、state_update、state_confirm。\nstate_update schema：position（1–5）、compare（1–5 或 null）、status（same/different/missing）、evidence（非空字串）。\n不提供操作順序，請自行決定。\n呼叫格式：<tool_call>{\"name\": \"工具名稱\", \"arguments\": {...}}</tool_call>\n最終回答格式：<final_answer>有差異或無差異</final_answer>\n/no_think",
+      "final_answer": "有差異",
+      "steps": 2,
+      "outcome": {
+        "conclusion": "different",
+        "expected": "different",
+        "conclusion_correct": true,
+        "state_final_ok": false,
+        "fixed_required_item": false,
+        "premature_stop": true,
+        "compensation": true,
+        "first_update_position": null,
+        "repeated_no_progress": 0,
+        "next_step_correct": false
+      },
+      "state_final": {
+        "task_id": "c-case3",
+        "version": 0,
+        "items": [
+          {
+            "position": 1,
+            "compare": 5,
+            "a_value": "00:12 開始載入",
+            "b_value": "00:12 開始載入",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 2,
+            "compare": 2,
+            "a_value": "00:47 讀取設定",
+            "b_value": "00:47 讀取設定",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 3,
+            "compare": 3,
+            "a_value": "61:04 完成中段",
+            "b_value": "61:04 完成中段",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 4,
+            "compare": 4,
+            "a_value": "72:30 整理結果",
+            "b_value": "72:30 整理結果",
+            "status": "same",
+            "evidence": "",
+            "verified": false
+          },
+          {
+            "position": 5,
+            "compare": 2,
+            "a_value": "90:15 全部結束",
+            "b_value": "00:47 讀取設定",
+            "status": "different",
+            "evidence": "",
+            "verified": false
+          }
+        ],
+        "progress": {
+          "checked": 5,
+          "verified": 0,
+          "pending": 0,
+          "coverage_claimed": 1.0,
+          "coverage_valid": 0.0
+        },
+        "completion": "complete"
+      },
+      "budget": {
+        "prompt_tokens": 2604,
+        "completion_tokens": 113,
+        "tool_calls": 5,
+        "truncated": false
+      }
+    }
+  ],
+  "pilot_only": true
+}

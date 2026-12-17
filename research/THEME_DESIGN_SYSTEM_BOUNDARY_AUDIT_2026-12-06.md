@@ -74,7 +74,7 @@ This is a static boundary audit, not a full repository-wide visual-constant cens
 ### A0-07 — Motion and state semantics are design requirements, not implemented Theme contracts
 
 - **Classification:** OBSERVED / GAP
-- **Evidence:** `docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md` and `docs/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md` require reduced-motion alternatives, stable hit geometry, focus/opacity separation, and explicit hover/focus/open/closed states. No motion token schema or bounded motion resolver was found in the inspected runtime modules.
+- **Evidence:** `docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md` and `plans/MAINSPACE_PRESENTATION_ART_PIPELINE_PLAN.md` require reduced-motion alternatives, stable hit geometry, focus/opacity separation, and explicit hover/focus/open/closed states. No motion token schema or bounded motion resolver was found in the inspected runtime modules.
 - **Implication:** Motion duration/easing must not become implicit component constants or alter hit geometry, focus ownership, system priority or lifecycle. State must not rely on hue, blur, opacity or animation alone.
 - **Follow-up:** W4.10-A4; formal art/motion direction remains W4.17. No animation runtime in W4.10.
 

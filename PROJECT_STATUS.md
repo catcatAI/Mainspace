@@ -1107,3 +1107,8 @@ Tests 65–67 extend three-DeviceRef mixed-modality SeatRef replacement (POINTER
 
 - User audit: the D6.14 shell followed only the hand sketches and ignored MD details. Corrected per `docs/MAINSPACE_SPATIAL_DESKTOP_EXPERIENCE.md`: bottom SystemRail with raised Start parallelogram, woven X/Y axis canvas (branch depth float/sink, neutral center no-scroll, wheel routed by hit region), lattice-anchored capsules/nodes, Start Folder slot with parallel tab toward the conversation side, folder→conversation pending-attachment handoff (drag + keyboard equivalents, no auto-send), fade-masked timeline with semantic entries/timestamps, separate SystemTray, ContextDock, and overlay focus restoration.
 - Evidence: 182 selected tests passed, E2E 32 steps OK (incl. neutral-center wheel no-op by transform assertion, tray focus restore, handoff chip lifecycle). Record: `records/W7_10_D6_15_SPATIAL_CANVAS_MD_REDRAW_ACCEPTANCE_2026-12-09.md`. No commit/push.
+
+## 2026-12-17 整理註記（不改變既有內容）
+
+- 近 5 個 commit 為 DSDC 研究線（最新 `9bb82c5`），但 `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md` §4 的唯一 NEXT 仍指向 W7.10 Demo B/C（BLOCKED），W5.1 另有「CURRENT AI NEXT」標記。**2026-12-17 裁決：** NEXT 仍以 §4 為權威（Demo B/C BLOCKED）；可續作的 AI 研究線是 DSDC/W5.1，W5.1 標籤已改為「CURRENT AI RESEARCH LINE」；DSDC 下一步是先重跑 R5 readiness（驗證器已修正）。
+- 本輪另修正 4 處失效引用與 userns 測試的 host 相容處理，詳見根目錄 `INVENTORY.md`。

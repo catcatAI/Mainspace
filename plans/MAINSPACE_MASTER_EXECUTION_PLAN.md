@@ -241,7 +241,7 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 | ID | 工作包 | 狀態 | 後續/放行條件 | 參考入口（必讀／條件式） |
 |---|---|---|---|---|
 | W5.0 | Personal AI Pairing & Context Continuity：一個 UserProfile ↔ 一個穩定 PersonalAI 身分；跨對話／工作／模型切換的 canonical context root | SPECIFIED（design only；未實作） | W5.2 (U1) State Container、W5.3 (U2) lifecycle、W5.6 (U5) model adapters 與代理／多用戶設計都必須遵循；先確立 pair identity、context authority、model/agent identity separation，不允許以 conversation window 作唯一記憶來源；契約 docs/AI_PERSONAL_PAIRING_AND_CONTEXT_CONTINUITY_CONTRACT.md；外部 AI／產品與 Mainspace 交互設計來源統一由 docs/MAINSPACE_REFERENCE_CATALOG.md 導航 | R-GOV-001（必讀）；R-AI-001、R-AI-002、R-AI-003、R-AI-004、R-UX-003（必讀：Personal Pair 與產品基線） |
-| W5.1 | U0 source freeze/module/call/data/lifecycle/resource/security audit | PARTIAL / CURRENT AI NEXT（layered-memory source audit in progress） | 逐模組 ledger；未審查項標 UNREVIEWED；雙源雙容器記憶架構（IMC + EMC + DCCC）：plans/UNIFIED_AI_LAYERED_MEMORY_ARCHITECTURE.md §11；模型內記憶需求觸發器研究/計畫：plans/DSDC_INTERNAL_TRIGGER_RESEARCH_AND_PLAN.md（T0/T1/T2；尚未實作/驗證）；L3 能力測試規格：plans/DSDC_L3_CAPABILITY_TEST_SPEC.md（L3-A～L3-D 規格，未實作）；2026-12-14 補充盤點仍為 partial static，不代表 U0 完成 | R-GOV-001（必讀）；R-AI-001（必讀：U0 source audit；逐項除錯，不直接複製） |
+| W5.1 | U0 source freeze/module/call/data/lifecycle/resource/security audit | PARTIAL / CURRENT AI RESEARCH LINE（layered-memory source audit in progress；非全域 NEXT，見 §4） | 逐模組 ledger；未審查項標 UNREVIEWED；雙源雙容器記憶架構（IMC + EMC + DCCC）：plans/UNIFIED_AI_LAYERED_MEMORY_ARCHITECTURE.md §11；模型內記憶需求觸發器研究/計畫：plans/DSDC_INTERNAL_TRIGGER_RESEARCH_AND_PLAN.md（T0/T1/T2；尚未實作/驗證）；L3 能力測試規格：plans/DSDC_L3_CAPABILITY_TEST_SPEC.md（L3-A～L3-D 規格，未實作）；2026-12-14 補充盤點仍為 partial static，不代表 U0 完成 | R-GOV-001（必讀）；R-AI-001（必讀：U0 source audit；逐項除錯，不直接複製） |
 | W5.2 | U1 State Container contracts/initial implementation | IMPLEMENTED（初版） | 補 revision/snapshot/delta/hash/failure tests | R-GOV-001（必讀）；R-AI-001（必讀：stateful runtime/memory 隔離反例） |
 | W5.3 | U2 lifecycle/event/task supervisor | NOT STARTED | 依 U1、Graph Supervisor；可取消/關閉/錯誤隔離 | R-GOV-001（必讀）；R-AI-001、R-AI-002（必讀：agent/task lifecycle 與 IDE orchestration） |
 | W5.4 | U3 minimal neural core (LIF/SNN) | NOT STARTED | 依 U1/U2；step/reset/time semantics reproducible | R-GOV-001（必讀）；R-AI-001（條件式：neural runtime 與 memory/state 分離） |
@@ -308,6 +308,13 @@ OS critical 時，顯示子系統保留 last-known-good 狀態與最低控制預
 ## 4. 現在真正的下一步（全專案只允許一個主工作包）
 
 **NEXT CANDIDATE = W7.10 Demo B comparative arms + Demo C remainders (BLOCKED on external IDE/VM environments; accessibility passes, installer update/rollback and the release audit still unscheduled).**
+
+**2026-12-17 整理裁決（本節仍為唯一 NEXT 權威）：**
+
+1. Demo B/C 這條 NEXT 維持 **BLOCKED**（缺 IDE client、未核准 VM、firefox/orca 未通過、installer update/rollback 與 release audit 未排程）。
+2. 在 NEXT 被外部環境卡住期間，可續作的 AI 研究線是 **DSDC（W5.1）**；近期 5 個 commit 皆屬此線。W5.1 工作板上的「CURRENT AI NEXT」是研究線標籤，**不是**第二個全域 NEXT。
+3. DSDC 線的立即步驟：R5 驗證器缺口已於 2026-12-17 修正（`state_fidelity`：`missing` 時 `compare` 必須為 null），先重跑 R5 readiness 檢查；**通過才**跑 48 次 pilot，不通過就繼續修。
+4. 舊的 NEXT 字句一律保留為歷史紀錄；以本節最新裁決為準。
 
 **2026-12-09 update (D6.16/D6.17):** Demo A was re-accepted bounded after the shell corrections. Placeholder UI is gone, all dynamic UI strings are localized EN/zh-Hant, the browser E2E has 34 steps (private-diagnostics denial, language round-trip of app panels, cross-app fault matrix) and the fixed release script `scripts/acceptance-demo-a.sh` passes (235 focused tests + E2E, exit 0). Demo B/C are still NOT accepted: no IDE client, no approved VM, no screen-reader/Firefox pass, no installer update/rollback, no release audit. Evidence: `records/W7_10_D6_17_DEMO_A_REACCEPTANCE_AND_LOCALIZATION_2026-12-09.md`. Done since the last NEXT: first real Google invocation verified (gemini-3.5-flash-lite, 1.57s), D6.8 proposal write-back accepted bounded, D6.9 localization/accessibility/installer, D6.10 spatial shell, and D6.11 default UI dual paths (Traditional Bootstrap serving plus a verified Native Resource Package with atomic candidate switch and traditional fallback; notice-only placeholder cards eliminated) — all ACCEPTED bounded with 178 selected tests and 28-step browser E2E passing. Comparative IDE/VM arms remain blocked (no IDE client installed, no approved VM) and Demo C full localization/packaging remain open. Demo A and D6.5.1–D6.12 remain ACCEPTED bounded (D6.12 completes the default package manifest/index/profiles/trust structure with required-entry verification and lazy optional entries; signed/dependency-resolved packages remain unsupported and fail closed). Do not claim Demo B/C completion or comparative superiority.
 

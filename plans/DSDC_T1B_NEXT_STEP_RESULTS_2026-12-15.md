@@ -2,7 +2,7 @@
   FILE_PATH: plans/DSDC_T1B_NEXT_STEP_RESULTS_2026-12-15.md
   FILE_TYPE: research results
   PURPOSE: next-step choice from the confirm result and remaining work
-  STATUS: small descriptive probe; 4B only because the 0.6B GGUF is unavailable
+  STATUS: small descriptive probe; 4B only at run time (0.6B GGUF was unavailable then; re-checked 2026-12-17 and present now)
   LANGUAGE: zh-TW
   LAST_MODIFIED: 2026-12-15
 -->
@@ -19,6 +19,7 @@
 - **0.6B：未執行。** 其 GGUF（`/tmp/opencode/qwen3-0.6b-f16.gguf`）已不存在；
   以 HF 快照重建需要 `sentencepiece`，環境中沒有安裝，安裝又超出本次授權邊界。
   依指示不替換模型，因此 0.6B 缺跑。
+  - 2026-12-17 查核更正：`/tmp/opencode/qwen3-0.6b-f16.gguf` 現時**存在**（1.5 GB）；R5 走 `llama_cpp`＋GGUF（已裝 0.3.38），**不需要** `sentencepiece`。`sentencepiece` 只在 HF 快照重建時才需要，目前確實未安裝。因此 0.6B 現在可續跑。
 
 ## 1. 結果（4B，`/no_think`）
 
@@ -57,7 +58,7 @@
 同一份最終狀態，`dsdc_r5_runner.state_fidelity` 會把
 `missing`＋`compare=2` 判為忠實；T1-B 的逐筆判定要求 `missing` 的 `compare`
 必須是 `null`，因此判為不忠實。T1-B 較嚴格；R5 驗證器有這個缺口。
-本輪未修改 R5。
+2026-12-17 整理：R5 驗證器已修正（`missing` 時 `compare` 必須為 `null`）並補上單元測試，見 `applications/unified_ai/dsdc_r5_runner.py`。
 
 ## 4. 可說的
 

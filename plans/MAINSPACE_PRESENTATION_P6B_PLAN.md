@@ -30,7 +30,7 @@ See `research/PRESENTATION_P6B_BOUNDARY_AUDIT_2026-12-06.md`.
 - Pass `DrawCommand.clip` through `SoftwareRasterizer.render_scene()` into the existing `RasterCommand.clip` path.
 - Tests: nested intersection, siblings, overflow opt-out, empty subtree, opacity/visibility interaction, surface edge and deterministic output.
 - Implemented in `runtime/scene.py` and `runtime/rasterizer.py`; `SceneNode.clip_children` defaults to `False`, preserving prior overflow behavior.
-- Acceptance: **79 selected pure/in-memory Presentation tests passed** across `test_scene_clipping.py`, `test_scene.py`, `test_rasterizer.py`, `test_assets.py`, `test_presentation.py` and `test_presentation_supervisor.py`. No tmp_path/filesystem/device tests. See `records/W4_9_P6B_1_INHERITED_SCENE_CLIPPING_2026-12-06.md`.
+- Acceptance: **79 selected pure/in-memory Presentation tests passed** across `test_scene_clipping.py`, `test_scene.py`, `test_rasterizer.py`, `test_assets.py`, `test_presentation.py` and `test_presentation_supervisor.py`. No tmp_path/filesystem/device tests. See `records/PRESENTATION_P6B_1_INHERITED_SCENE_CLIPPING_2026-12-06.md`.
 
 ## P6b.2 — Bounded decoder contract (ACCEPTED)
 

@@ -118,7 +118,7 @@ P5 軟體參考已新增 runtime/assets.py：
 - runtime/inputrouting.py：焦點、grab、事件佇列、surface 回收。
 - runtime/winedisplay.py：XWD 解析與客體視窗橋接；包含 subprocess/X11 路徑，不能在硬體保護邊界下當成無副作用 API 執行。
 - tests/test_display*.py、tests/test_inputrouting.py、tests/test_winedisplay.py：現有軟體測試。
-- `runtime/graph.py` 與 `runtime/graph_store.py` 可保存 presentation 專用 NodeKind 與描述性 Relation；它們不會自動進入 executable dependency closure。
+- `runtime/graph/model.py` 與 `runtime/graph_store.py` 可保存 presentation 專用 NodeKind 與描述性 Relation；它們不會自動進入 executable dependency closure。
 
 目前缺口：
 
@@ -173,7 +173,7 @@ Mainspace 現有 DisplayBroker/InputRouter 是可用的軟體骨架，但不能�
 
 ## 10. Graph Runtime vocabulary
 
-`runtime/graph.py` now has dedicated NodeKind values for PRESENTATION_APP,
+`runtime/graph/model.py` now has dedicated NodeKind values for PRESENTATION_APP,
 WINDOW, WORKSPACE, SCENE, WIDGET, SEMANTIC_NODE, THEME, DESIGN_TOKEN,
 ART_ASSET, FONT, MATERIAL, MODEL_ASSET, ANIMATION, TIMELINE, AUDIO_ASSET,
 AUDIO_SCENE, AUDIO_POLICY, INPUT_PROFILE, GESTURE_MAP, RENDERER,

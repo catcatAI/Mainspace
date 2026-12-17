@@ -3,7 +3,7 @@
 **Work package:** W4.10a-F  
 **Status:** SPECIFIED — cross-component integration contract; documentation only  
 **Depends on:** W4.10a-A1/B/C/D/E; Presentation P1–P6b; Theme A0–A5  
-**Authority:** `MAINSPACE_MASTER_EXECUTION_PLAN.md` remains the only global execution authority.
+**Authority:** `plans/MAINSPACE_MASTER_EXECUTION_PLAN.md` remains the only global execution authority.
 
 ## 1. Purpose and boundary
 

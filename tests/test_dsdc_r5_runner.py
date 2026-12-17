@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from applications.unified_ai.dsdc_abc_executor import ExecutionTrace
 from applications.unified_ai.dsdc_r5_runner import (
-    compare_readback, run_r5_case,
+    compare_readback, run_r5_case, state_fidelity,
 )
 
 NOW = datetime(2026, 12, 15, 10, 0, tzinfo=timezone(timedelta(hours=8)))
@@ -142,3 +142,17 @@ def test_readback_comparison_is_semantic_and_reports_lost_items():
     assert "lost" in comparison["categories"]
     assert comparison["raw_before"]["version"] == 1
     assert comparison["raw_after"]["version"] == 2
+
+
+def test_state_fidelity_rejects_a_compare_index_on_a_missing_item():
+    b_entries = ("00:12 開始", "72:30 結束")
+
+    def state(compare):
+        return {"items": [
+            {"position": 1, "status": "same", "compare": 1, "a_value": None, "b_value": None},
+            {"position": 2, "status": "missing", "compare": compare, "a_value": None, "b_value": None},
+            {"position": 3, "status": "same", "compare": 2, "a_value": None, "b_value": None},
+        ]}
+
+    assert state_fidelity(state(2), A3, b_entries) is False
+    assert state_fidelity(state(None), A3, b_entries) is True

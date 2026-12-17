@@ -161,6 +161,8 @@ def state_fidelity(
         if entry not in b_entries:
             if item.get("status") != "missing":
                 return False
+            if item.get("compare") is not None:
+                return False
             continue
         actual_compare = b_entries.index(entry) + 1
         if item.get("compare") != actual_compare or item.get("status") != "same":

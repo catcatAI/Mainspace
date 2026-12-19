@@ -11,6 +11,8 @@
 
 ## 現有研究文件
 
+- `AI_NATIVE_ENVIRONMENT_AND_AUTONOMOUS_INTERACTION.md`：AI-Native Environment 的研究定位、Mainspace／State-Memory-MCP／OpenCode-Bridge／Unified-AI-Project 職責拆分、自由探索與任務執行的分界、交互視角與 provenance，以及待驗證問題（RESEARCH/PROPOSED，非 runtime 契約）。
+
 - `THEME_DESIGN_SYSTEM_BOUNDARY_AUDIT_2026-12-06.md`：W4.10-A0 Theme/Design System 靜態邊界稽核與分層入口/文件需求（OBSERVED/GAP/PROPOSAL）。
 
 - `MAINSPACE_CODE_AUDIT_2026-12-05.md`：Mainspace 程式與安全邊界稽核。

@@ -12,6 +12,7 @@
 ## 現有研究文件
 
 - `AI_NATIVE_ENVIRONMENT_AND_AUTONOMOUS_INTERACTION.md`：AI-Native Environment 的研究定位、Mainspace／State-Memory-MCP／OpenCode-Bridge／Unified-AI-Project 職責拆分、自由探索與任務執行的分界、交互視角與 provenance，以及待驗證問題（RESEARCH/PROPOSED，非 runtime 契約）。
+- `FREE_EXPLORATION_EXPERIMENT_REPORT_2026-12-18.md`：自由探索 E01–E05 受控實驗（含 E05A2／05B）的觀察、能力矩陣、證據分級、限制與威脅（OBSERVED，非 VERIFIED；非 runtime 契約）。
 
 - `THEME_DESIGN_SYSTEM_BOUNDARY_AUDIT_2026-12-06.md`：W4.10-A0 Theme/Design System 靜態邊界稽核與分層入口/文件需求（OBSERVED/GAP/PROPOSAL）。
 
@@ -25,11 +26,8 @@
 
 `research/unified_ai/` 保存原版來源 manifest、依 commit 固定的靜態觀察、模組依賴表與遷移證據。
 
-- `MAINSPACE_FS_OBJECT_SERVICE_AUDIT_2026-12-05.md`：FS/Object Service 的物件生命週期、OPEN 回滾、路徑 TOCTOU、資源上限與 rights 契約盤點。
 - `MAINSPACE_STORAGE_FABRIC_SF0_AUDIT_2026-12-05.md`：CAS、dmcache、Migration、Snapshot、GC、ResMgr 與 FS backend 的多裝置儲存整合缺口。
 - `RESMGR_LOCK_ORDER_AUDIT_2026-12-05.md`：ResMgr 全域鎖、子管理器與使用者回呼的鎖序/死鎖風險盤點。
-
-`research/unified_ai/` 保存原版來源 manifest、依 commit 固定的靜態觀察、模組依賴表與遷移證據。
 
 - [MAINSPACE_TRANSLATION_AND_HARDWARE_T0_AUDIT_2026-12-05.md](MAINSPACE_TRANSLATION_AND_HARDWARE_T0_AUDIT_2026-12-05.md) — Adapter/Gate/Graph/Presentation/Audio/Input/Storage/L4/L5 靜態現況盤點與 T1 契約缺口；未執行 runtime 或硬體操作。
 
